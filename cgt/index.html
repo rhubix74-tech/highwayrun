@@ -4005,7 +4005,8 @@ function physics(dt){
     while(false){    // +10 s every 100k pts; each bonus earned within BONUS_WIN s of the last one makes the next gap 40% bigger (up to x3.4), and it cools off again when you slow down
       const gap=runT-lastBT; bHeat=gap<BONUS_WIN?Math.min(6,bHeat+1):Math.max(0,bHeat-Math.floor(gap/BONUS_WIN)); lastBT=runT;
       nextBonus+=Math.round(100000*(1+.4*bHeat)); timeLeft+=0; popup('+10 SECONDS'+(bHeat>0?'  ·  next +'+Math.round(100000*(1+.4*bHeat)/1000)+'k':''),'good'); }
-    runT+=dt; if(!adminInfiniteClock&&!(CH.active&&CH.def&&CH.def.race)&&!(EV.cur&&(EV.cur.k==='street'||EV.cur.k==='convoy'||EV.cur.k==='boss'))) timeLeft-=dt;   // the clock stands still for the whole street race / convoy and resumes the moment the event ends
+    runT+=dt; if(!adminInfiniteClock&&!(CH.active&&CH.def&&CH.def.race)&&!(EV.cur&&(EV.cur.k==='street'||EV.cur.k==='convoy'||EV.cur.k==='boss'))&&!(_zoneOn=inExitZone())) timeLeft-=dt; else if(state==='run'&&!isBetaCar()&&inExitZone()&&!_zonePop){ _zonePop=true; try{ popup('EXIT ZONE · CLOCK PAUSED','good'); }catch(e){} }
+    if(_zonePop&&!inExitZone()) _zonePop=false;   // the clock stands still for the whole street race / convoy and resumes the moment the event ends
     timeLeft=Math.min(timeLeft,TIME_CAP+startBonus()); if(!adminInfiniteClock&&timeLeft<=0){ if(sixteenLife&&CS.sel==='sixteen'&&!CH.active&&!modHas('sudden')&&!(MP.on&&MP.mode==='battle')){ sixteenLife=false; timeLeft=20; inv=Math.max(inv,2.5); shake=1; popup('EXTRA LIFE · +20s','good'); $('flash').style.opacity=.4; setTimeout(()=>{$('flash').style.opacity=0},140); } else { timeLeft=0; endRun('time'); } }
   }
 }
@@ -4677,7 +4678,7 @@ function modsFrame(dt){
   if(M.pend.fuse){ M.pend.fuse=false; timeLeft=Math.max(30,timeLeft-45); } if(M.pend.extra){ M.pend.extra=false; timeLeft+=30; }
   const d=score-M._s; if(d>0) score+=d*M.bonus; M._s=score;
   const A=M.act, boss=EV.cur&&EV.cur.k==='boss';
-  if(A.includes('drain')&&!boss) timeLeft-=dt*.5;
+  if(A.includes('drain')&&!boss&&!inExitZone()) timeLeft-=dt*.5;
   if(A.includes('cap')&&mult>3) mult=3;
   if(A.includes('nobrake')){ keys.KeyS=false; keys.ArrowDown=false; if(typeof tch!=='undefined') tch.b=0; }
   if(A.includes('wind')) px+=Math.sin(runT*.55)*Math.sin(runT*.23+1)*1.6*dt;
@@ -5232,6 +5233,9 @@ const _cp=new THREE.Vector3(), _cl=new THREE.Vector3(), _lk=new THREE.Vector3();
    (they fade and pull away ahead of you, like they drove off) and come back the same way on the far side. */
 const CLEAR_R=804.67, CLEAR_FB=80;     // 1 mile across: half a mile each side of an exit
 const _ta={a:0,before:false};   // [alloc] was allocating a {a,before} object per traffic car per frame (callers read it immediately)
+/* the clock stands still inside the same 1-mile exit zone where traffic disappears */
+let _zoneOn=false, _zonePop=false;
+function inExitZone(){ const a=runDist, E=Math.max(1,Math.round(a/EX))*EX; return Math.abs(a-E)<CLEAR_R; }
 function trafficAlpha(rz){ const a=runDist+rz, E=Math.max(1,Math.round(a/EX))*EX; _ta.a=smooth(CLEAR_R,CLEAR_R+CLEAR_FB,Math.abs(a-E)); _ta.before=a<E; return _ta; }
 function applyCarAlpha(t){
   const a=t.alpha, vis=state!=='exit'&&a>.02; t.g.visible=vis; if(!vis) return;
