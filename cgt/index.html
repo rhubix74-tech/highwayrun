@@ -177,6 +177,11 @@
   body.modf>canvas:first-child{filter:var(--modf)!important}body.mod-mirror>canvas:first-child{transform:scaleX(-1)}body.mod-nohud #gauge{visibility:hidden}
   #modVig{position:fixed;inset:0;pointer-events:none;z-index:4;display:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 28%,rgba(0,0,0,.92) 78%)}body.mod-tunnel #modVig{display:block}
   #modBars{position:fixed;inset:0;pointer-events:none;z-index:4;display:none;background:linear-gradient(#000 0,#000 15%,transparent 15%,transparent 85%,#000 85%)}body.mod-cinema #modBars{display:block}
+  .ufx{position:fixed;inset:0;pointer-events:none;display:none}body.ultrafx .ufx{display:block}
+  #ufVig{background:radial-gradient(ellipse at 50% 46%,rgba(0,0,0,0) 52%,rgba(8,6,14,.5) 100%)}
+  #ufGlare{mix-blend-mode:screen;opacity:0;will-change:opacity,background}
+  #ufGrain{inset:-60px;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.2 -.1'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>");animation:ufg .5s steps(1) infinite}
+  @keyframes ufg{0%{transform:translate(0,0)}20%{transform:translate(-31px,17px)}40%{transform:translate(22px,-41px)}60%{transform:translate(-14px,-28px)}80%{transform:translate(37px,9px)}}
   #loadout{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,8,14,.82);backdrop-filter:blur(9px);z-index:12}
   #loadout.show{display:flex}#loadout .card{max-width:470px;text-align:left}
   #loadout h1{text-align:center}#loadout p{text-align:center}
@@ -846,7 +851,7 @@ const QS={
   low:   {label:'Low',   aa:false,pr:1,  scale:.75,minScale:.5, shadow:false,coat:false,flake:false,lights:false,rim:false,trees:60, aniso:1, rainFx:false, drops:false},
   medium:{label:'Medium',aa:true, pr:1.5,scale:1,  minScale:.6, shadow:false,coat:true, flake:true, lights:true, rim:false,trees:170,aniso:4, rainFx:true, drops:false},
   high:  {label:'High',  aa:true, pr:2,  scale:1,  minScale:.8, shadow:true, coat:true, flake:true, lights:true, rim:true, trees:170,aniso:16, rainFx:true, drops:true},
-  ultra: {label:'Ultra', aa:true, pr:2,  scale:1,  minScale:.9, shadow:true, coat:true, flake:true, lights:true, rim:true, trees:430,aniso:16, rainFx:true, drops:true, vivid:true, geo:true}};
+  ultra: {label:'Ultra', aa:true, pr:2,  scale:1,  minScale:.9, shadow:true, coat:true, flake:true, lights:true, rim:true, trees:430,aniso:16, rainFx:true, drops:true, vivid:true, geo:true, real:true}};
 const _vividC=new THREE.Color();
 function detectGfx(){
   let gpu=''; try{ const c=document.createElement('canvas'), g=c.getContext('webgl')||c.getContext('experimental-webgl'), x=g&&g.getExtension('WEBGL_debug_renderer_info');
@@ -870,7 +875,19 @@ const ANISO=Math.min(renderer.capabilities.getMaxAnisotropy(),Q.aniso);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
-document.body.insertBefore(renderer.domElement,document.body.firstChild);   // first in the DOM so Ultra's CSS filter (which makes the canvas its own stacking layer) can't paint over the HUD
+document.body.insertBefore(renderer.domElement,document.body.firstChild);
+/* Ultra "realism" overlays: lens vignette, film grain, sun glare (all pointer-events:none, only shown with .ultrafx; sit right after the canvas so every HUD element paints above them) */
+{ const f=document.createDocumentFragment(); for(const id of ['ufVig','ufGlare','ufGrain']){ const d=document.createElement('div'); d.id=id; d.className='ufx'; f.appendChild(d); } renderer.domElement.after(f); }
+const _ufP=new THREE.Vector3();
+function ultraFx(sd,n,ov){
+  const g=document.getElementById('ufGlare'), v=document.getElementById('ufVig'); if(!g) return;
+  _ufP.copy(camera.position).addScaledVector(sd,800).project(camera);
+  const day=(1-n)*(1-.9*ov)*(1-Math.min(1,rainK*1.5)), inFront=_ufP.z<1&&Math.abs(_ufP.x)<1.6&&Math.abs(_ufP.y)<1.6&&state!=='menu';
+  const o=inFront&&day>.05?Math.min(1,day)*(1-.5*Math.min(1,(Math.abs(_ufP.x)+Math.abs(_ufP.y))*.5)):0;
+  if(o<.01){ if(g._o!==0){ g.style.opacity=0; g._o=0; } }
+  else { const x=(_ufP.x*.5+.5)*100, y=(-_ufP.y*.5+.5)*100; g.style.background='radial-gradient(circle at '+x.toFixed(1)+'% '+y.toFixed(1)+'%,rgba(255,236,190,.55) 0,rgba(255,214,150,.22) 7%,rgba(255,190,120,.08) 22%,rgba(255,190,120,0) 48%)'; g.style.opacity=o.toFixed(2); g._o=o; }
+  const vo=.75+.25*Math.min(1,(typeof speed==='number'?speed*2.237/220:0)); if(v._o!==vo){ v.style.opacity=vo.toFixed(2); v._o=vo; }
+}   // first in the DOM so Ultra's CSS filter (which makes the canvas its own stacking layer) can't paint over the HUD
 
 const scene  = new THREE.Scene();
 scene.fog = new THREE.Fog(0xffffff, 60, 450);
@@ -1003,11 +1020,11 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1000,32,16), new THREE.Shade
 sky.renderOrder=-10; scene.add(sky);
 
 /* distant mountains (integer frequencies so the ring closes seamlessly) */
-function mountains(R,H,seed){
-  const seg=240,pos=[],idx=[];
+function mountains(R,H,seed,hi){
+  const seg=hi?1440:240,pos=[],idx=[];
   for(let i=0;i<=seg;i++){
     const a=i/seg*Math.PI*2;
-    const h=(.40*Math.abs(Math.sin(2*a+seed))+.28*Math.abs(Math.sin(5*a+2*seed))+.20*Math.abs(Math.sin(11*a+3*seed))+.12*Math.abs(Math.sin(23*a+seed*5)))*H+H*.12;
+    const h=(.40*Math.abs(Math.sin(2*a+seed))+.28*Math.abs(Math.sin(5*a+2*seed))+.20*Math.abs(Math.sin(11*a+3*seed))+.12*Math.abs(Math.sin(23*a+seed*5))+(hi?.05*Math.abs(Math.sin(47*a+seed*7))+.032*Math.abs(Math.sin(97*a+seed*3))+.018*Math.abs(Math.sin(211*a+seed))+.008*Math.abs(Math.sin(431*a+seed*2)):0))*H+H*.12;
     pos.push(Math.cos(a)*R,-6,Math.sin(a)*R, Math.cos(a)*R,h,Math.sin(a)*R);
     if(i<seg){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}
   }
@@ -1329,6 +1346,7 @@ function updateGuard(dist,gz){                    // gz = z (relative to the car
   railIM.instanceMatrix.needsUpdate=postIM.instanceMatrix.needsUpdate=true;
 }
 /* coastal biome: a second guardrail along the landward edge of the oncoming carriageway */
+const railLoG=railIM.geometry, postLoG=postIM.geometry;
 const railL=new THREE.InstancedMesh(railIM.geometry,railIM.material,RAIL_N), postL=new THREE.InstancedMesh(postIM.geometry,postIM.material,POST_N);
 railL.frustumCulled=postL.frustumCulled=false; railL.visible=postL.visible=false; scene.add(railL,postL);
 function updateGuardL(dist){
@@ -1445,17 +1463,26 @@ const CROWN_HI=_wobble(_mergeGeo([new THREE.ConeGeometry(1.7,3.2,18,3).translate
 const TRUNK_HI=new THREE.CylinderGeometry(.16,.28,2.4,14,3), SNOW_HI=_wobble(new THREE.ConeGeometry(1.2,3.1,18,3),.05);
 var bushOn=false; const BUSH_IM=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.8,1),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true,envMapIntensity:.2}),TREES);
 BUSH_IM.frustumCulled=false; BUSH_IM.count=0; BUSH_IM.setColorAt(0,new THREE.Color(1,1,1)); scene.add(BUSH_IM);
+/* Ultra: scattered boulders (lumpy icosahedra) and grass tufts (fans of thin blades) along the verge, one of each per tree slot */
+function _rockGeo(){ const g=new THREE.IcosahedronGeometry(.6,2), p=g.attributes.position; for(let i=0;i<p.count;i++){ const x=p.getX(i),y=p.getY(i),z=p.getZ(i), k=1+.22*Math.sin(x*5.1+z*3.7)+.15*Math.sin(y*7.3+x*2.9)+.1*Math.sin(z*11.7+y*4.1); p.setXYZ(i,x*k*1.25,Math.max(y*k,-.2)*.8,z*k); } g.computeVertexNormals(); return g; }
+function _tuftGeo(){ const L=[]; for(let i=0;i<9;i++){ const a=i/9*6.283+Math.sin(i*7.1)*.5, r=.05+.1*((i*37)%5)/5, h=.38+.28*((i*53)%7)/7, b=new THREE.ConeGeometry(.035,h,3); b.translate(0,h/2,0); b.rotateZ(.25+.35*((i*29)%4)/4); b.rotateY(a); b.translate(Math.cos(a)*r,0,Math.sin(a)*r); L.push(b); } return _mergeGeo(L); }
+const ROCK_IM=new THREE.InstancedMesh(_rockGeo(),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95,flatShading:true,envMapIntensity:.15}),TREES);
+const TUFT_IM=new THREE.InstancedMesh(_tuftGeo(),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,side:THREE.DoubleSide,envMapIntensity:.1}),TREES);
+for(const im of [ROCK_IM,TUFT_IM]){ im.frustumCulled=false; im.count=0; im.setColorAt(0,new THREE.Color(1,1,1)); scene.add(im); }
 function tintTrees(bi){
   for(let i=0;i<TREES;i++){ const t=treeData[i];
     if(bi===1) _tc.set(t.k<.55?0x1f3a26:0x4a6a30); else if(bi===2) _tc.set(0x1f3d33); else if(bi===4) _tc.set(0x287fce); else if(bi===5) _tc.set(0x8b754b); else if(bi===6) _tc.set(0x3b5a2c); else if(bi===7) _tc.set(0x2d4a2a); else if(bi===8) _tc.set(0x2a4a22); else _tc.set(0x2d4a2a);
     crownIM.setColorAt(i,_tc.multiplyScalar(.85+t.u*.3)); BUSH_IM.setColorAt(i,_tc2.copy(_tc).multiplyScalar(1.2)); }   // [alloc] was allocating a Color clone per tree on every biome change
   crownIM.instanceColor.needsUpdate=true; BUSH_IM.instanceColor.needsUpdate=true;
+  const rc=bi===5?0x9a8362:bi===2?0xb8bcc2:bi===8?0x6e5d48:0x77756f, gc=bi===5?0xa8955a:bi===2?0x7b8a76:bi===8?0x5d6a3a:0x6f8a3c;
+  for(let i=0;i<TREES;i++){ const t=treeData[i]; ROCK_IM.setColorAt(i,_tc2.set(rc).multiplyScalar(.7+t.u*.5)); TUFT_IM.setColorAt(i,_tc2.set(gc).multiplyScalar(.75+t.k*.5)); }
+  ROCK_IM.instanceColor.needsUpdate=TUFT_IM.instanceColor.needsUpdate=true;
 }
 tintTrees(0);
 const CITYL=364;
 function updateTrees(dist,gz){          // gz: z of the nearest exit gore; trees are cleared from the ramp corridor
   const bi=BW.dom, city=bi===3||bi===4, n=(bi===3||bi===5||bi===7)?0:bi===4?Math.min(TREES,58):Math.min(TREES,Math.round(treeN*(bi===2?2.5:bi===8?2:bi===1?.8:bi===6?.4:1)));
-  trunkIM.count=crownIM.count=snowIM.count=n; snowIM.visible=bi===2; BUSH_IM.count=(bushOn&&!city)?n:0; BUSH_IM.visible=BUSH_IM.count>0;
+  trunkIM.count=crownIM.count=snowIM.count=n; snowIM.visible=bi===2; BUSH_IM.count=(bushOn&&!city)?n:0; BUSH_IM.visible=BUSH_IM.count>0; ROCK_IM.count=TUFT_IM.count=BUSH_IM.count; ROCK_IM.visible=TUFT_IM.visible=BUSH_IM.visible;
   // Only Coastal City trees cast shadows; Metro City has no umbrella/palm trees.
   trunkIM.castShadow=crownIM.castShadow=(bi===4);
   for(let i=0;i<n;i++){
@@ -1473,9 +1500,11 @@ function updateTrees(dist,gz){          // gz: z of the nearest exit gore; trees
     const cb=y+2.4*sc*ty;
     _o.position.set(x,cb+2.6*ky*sc,z);_o.scale.set(sc*kx,sc*ky,sc*kx);_o.updateMatrix();crownIM.setMatrixAt(i,_o.matrix);
     if(bushOn&&!city){ const bs=sc*(.55+t.u*.5); _o.rotation.set(0,t.r*2,0); _o.position.set(x+(t.right?1:-1)*(1.3+t.u*1.4),y+.3*bs,z+1.1); _o.scale.set(bs*1.3,bs*.8,bs*1.3); _o.updateMatrix(); BUSH_IM.setMatrixAt(i,_o.matrix); }
+    if(bushOn&&!city){ const d=t.right?1:-1, rs=sc*(.35+t.k*.55); _o.rotation.set(t.u*.4,t.r*3,t.k*.3); _o.position.set(x+d*(2.6+t.k*2.2),y+.1*rs,z-1.7-t.u*2); _o.scale.set(rs*(1+t.u*.5),rs*(.7+t.k*.5),rs); _o.updateMatrix(); ROCK_IM.setMatrixAt(i,_o.matrix);
+      const ts=.8+t.k*.9; _o.rotation.set(0,t.r*5,0); _o.position.set(x+d*(.4+t.u*2.6)*(bi===1?3:1),y,z+2.3-t.k*1.4); _o.scale.set(ts,ts*(.8+t.u*.5),ts); _o.updateMatrix(); TUFT_IM.setMatrixAt(i,_o.matrix); }
     if(bi===2){ _o.position.set(x,cb+3.65*sc,z);_o.scale.set(sc,sc,sc);_o.updateMatrix();snowIM.setMatrixAt(i,_o.matrix); }
   }
-  trunkIM.instanceMatrix.needsUpdate=crownIM.instanceMatrix.needsUpdate=snowIM.instanceMatrix.needsUpdate=BUSH_IM.instanceMatrix.needsUpdate=true;
+  trunkIM.instanceMatrix.needsUpdate=crownIM.instanceMatrix.needsUpdate=snowIM.instanceMatrix.needsUpdate=BUSH_IM.instanceMatrix.needsUpdate=ROCK_IM.instanceMatrix.needsUpdate=TUFT_IM.instanceMatrix.needsUpdate=true;
 }
 
 
@@ -3498,7 +3527,8 @@ function applyNight(){
   mtnNear.material.color.copy(SK.mn).convertSRGBToLinear();
   ground.material.color.copy(SK.gr);
   renderer.toneMappingExposure=1.0-.1*n;
-  if(Q.vivid){ hemi.intensity*=1.22; sun.intensity*=1.3; sun.color.lerp(_vividC.setRGB(1,.8,.55),.32*(1-n)*(1-.7*ov)); renderer.toneMappingExposure*=1.1; }   // Ultra: warm golden-hour key light, stronger fill, brighter exposure
+  if(Q.vivid){ hemi.intensity*=1.22; sun.intensity*=1.3; sun.color.lerp(_vividC.setRGB(1,.82,.6),.24*(1-n)*(1-.7*ov)); renderer.toneMappingExposure*=1.04; }
+  if(Q.real) ultraFx(_sd,n,ov);   // Ultra: warm golden-hour key light, stronger fill, brighter exposure
   rimL.intensity=Q.rim?.5*(1-.7*n)*(1-.5*wet):0;
   for(const r of [road1,road2]){ r.material.roughness=.88-.5*wet; r.material.userData.e0=.15+.5*wet; r.material.color.setScalar(1-.25*wet); }   // wet asphalt: darker and shinier
   const e=1-.82*n;
@@ -6571,7 +6601,12 @@ function applyQuality(){
   rimL.visible=Q.rim; blob.visible=!Q.shadow;
   carLights.spots.concat(carLights.tails).forEach(l=>l.visible=Q.lights&&!dbg.noCarLights);
   bushOn=!!Q.geo; { const hi=!!Q.geo; if(crownIM.geometry!==(hi?CROWN_HI:CROWN_LO)){ crownIM.geometry=hi?CROWN_HI:CROWN_LO; trunkIM.geometry=hi?TRUNK_HI:TRUNK_LO; snowIM.geometry=hi?SNOW_HI:SNOW_LO; } }
-  renderer.domElement.style.filter=Q.vivid?'saturate(1.3) contrast(1.07) brightness(1.03)':'';
+  { const hi=!!Q.geo;
+    if(hi&&!window._geoHi){ window._geoHi={ rail:_mergeGeo([new THREE.BoxGeometry(.03,.09,19.8).translate(0,.115,0),new THREE.BoxGeometry(.03,.09,19.8).translate(.03,.04,0),new THREE.BoxGeometry(.03,.09,19.8).translate(0,-.04,0),new THREE.BoxGeometry(.03,.09,19.8).translate(.03,-.115,0),new THREE.BoxGeometry(.05,.03,19.8).translate(.01,.17,0),new THREE.BoxGeometry(.05,.03,19.8).translate(.01,-.17,0)]),
+      post:_mergeGeo([new THREE.BoxGeometry(.1,.7,.04).translate(0,0,0),new THREE.BoxGeometry(.04,.7,.1).translate(.03,0,0),new THREE.BoxGeometry(.1,.12,.14).translate(.09,.27,0)]), mf:mountains(780,170,1.3,true).geometry, mn:mountains(560,70,4.1,true).geometry }; mtnFar.userData.lo=mtnFar.geometry; mtnNear.userData.lo=mtnNear.geometry; }
+    if(window._geoHi){ const G=window._geoHi; railIM.geometry=railL.geometry=hi?G.rail:railLoG; postIM.geometry=postL.geometry=hi?G.post:postLoG; mtnFar.geometry=hi?G.mf:mtnFar.userData.lo; mtnNear.geometry=hi?G.mn:mtnNear.userData.lo; } }
+  renderer.domElement.style.filter=Q.vivid?'saturate(1.1) contrast(1.08) brightness(1.02)':'';   /* Ultra look: natural colour, not candy */
+  document.body.classList.toggle('ultrafx',!!Q.real); if(sun.shadow){ sun.shadow.bias=Q.real?-.0002:0; sun.shadow.normalBias=Q.real?.03:0; }
   { const ms=Q.vivid?4096:2048; if(sun.shadow.mapSize.x!==ms){ sun.shadow.mapSize.set(ms,ms); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } } }
   treeN=Q.trees; trunkIM.count=crownIM.count=treeN;
   applyPaint(paintDef(PS.sel)); applyDrops();
