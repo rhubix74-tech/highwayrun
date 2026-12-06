@@ -3303,7 +3303,7 @@ function syncSixteenPaint(d){
   const own=CS.sel==='sixteen'&&d&&d.id!=='stock', P=M.paint;
   for(const m of sxBaseMats){ if(own) m.color.copy(P.color); else m.color.setRGB(1,1,1); m.metalness=own?P.metalness:.5; m.roughness=own?P.roughness:.28; m.clearcoat=own?P.clearcoat:(Q.coat?1:0); m.clearcoatRoughness=own?P.clearcoatRoughness:.05; m.needsUpdate=true; }
 }
-lazyCar('sixteen','cadillac_sixteen.glb',gltf=>{
+lazyCar('sixteen','cadillac_sixteen.glb?v=2',gltf=>{
   const model=gltf.scene; sixteenRoot.add(model);
   const glassM=new THREE.MeshStandardMaterial({color:0x05070a,metalness:.6,roughness:.1,transparent:true,opacity:.55,side:THREE.DoubleSide}), seen=new Set();
   model.traverse(o=>{ if(!o.isMesh) return; o.frustumCulled=false; o.receiveShadow=true; const n=(o.material&&o.material.name)||'';
