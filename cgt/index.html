@@ -6228,7 +6228,7 @@ function buildWorld(){
   const W={HALF,CELL,NV,RH,SHW,ROAD_W,PLAZA_R};
   const natural=(x,z)=>{
     let h=fbm(x/330+3.1,z/330-1.7,4)*34 + fbm(x/95+9,z/95+4,3)*4.5;
-    const rr=Math.hypot(x,z); h+=165*sstep(420,610,rr);
+    const rr=Math.hypot(x,z); h+=125*sstep(420,780,rr);
     return h; };
   W.natural=natural;
   // ---- road centre line: closed Catmull-Rom, resampled every ~2 m
@@ -6284,7 +6284,7 @@ function buildWorld(){
     const rh=W.rampH(x,z); if(rh>h) h=rh; return h; };
   const SF={mu:1,rr:.013,kind:0};   // kind: 0 asphalt, 1 gravel verge, 2 grass
   W.surface=function(x,z){ const dp=Math.hypot(x-W.PX,z-W.PZ); if(dp<PLAZA_R+.4){ SF.mu=1; SF.rr=.013; SF.kind=0; return SF; }
-    const q=roadQ(x,z,RH+7); if(q&&q.d<RH+.35){ SF.mu=1; SF.rr=.013; SF.kind=0; } else if(q&&q.d<RH+SHW+4.5){ SF.mu=.76; SF.rr=.03; SF.kind=1; } else { SF.mu=.6; SF.rr=.055; SF.kind=2; } return SF; };
+    const q=roadQ(x,z,RH+7); if(q&&q.d<RH+.35){ SF.mu=1; SF.rr=.013; SF.kind=0; } else if(q&&q.d<RH+SHW+4.5){ SF.mu=.76; SF.rr=.03; SF.kind=1; } else { SF.mu=.72; SF.rr=.045; SF.kind=2; } return SF; };
   // ---- static obstacles: trees, rocks (circles) and buildings (axis-aligned boxes)
   const R=rng(20260);
   const slopeAt=(x,z)=>{ const e=2.5; return Math.hypot(W.terrainH(x+e,z)-W.terrainH(x-e,z),W.terrainH(x,z+e)-W.terrainH(x,z-e))/(2*e); };
@@ -6345,7 +6345,7 @@ function stepCar(c,inp,dt,W,dyn){
   let drive=0, brk=0; { const thr=inp.thr, bk=inp.brk;
     if(u>1){ drive=thr; brk=bk; } else if(u<-1){ drive=-bk; brk=thr; } else { if(thr>0&&bk<=0) drive=thr; else if(bk>0&&thr<=0) drive=-bk; else brk=Math.max(thr,bk); } }
   // ---------- steering: speed-sensitive lock + counter-steer assist
-  const lock=.52/Math.pow(1+(au/14)*(au/14),.6); let target=inp.steer*lock;
+  const lock=.56/Math.pow(1+(au/17)*(au/17),.55); let target=inp.steer*lock;
   c.beta=au>.5?Math.atan2(v,au)*sgn:0;
   if(!inp.hb&&au>6&&u>0) target+=clamp(c.beta*.45,-.2,.2);
   target=clamp(target,-.55,.55); { const rate=2.6; c.delta+=clamp(target-c.delta,-rate*dt,rate*dt); }
@@ -6354,7 +6354,7 @@ function stepCar(c,inp,dt,W,dyn){
   const cosg=Math.cos(c.pitchT)*Math.cos(c.rollT), Nt=S.m*G*cosg, down=.5*RHO*S.cl*au*au;
   const Nf0=Nt*S.wf, Nr0=Nt*(1-S.wf), dyW=S.m*c.axs*S.hcg/S.L*(c.air?0:1);
   let Nf=Nf0-dyW+down*.45, Nr=Nr0+dyW+down*.55; Nf=Math.max(Nf,Nt*.12); Nr=Math.max(Nr,Nt*.12);
-  const muT=S.mu*sf.mu, lat=clamp(Math.abs(c.ays)/(G*1.3),0,1), lsens=1-.07*lat;   // grip sags slightly at the limit
+  const muT=S.mu*sf.mu, lat=clamp(Math.abs(c.ays)/(G*1.9),0,1), lsens=1-.07*lat;   // grip sags slightly at the limit
   const Ffm=muT*Nf*Math.pow(Nf0/Nf,.12)*lsens*.975, Frm=muT*Nr*Math.pow(Nr0/Nr,.12)*lsens*1.03;   // slight understeer bias, like a stock tune
   // ---------- longitudinal requests
   let Fdrive=0; if(drive>0){ let f=Math.min(S.Flaunch,S.P/Math.max(au,2.5)); f*=clamp((S.vcap-u)/3,0,1)*(c.shiftT>0?.3:1); Fdrive=drive*f; }
@@ -6370,14 +6370,14 @@ function stepCar(c,inp,dt,W,dyn){
   { const k1=1-Math.exp(-clamp(au/.7,4,70)*dt); c.alF+=(alFt-c.alF)*k1; c.alR+=(alRt-c.alR)*k1; }
   const B=17, C=1.35, f=al=>Math.sin(C*Math.atan(B*al));
   const sF=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(FxF)/Ffm,2.6))), sR=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(FxR)/Frm,2.6)));
-  let FyF=-Ffm*f(c.alF)*sF*(1-wLow), FyR=-Frm*f(c.alR)*sR*(1-wLow);
+  const LK=1.42; let FyF=-Ffm*LK*f(c.alF)*sF*(1-wLow), FyR=-Frm*LK*f(c.alR)*sR*(1-wLow);
   if(c.air){ FxF=FxR=FyF=FyR=0; }
   // ---------- resistances, slope
   const Fdrag=.5*RHO*S.cda*au*u, Frr=sf.rr*Nt*clamp(u/.5,-1,1)*(c.air?0:1), Feb=(drive===0&&brk===0&&!c.air)?Nt*.03*clamp(u/2,-1,1):0;
-  const FxG=c.air?0:-S.m*G*Math.sin(c.pitchT), FyG=c.air?0:-S.m*G*Math.sin(c.rollT);
+  const FxG=c.air?0:-S.m*G*Math.sin(c.pitchT)*.6, FyG=c.air?0:-S.m*G*Math.sin(c.rollT);
   const FX=FxF*cd-FyF*sd+FxR-Fdrag-Frr-Feb+FxG, FY=FyF*cd+FxF*sd+FyR+FyG; let TQ=a*(FyF*cd+FxF*sd)-b*FyR;
   // stability management (Forza-style "STM"): damp yaw that exceeds what the steering asks for; the handbrake switches it off so you can still slide the car
-  if(!c.air&&u>5&&inp.hb<.5){ const rRef=u*Math.tan(delta)/(S.L*(1+.0016*u*u)), rMax=muT*G/Math.max(u,8), rr=clamp(rRef,-rMax,rMax), e=r-rr;
+  if(!c.air&&u>5&&inp.hb<.5){ const rRef=u*Math.tan(delta)/(S.L*(1+.0016*u*u)), rMax=muT*1.42*G/Math.max(u,8), rr=clamp(rRef,-rMax,rMax), e=r-rr;
     if(e*r>0&&Math.abs(r)>Math.abs(rr)){ const w=sstep(0,.25,Math.abs(e)); TQ-=clamp(S.Iz*5.5*e*w,-Frm*b*.55,Frm*b*.55)*sstep(5,10,u); c.esc=w; } else c.esc=0; } else c.esc=0;
   let du=FX/S.m+v*r, dv=FY/S.m-u*r, dr=TQ/S.Iz;
   u+=du*dt; v+=dv*dt; r+=dr*dt;
@@ -6408,7 +6408,7 @@ function stepCar(c,inp,dt,W,dyn){
   c.comp*=Math.exp(-5*dt); c.shake*=Math.exp(-3*dt); c.hit*=Math.exp(-6*dt);
   { const ky=1-Math.exp(-26*dt); c.yVis+=(c.y-c.comp-c.yVis)*ky; if(c.air||Math.abs(c.y-c.yVis)>.6) c.yVis=c.y-c.comp; }
   // keep inside the playable bowl
-  { const rr=Math.hypot(c.x,c.z); if(rr>520){ const nx=c.x/rr, nz=c.z/rr, pull=(rr-520)*.6; c.x-=nx*pull*dt*8; c.z-=nz*pull*dt*8; c.u*=Math.exp(-.8*dt); } }
+  { const rr=Math.hypot(c.x,c.z); c.edge=rr>505?1:0; if(rr>505){ const nx=c.x/rr, nz=c.z/rr, k=Math.min(rr-505,60), sy2=Math.sin(c.yaw), cy2=Math.cos(c.yaw), push=k*.5*dt, vx=c.u*sy2+c.v*cy2+(-nx)*push*6, vz=c.u*cy2-c.v*sy2+(-nz)*push*6; c.x-=nx*k*.25*dt*8; c.z-=nz*k*.25*dt*8; c.u=vx*sy2+vz*cy2; c.v=vx*cy2-vz*sy2; } }
 }
 
 const CIRC=[-.3,0,.3], _ob=[];
@@ -6699,9 +6699,9 @@ function fdCamTarget(dt,snap){
   const cy=FD.camYaw, fx=Math.sin(cy), fz=Math.cos(cy);
   if(FD.view===2){ // hood / bumper view
     _fdp.set(c.x+Math.sin(c.yaw)*S.len*.12,c.yVis+(S.hcg>.6?1.9:1.18),c.z+Math.cos(c.yaw)*S.len*.12); const pk=c.pitch; _fdl.set(_fdp.x+Math.sin(c.yaw)*20,_fdp.y+Math.tan(pk)*20+.2,_fdp.z+Math.cos(c.yaw)*20); return {pos:_fdp,look:_fdl}; }
-  const far=FD.view===1, dist=(far?9.8:6.4)+S.len*.28+sp*.018, h=(far?3.7:2.15)+(S.hcg>.6?.7:0)+sp*.006;
+  const far=FD.view===1, dist=(far?7.4:4.5)+S.len*.2+sp*.007, h=(far?2.9:1.55)+(S.hcg>.6?.6:0)+sp*.004;
   let px=c.x-fx*dist, pz=c.z-fz*dist, py=c.yVis+h; const gh=W.groundH(px,pz)+.7; if(snap||!FD.camYInit){ FD.camY=py; FD.camYInit=true; } else FD.camY+=(py-FD.camY)*(1-Math.exp(-6*dt)); py=Math.max(FD.camY,gh,c.yVis+.9);
-  _fdp.set(px,py,pz); const la=7+sp*.12; _fdl.set(c.x+fx*la,c.yVis+.9+(far?.4:0)+Math.max(-1.2,Math.min(2.5,c.pitch*8)),c.z+fz*la); return {pos:_fdp,look:_fdl}; }
+  _fdp.set(px,py,pz); const la=5.5+sp*.1; _fdl.set(c.x+fx*la,c.yVis+.9+(far?.3:0)+Math.max(-1.2,Math.min(2.5,c.pitch*8)),c.z+fz*la); return {pos:_fdp,look:_fdl}; }
 
 /* ---------- smoke / dust puffs ---------- */
 function fdPuff(x,y,z,kind,vx,vz,sz){ const s=FD.puffs[FD.puffI++%FD.puffs.length], u=s.userData; s.visible=true; s.position.set(x,y,z); u.life=0; u.max=kind===0?1.3:1.0; u.vx=vx*.3+(Math.random()-.5)*.8; u.vz=vz*.3+(Math.random()-.5)*.8; u.vy=.5+Math.random()*.6; u.s0=sz; const col=kind===0?0xe4e4e4:kind===1?0xb59a72:0x7c8a56; s.material.color.setHex(col); s.material.opacity=kind===0?.45:.5; s.scale.setScalar(sz); u.a0=s.material.opacity; }
@@ -6715,10 +6715,15 @@ function fdFrame(rawDt){
   const tT=Math.max((k.KeyW||k.ArrowUp)?1:0,pad.t), tB=Math.max((k.KeyS||k.ArrowDown)?1:0,pad.b), hb=(k.Space||pad.hb)?1:0;
   FD.thr+=(tT-FD.thr)*(1-Math.exp(-(tT>FD.thr?9:14)*dt)); FD.brk+=(tB-FD.brk)*(1-Math.exp(-(tB>FD.brk?12:16)*dt));
   let sT=((k.KeyA||k.ArrowLeft)?1:0)-((k.KeyD||k.ArrowRight)?1:0); if(Math.abs(pad.s)>0) sT=pad.s;
-  { const au=Math.abs(c.u), rate=sT!==0?(pad.on&&Math.abs(pad.s)>0?14:6.2/(1+au/26)):9; FD.steerIn+=FDC.clamp(sT-FD.steerIn,-rate*dt,rate*dt); }
+  { const au=Math.abs(c.u), rate=sT!==0?(pad.on&&Math.abs(pad.s)>0?14:9/(1+au/45)):11; FD.steerIn+=FDC.clamp(sT-FD.steerIn,-rate*dt,rate*dt); }
   const inp={thr:FD.thr,brk:FD.brk,steer:FD.steerIn,hb};
   // --- fixed-step physics
   FD.acc+=dt; let n=0; while(FD.acc>=FD_DT&&n<10){ FDC.stepCar(c,inp,FD_DT,W); FD.traffic.update(FD_DT,c); const hit=FD.traffic.collide(c); if(hit>3&&FD.t-FD.lastNpcHit>.6){ FD.lastNpcHit=FD.t; } FD.acc-=FD_DT; n++; } if(n>=10) FD.acc=0;
+  // --- stuck recovery: wedged against trees / walls or pinned on a slope -> hint, then put the car back on the road
+  { const want=(FD.thr>.5||FD.brk>.5), crawl=Math.abs(c.u)<.9&&!c.air; if(want&&crawl) FD.stuckT=(FD.stuckT||0)+dt; else FD.stuckT=Math.max(0,(FD.stuckT||0)-dt*2);
+    if(c.edge&&FD.t-(FD.edgeMsg||-9)>4){ FD.edgeMsg=FD.t; fdMsg('MAP EDGE',1.4); }
+    if(FD.stuckT>2.2&&!FD.stuckHint){ FD.stuckHint=true; fdMsg('STUCK? PRESS R TO RESET',3); }
+    if(FD.stuckT>5.5){ FD.stuckT=0; fdReset(); } if(FD.stuckT<.3) FD.stuckHint=false; }
   // --- car visual transform
   car.position.set(c.x,c.yVis,c.z); car.rotation.set(-c.pitch,c.yaw,c.roll,'YXZ'); car.updateMatrixWorld(true);
   try{ PAINT_U.carInv.value.copy(car.matrixWorld).invert(); }catch(e){}
