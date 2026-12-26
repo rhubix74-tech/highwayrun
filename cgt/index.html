@@ -6502,6 +6502,134 @@ return {buildWorld,makeSpec,newCar,stepCar,makeTraffic,carCircles,SPECS,clamp,le
 })();
 /*FDCORE-END*/
 
+/*FDNAV-BEGIN*/
+/* ================================================================================================
+   FREE DRIVE - road navigation (pure: no THREE / DOM). Samples the city's drivable surfaces from the physics world into a
+   3 m grid (up to 3 stacked layers, so overpasses and the road below stay separate), then A* finds routes over it.
+   Asphalt is cheap, paving / gravel cost more, grass / water / barriers are closed. Cells next to the road edge cost extra,
+   so routes sit in the middle of the carriageway; the raw path is simplified and corner-smoothed into a drivable polyline
+   with turn instructions.
+   ================================================================================================ */
+const FDNAV=(function(){
+'use strict';
+const NC=3, LAY=3, SLOPE=.85;
+const KCOST=[1,3,0,0,0,0,2.4];                       // by surface kind: 0 asphalt, 1 gravel / wood, 6 other paving; everything else closed
+const DX=[1,-1,0,0,1,1,-1,-1], DZ=[0,0,1,-1,1,-1,1,-1], DD=[1,1,1,1,1.4142,1.4142,1.4142,1.4142];
+const now=()=>typeof performance!=='undefined'?performance.now():Date.now();
+const angDiff=(a,b)=>{ let d=(a-b)%(Math.PI*2); if(d>Math.PI) d-=Math.PI*2; if(d<-Math.PI) d+=Math.PI*2; return d; };
+
+function create(W){
+  const HALF=W.HALF, GN=Math.ceil(2*HALF/NC), NCELL=GN*GN, NN=NCELL*LAY;
+  const H=new Float32Array(NN), K=new Uint8Array(NN).fill(255);
+  const N={W,HALF,GN,H,K,ready:false,progress:0,comp:null,bigComp:-1};
+  const cx=c=>-HALF+((c%GN)+.5)*NC, cz=c=>-HALF+(((c/GN)|0)+.5)*NC;
+  N.nodeX=n=>cx((n/LAY)|0); N.nodeZ=n=>cz((n/LAY)|0);
+  const ok=n=>KCOST[K[n]]>0;
+  let row=0;
+  /* sample the surfaces row by row; call again until it returns true (spread over frames so the game never stalls) */
+  N.step=function(ms){
+    if(N.ready) return true; const t0=now();
+    while(row<GN&&now()-t0<ms){
+      const z=-HALF+(row+.5)*NC;
+      for(let ix=0;ix<GN;ix++){ const x=-HALF+(ix+.5)*NC, base=(row*GN+ix)*LAY; let maxY=1e9;
+        for(let l=0;l<LAY;l++){ const f=W.floorAt(x,z,maxY); if(!f) break; H[base+l]=f.h; K[base+l]=f.k; maxY=f.h-2.5; } }
+      row++; }
+    N.progress=row/GN; if(row<GN) return false;
+    label(); N.ready=true; return true; };
+  /* neighbours of node n into out[] (as node ids); returns the count */
+  function nbrs(n,out,wantDiag){
+    const c=(n/LAY)|0, ix=c%GN, iz=(c/GN)|0, h=H[n]; let m=0;
+    for(let d=0;d<8;d++){ const jx=ix+DX[d], jz=iz+DZ[d]; if(jx<0||jz<0||jx>=GN||jz>=GN) continue; const lim=SLOPE*DD[d], b=(jz*GN+jx)*LAY;
+      for(let l=0;l<LAY;l++){ const q=b+l; if(!ok(q)) continue; if(Math.abs(H[q]-h)<=lim) out[m++]=q; } }
+    return m; }
+  function label(){
+    const comp=N.comp=new Int32Array(NN).fill(-1), q=new Int32Array(NN), nb=new Int32Array(32), sizes=[]; let id=0;
+    for(let s=0;s<NN;s++){ if(!ok(s)||comp[s]>=0) continue; let qh=0,qt=0; q[qt++]=s; comp[s]=id;
+      while(qh<qt){ const n=q[qh++], m=nbrs(n,nb); for(let i=0;i<m;i++){ const p=nb[i]; if(comp[p]<0){ comp[p]=id; q[qt++]=p; } } }
+      sizes.push(qt); id++; }
+    let best=-1,bs=0; for(let i=0;i<sizes.length;i++) if(sizes[i]>bs){ bs=sizes[i]; best=i; } N.bigComp=best; N.compSizes=sizes; }
+  const penC=new Uint8Array(NN).fill(255);
+  function pen(n){ let p=penC[n]; if(p!==255) return p; p=0; const c=(n/LAY)|0, ix=c%GN, iz=(c/GN)|0, h=H[n];
+    for(let d=0;d<8;d++){ const jx=ix+DX[d], jz=iz+DZ[d]; let good=false; if(jx>=0&&jz>=0&&jx<GN&&jz<GN){ const b=(jz*GN+jx)*LAY; for(let l=0;l<LAY;l++){ const q=b+l; if(ok(q)&&K[q]===K[n]&&Math.abs(H[q]-h)<=SLOPE*DD[d]){ good=true; break; } } } if(!good) p++; }
+    penC[n]=p; return p; }
+
+  /* nearest drivable node to (x,z); h (optional) prefers that height, comp restricts to one connected network */
+  N.snap=function(x,z,h,comp,maxR){
+    maxR=maxR||60; const R=Math.ceil(maxR/NC), ix0=Math.floor((x+HALF)/NC), iz0=Math.floor((z+HALF)/NC); let best=-1, bs=1e18;
+    for(let dz=-R;dz<=R;dz++){ const iz=iz0+dz; if(iz<0||iz>=GN) continue;
+      for(let dx=-R;dx<=R;dx++){ const ix=ix0+dx; if(ix<0||ix>=GN) continue; const b=(iz*GN+ix)*LAY;
+        for(let l=0;l<LAY;l++){ const n=b+l; if(!ok(n)) continue; if(comp!=null&&comp>=0&&N.comp[n]!==comp) continue;
+          const ddx=cx(b/LAY|0)-x, ddz=cz(b/LAY|0)-z; let sc=Math.hypot(ddx,ddz)+(K[n]===0?0:8);
+          if(h!=null) sc+=Math.abs(H[n]-h)*2.5; else sc-=H[n]*.02; if(sc<bs){ bs=sc; best=n; } } } }
+    return bs>maxR+30?-1:best; };
+
+  /* ---- A* ---- */
+  let G=null,PAR=null,SEEN=null,CLOSED=null,sid=0, hk=new Float64Array(1<<16), hv=new Int32Array(1<<16), hn=0;
+  function hpush(k,v){ if(hn>=hk.length){ const a=new Float64Array(hn*2), b=new Int32Array(hn*2); a.set(hk); b.set(hv); hk=a; hv=b; } let i=hn++; while(i>0){ const p=(i-1)>>1; if(hk[p]<=k) break; hk[i]=hk[p]; hv[i]=hv[p]; i=p; } hk[i]=k; hv[i]=v; }
+  function hpop(){ const top=hv[0], k=hk[--hn], v=hv[hn]; let i=0; for(;;){ let c=i*2+1; if(c>=hn) break; if(c+1<hn&&hk[c+1]<hk[c]) c++; if(hk[c]>=k) break; hk[i]=hk[c]; hv[i]=hv[c]; i=c; } if(hn>0){ hk[i]=k; hv[i]=v; } return top; }
+  N.astar=function(a,b,useWalls){
+    if(!G){ G=new Float32Array(NN); PAR=new Int32Array(NN); SEEN=new Uint32Array(NN); CLOSED=new Uint32Array(NN); }
+    sid++; hn=0; const gx=N.nodeX(b), gz=N.nodeZ(b), nb=new Int32Array(32); let expanded=0;
+    G[a]=0; SEEN[a]=sid; PAR[a]=-1; hpush(Math.hypot(N.nodeX(a)-gx,N.nodeZ(a)-gz),a);
+    while(hn>0){ const n=hpop(); if(CLOSED[n]===sid) continue; CLOSED[n]=sid; if(n===b){ const out=[]; for(let p=n;p>=0;p=PAR[p]) out.push(p); out.reverse(); N.lastExpanded=expanded; return out; }
+      if(++expanded>900000) break; const nx=N.nodeX(n), nz=N.nodeZ(n), pn=pen(n), kn=KCOST[K[n]], m=nbrs(n,nb);
+      for(let i=0;i<m;i++){ const p=nb[i]; if(CLOSED[p]===sid) continue; const px=N.nodeX(p), pz=N.nodeZ(p);
+        if(useWalls&&W.sight(nx,nz,px,pz,Math.max(H[n],H[p])+.7)<1) continue;
+        const d=Math.hypot(px-nx,pz-nz), cost=d*(kn+KCOST[K[p]])*.5*(1+.3*(pn+pen(p))*.5), g=G[n]+cost;
+        if(SEEN[p]!==sid||g<G[p]){ SEEN[p]=sid; G[p]=g; PAR[p]=n; hpush(g+Math.hypot(px-gx,pz-gz),p); } } }
+    N.lastExpanded=expanded; return null; };
+
+  /* ---- path -> smooth, evenly sampled polyline ---- */
+  function dp(P,tol){ const n=P.length; if(n<3) return P.slice(); const keep=new Uint8Array(n); keep[0]=keep[n-1]=1; const st=[[0,n-1]];
+    while(st.length){ const [a,b]=st.pop(); let md=0,mi=-1; const ax=P[a][0],az=P[a][1],bx=P[b][0],bz=P[b][1], dx=bx-ax, dz=bz-az, L=Math.hypot(dx,dz)||1;
+      for(let i=a+1;i<b;i++){ const d=Math.abs((P[i][0]-ax)*dz-(P[i][1]-az)*dx)/L; if(d>md){ md=d; mi=i; } }
+      if(md>tol&&mi>0){ keep[mi]=1; st.push([a,mi],[mi,b]); } }
+    return P.filter((_,i)=>keep[i]); }
+  function chaikin(P,it){ for(let k=0;k<it;k++){ if(P.length<3) break; const O=[P[0]]; for(let i=0;i<P.length-1;i++){ const a=P[i], b=P[i+1]; O.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25,a[2]*.75+b[2]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75,a[2]*.25+b[2]*.75]); } O.push(P[P.length-1]); P=O; } return P; }
+  function resample(P,step){ const cum=[0]; for(let i=1;i<P.length;i++) cum.push(cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1])); const len=cum[cum.length-1], n=Math.max(1,Math.round(len/step)), out=[];
+    for(let i=0,j=0;i<=n;i++){ const d=len*i/n; while(j<P.length-2&&cum[j+1]<d) j++; const t=(d-cum[j])/((cum[j+1]-cum[j])||1), a=P[j], b=P[j+1]||a; out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]); } return out; }
+  function legPoints(nodes,x0,z0,h0,x1,z1,h1){
+    let P=nodes.map(n=>[N.nodeX(n),N.nodeZ(n),H[n]]); if(P.length>1){ P[0]=[x0,z0,h0]; P[P.length-1]=[x1,z1,h1]; }
+    P=dp(P,1.4); P=chaikin(P,3); return P; }
+
+  /* turn list: a turn is a local maximum of the heading change across +-9 m that exceeds 40 degrees */
+  function findTurns(X,Z,cum){ const n=X.length, turns=[]; if(n<7) return turns; const hd=i=>Math.atan2(X[i+1]-X[i],Z[i+1]-Z[i]), w=3, A=new Float32Array(n);
+    for(let i=w;i<n-1-w;i++) A[i]=angDiff(hd(i+w-1),hd(i-w));
+    for(let i=w;i<n-1-w;i++){ const a=Math.abs(A[i]); if(a<.7) continue; let top=true; for(let j=Math.max(w,i-6);j<=Math.min(n-2-w,i+6);j++) if(Math.abs(A[j])>a||(Math.abs(A[j])===a&&j<i)){ top=false; break; }
+      if(!top) continue; const prev=turns[turns.length-1]; if(prev&&cum[i]-prev.s<18){ if(a>Math.abs(prev.ang)) turns.pop(); else continue; }
+      turns.push({i,s:cum[i],ang:A[i],x:X[i],z:Z[i]}); }
+    turns.forEach(t=>{ const a=Math.abs(t.ang); t.kind=a>2.5?'uturn':a>1.9?'sharp':a>1.0?'turn':'slight'; t.dir=t.ang>0?'left':'right'; });
+    return turns; }
+
+  /* plan a route: start (x,z,h) -> stops[...] (the last one is the destination). Returns {route} or {error} */
+  N.plan=function(sx,sz,sh,stops){
+    if(!N.ready) return {error:'The map is still being read'};
+    const a=N.snap(sx,sz,sh,null,45); if(a<0) return {error:'Get back onto a road first'};
+    const comp=N.comp[a]; let P=[], cur=a, curX=sx, curZ=sz, curH=H[a], snaps=[], dt0=now(), legs=[];
+    for(let k=0;k<stops.length;k++){ const s=stops[k], b=N.snap(s.x,s.z,null,comp,70); if(b<0) return {error:'No road leads there',stop:k};
+      let nodes=N.astar(cur,b,true)||N.astar(cur,b,false); if(!nodes) return {error:'No route found',stop:k};
+      const bx=N.nodeX(b), bz=N.nodeZ(b), bh=H[b], pts=legPoints(nodes,curX,curZ,curH,bx,bz,bh); legs.push(pts.length);
+      if(P.length) pts.shift(); P=P.concat(pts); snaps.push({x:bx,z:bz,h:bh}); cur=b; curX=bx; curZ=bz; curH=bh; }
+    const R=resample(P,2.5), n=R.length, X=new Float32Array(n), Z=new Float32Array(n), Hh=new Float32Array(n), cum=new Float32Array(n);
+    for(let i=0;i<n;i++){ X[i]=R[i][0]; Z[i]=R[i][1]; Hh[i]=R[i][2]; if(i) cum[i]=cum[i-1]+Math.hypot(X[i]-X[i-1],Z[i]-Z[i-1]); }
+    // drive-time estimate: cruise at ~46 mph, slowed in bends (v = sqrt(lateral accel / curvature)), cumulative seconds per sample
+    const T=new Float32Array(n); for(let i=1;i<n;i++){ const i0=Math.max(0,i-3), i1=Math.min(n-1,i+3), a=Math.atan2(X[i]-X[i0],Z[i]-Z[i0]), b=Math.atan2(X[i1]-X[i],Z[i1]-Z[i]), arc=Math.max(.5,cum[i1]-cum[i0]), k=Math.abs(angDiff(b,a))/(arc*.5), v=Math.min(20.5,Math.max(3.5,Math.sqrt(3.2/Math.max(k,1e-3))));
+      T[i]=T[i-1]+(cum[i]-cum[i-1])/v; }
+    // where each stop sits along the route (nearest sample to its snapped point, searched forward)
+    const stopS=[], stopT=[]; let from=0; for(const sp of snaps){ let bi=from,bd=1e18; for(let i=from;i<n;i++){ const d=Math.hypot(X[i]-sp.x,Z[i]-sp.z); if(d<bd){ bd=d; bi=i; } } stopS.push(cum[bi]); stopT.push(T[bi]); from=bi; }
+    return {route:{X,Z,H:Hh,cum,T,n,len:cum[n-1],eta:T[n-1],turns:findTurns(X,Z,cum),stops:snaps,stopS,stopT,ms:now()-dt0,cells:N.lastExpanded}}; };
+
+  /* progress along a route: nearest sample (windowed around the previous one so it can't jump to a parallel road) */
+  N.locate=function(r,x,z,hint){ let lo=0,hi=r.n-1; if(hint!=null){ lo=Math.max(0,hint-8); hi=Math.min(r.n-1,hint+70); }
+    let bi=-1,bd=1e18; for(let i=lo;i<=hi;i++){ const d=(r.X[i]-x)*(r.X[i]-x)+(r.Z[i]-z)*(r.Z[i]-z); if(d<bd){ bd=d; bi=i; } }
+    if(hint!=null&&Math.sqrt(bd)>50){ lo=0; hi=r.n-1; bd=1e18; for(let i=0;i<r.n;i++){ const d=(r.X[i]-x)*(r.X[i]-x)+(r.Z[i]-z)*(r.Z[i]-z); if(d<bd){ bd=d; bi=i; } } }
+    return {i:bi,d:Math.sqrt(bd),s:r.cum[bi]}; };
+  return N;
+}
+return {create,angDiff};
+})();
+/*FDNAV-END*/
+
 /*FDUI-BEGIN*/
 /* ================================================================================================
    FREE DRIVE (prototype) - integration: own scene + camera, HUD, minimap, NPC meshes, enter / exit.
@@ -6540,6 +6668,43 @@ function fdInjectUI(){
   #fdESC{position:absolute;left:50%;bottom:calc(16% + 30px);transform:translateX(-50%);font:800 12px system-ui;letter-spacing:.18em;color:#9fe7ff;opacity:0;transition:opacity .15s;text-shadow:0 1px 6px #000}
   #fdSecret{display:block;margin:12px auto 0;background:none;border:0;color:#fff;opacity:.1;font:700 10px system-ui;letter-spacing:.2em;cursor:pointer;padding:6px 10px;transition:opacity .2s}
   #fdSecret:hover{opacity:.95;color:#ffd24d}
+  #fdNav{position:absolute;left:50%;top:46px;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:rgba(9,14,24,.76);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:8px 20px 8px 10px;backdrop-filter:blur(6px);min-width:250px;box-shadow:0 6px 22px rgba(0,0,0,.4)}
+  #fdNav.on{display:flex}
+  #fdNavArrow{width:58px;height:58px;flex:none}
+  #fdNavDist{font:800 30px/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  #fdNavTxt{font:800 12px system-ui;letter-spacing:.16em;color:#7fd0ff;margin-top:4px}
+  #fdNavSub{font:600 12px system-ui;opacity:.8;margin-top:4px;font-variant-numeric:tabular-nums}
+  #fdMapOv{position:absolute;inset:0;display:none;pointer-events:auto;background:#0d1219;touch-action:none}
+  body.fd-map #fdMapOv{display:block}
+  #fdBig{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+  #fdMapHd{position:absolute;left:50%;top:14px;transform:translateX(-50%);font:700 11px system-ui;letter-spacing:.2em;background:rgba(10,15,25,.82);padding:8px 18px;border-radius:999px;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+  #fdMapHd span{color:#ffd24d}
+  #fdMapNote{position:absolute;left:50%;top:56px;transform:translateX(-50%);font:700 14px system-ui;background:rgba(10,15,25,.88);padding:8px 16px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none}
+  #fdMapX{position:absolute;left:16px;top:14px;background:rgba(10,15,25,.85);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;font:700 12px system-ui;letter-spacing:.12em;padding:8px 16px;cursor:pointer}
+  #fdMapX:hover{background:rgba(40,110,190,.85)}
+  #fdZ{position:absolute;right:16px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+  #fdZ button{width:40px;height:40px;border-radius:10px;background:rgba(10,15,25,.85);color:#fff;border:1px solid rgba(255,255,255,.28);font:700 20px system-ui;cursor:pointer;padding:0}
+  #fdZ button:hover{background:rgba(40,110,190,.85)}
+  #fdRP{position:absolute;left:16px;bottom:16px;width:min(330px,calc(100vw - 32px));max-height:58vh;overflow:auto;background:rgba(10,15,25,.9);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:14px 16px;font:600 13px/1.45 system-ui;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+  #fdRP h3{margin:0 0 6px;font:800 11px system-ui;letter-spacing:.22em;color:#7fd0ff}
+  #fdRP p{margin:0;opacity:.85}
+  #fdRP .big{font:800 30px/1.1 system-ui;font-variant-numeric:tabular-nums}
+  #fdRP .big small{font:700 17px system-ui;color:#7fd0ff}
+  #fdRP .sb{opacity:.65;font-size:12px;margin:3px 0 10px}
+  #fdRP .rw{display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid rgba(255,255,255,.1)}
+  #fdRP .rw i{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 12px system-ui;font-style:normal;color:#222;background:#ffd24d;flex:none}
+  #fdRP .rw i.d{background:#ff4a3a;color:#fff}
+  #fdRP .rw span{flex:1}
+  #fdRP .rw em{font-style:normal;opacity:.7;font-size:12px;font-variant-numeric:tabular-nums}
+  #fdRP .bt{display:flex;gap:8px;margin-top:12px}
+  #fdRP button,#fdPick button{flex:1;background:#2b8fe0;color:#fff;border:0;border-radius:9px;font:800 12px system-ui;letter-spacing:.05em;padding:9px 12px;cursor:pointer;white-space:nowrap}
+  #fdRP button:hover,#fdPick button:hover{background:#3aa0f5}
+  #fdRP button.g,#fdPick button.g{background:rgba(255,255,255,.14)}
+  #fdRP button.g:hover,#fdPick button.g:hover{background:rgba(255,255,255,.26)}
+  #fdPick{position:absolute;display:none;min-width:190px;background:rgba(10,15,25,.94);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:10px 12px;font:600 12px system-ui;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  #fdPick b{display:block;font:800 14px system-ui}
+  #fdPick span{display:block;opacity:.7;margin:2px 0 8px}
+  #fdPick div{display:flex;gap:6px}
   `; document.head.appendChild(st);
   const d=document.createElement('div'); d.id='fdRoot'; d.innerHTML=`
    <div id="fdTag">FREE DRIVE <span>· PROTOTYPE</span></div>
@@ -6547,9 +6712,16 @@ function fdInjectUI(){
    <button id="fdExit" type="button">EXIT · ESC</button>
    <div id="fdMsg"></div>
    <div id="fdSpd"><div><b id="fdMph">0</b><i>MPH</i></div><div id="fdGear">N</div><div id="fdRev"><div id="fdRevB"></div></div></div>
-   <div id="fdHelp"><kbd>W</kbd>/<kbd>S</kbd> gas / brake·reverse &nbsp; <kbd>A</kbd>/<kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake<br><kbd>C</kbd> camera &nbsp; <kbd>R</kbd> reset to road &nbsp; <kbd>Esc</kbd> exit · gamepad works too<br><kbd>M</kbd> engine sound &nbsp; <kbd>T</kbd> radio &nbsp; <kbd>N</kbd> next song<br><small>Map: “nfs undercover ds - metropolis” by amogusstrikesback2 (Sketchfab), CC BY 4.0, rescaled</small></div>`;
+   <div id="fdHelp"><kbd>W</kbd>/<kbd>S</kbd> gas / brake·reverse &nbsp; <kbd>A</kbd>/<kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake<br><kbd>C</kbd> camera &nbsp; <kbd>R</kbd> reset to road &nbsp; <kbd>Esc</kbd> exit · gamepad works too<br><kbd>M</kbd> engine sound &nbsp; <kbd>T</kbd> radio &nbsp; <kbd>N</kbd> next song &nbsp; <kbd>E</kbd> map &amp; route<br><small>Map: “nfs undercover ds - metropolis” by amogusstrikesback2 (Sketchfab), CC BY 4.0, rescaled</small></div>
+    <div id="fdNav"><canvas id="fdNavArrow" width="96" height="96"></canvas><div><div id="fdNavDist"></div><div id="fdNavTxt"></div><div id="fdNavSub"></div></div></div>
+    <div id="fdMapOv"><canvas id="fdBig"></canvas>
+      <div id="fdMapHd">MAP · <span>DRAG</span> TO PAN · <span>SCROLL</span> TO ZOOM · <span>CLICK</span> A ROAD TO SET A ROUTE</div>
+      <div id="fdMapNote"></div><button id="fdMapX" type="button">✕ CLOSE · E</button>
+      <div id="fdZ"><button data-z="in" type="button" title="Zoom in">+</button><button data-z="out" type="button" title="Zoom out">−</button><button data-z="car" type="button" title="Centre on car">◎</button></div>
+      <div id="fdRP"></div><div id="fdPick"></div></div>`;
   document.body.appendChild(d);
   $('fdExit').addEventListener('click',()=>fdExit());
+  fdMapWire();
   // secret admin button (nearly invisible until hovered)
   const sb=document.createElement('button'); sb.id='fdSecret'; sb.type='button'; sb.textContent='· · ·'; sb.title='';
   sb.addEventListener('mouseenter',()=>{ if(!FD.status) sb.textContent='FREE DRIVE · PROTOTYPE'; }); sb.addEventListener('mouseleave',()=>{ if(!FD.status) sb.textContent='· · ·'; });
@@ -6676,13 +6848,14 @@ function fdCullTraffic(){
   for(const g of FD.npcMeshes){ _fdSph.center.copy(g.position); _fdSph.center.y+=1; g.visible=g.position.distanceToSquared(FD.cam.position)<FD_SEE*FD_SEE&&_fdFr.intersectsSphere(_fdSph); }
 }
 const FD_SEE=300;
-function fdMapImage(data,HALF){
-  const S=1024, c=fdCanvas(S,S), g=c.getContext('2d'), mpp=2*HALF/S, T=data.tris, col=new Map();
+function fdMapImage(data,HALF,S){
+  S=S||1024; const c=fdCanvas(S,S), g=c.getContext('2d'), mpp=2*HALF/S, T=data.tris, col=new Map();
   const colour=m=>{ let v=col.get(m); if(v) return v; v='#999'; try{ const t=fdCanvas(1,1).getContext('2d'); t.drawImage(m.map.image,0,0,1,1); const d=t.getImageData(0,0,1,1).data; v='rgb('+d[0]+','+d[1]+','+d[2]+')'; }catch(e){} col.set(m,v); return v; };
   g.fillStyle='#1d2a1d'; g.fillRect(0,0,S,S);
   const flat=[]; for(let i=0;i<data.kinds.length;i++){ const o=i*9, ux=T[o+3]-T[o], uy=T[o+4]-T[o+1], uz=T[o+5]-T[o+2], vx=T[o+6]-T[o], vy=T[o+7]-T[o+1], vz=T[o+8]-T[o+2], ny=uz*vx-ux*vz, l=Math.hypot(uy*vz-uz*vy,ny,ux*vy-uy*vx); if(Math.abs(ny)>.5*l) flat.push([T[o+1]+T[o+4]+T[o+7],i]); }
   flat.sort((a,b)=>a[0]-b[0]).forEach(f=>{ const o=f[1]*9; g.fillStyle=g.strokeStyle=colour(data.faces[f[1]]); g.beginPath(); for(let k=0;k<3;k++){ const X=(T[o+k*3]+HALF)/mpp, Y=(T[o+k*3+2]+HALF)/mpp; k?g.lineTo(X,Y):g.moveTo(X,Y); } g.closePath(); g.fill(); g.lineWidth=.6; g.stroke(); });
-  FD.mapBg=c; FD.mapMpp=mpp;
+  if(S===1024){ FD.mapBg=c; FD.mapMpp=mpp; }
+  return {c,mpp};
 }
 
 /* ---------- world meshes ---------- */
@@ -6713,7 +6886,7 @@ function fdBuildWorld(){
     for(let i=0;i<56;i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:pt,transparent:true,depthWrite:false,opacity:0})); s.visible=false; s.userData={life:0,max:1,vx:0,vy:0,vz:0,s0:1}; FD.puffs.push(s); sc.add(s); } }
   fdSea(data,sc);
   sc.add(fdBatchCity(FD.map));
-  fdMapImage(data,W.HALF);
+  fdMapImage(data,W.HALF); FD.mapData=data; fdNavInit();
   FD.cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.15,2600); FD.built=true;
 }
 
@@ -6746,6 +6919,7 @@ function fdStart(){
   const dim=fdMeasureCar(); const S=FDC.makeSpec(CS.sel,CAR_STATS[CS.sel]||CAR_STATS.gt,dim.len,dim.wid); FD.S=S;
   const sp=FD.W.spawn(); FD.c=FDC.newCar(S,sp.x,sp.z,sp.yaw); FD.W.refY=sp.y; FD.c.y=FD.c.yVis=FD.W.groundH(sp.x,sp.z)+S.hover; FD.safe=[]; FD.safeT=0; FD.camYInit=false;
   FD.camYaw=sp.yaw; FD.camY=FD.c.y+3; FD.steerIn=0; FD.thr=0; FD.brk=0; FD.acc=0; FD.k={}; FD.view=0; FD.t=0; FD.msg=''; FD.fov=60;
+  fdMapClose(); fdRouteDrop(); fdMapPanel();
   FD.traffic=FDC.makeTraffic(FD.W,34); FD.traffic.init(sp.x,sp.z); fdClearNpcMeshes(); FD.traffic.list.forEach(n=>FD.npcMeshes.push(fdMakeNpcMesh(n)));
   FD.scene.add(car); car.visible=true;
   // daylight car: lamps off (the highway frame() restores night lighting when we leave)
@@ -6764,7 +6938,7 @@ function fdSoundOn(){
 }
 function fdSoundRestore(){ const s=FD.snd; FD.snd=null; if(!s) return; try{ if(!s.eng&&eng.on) setSound(false); if(!s.radio&&radio.on) setRadio(false); }catch(e){} }
 function fdExit(){
-  if(!FD.on) return; FD.on=false;
+  if(!FD.on) return; fdMapClose(); fdRouteDrop(); FD.on=false;
   const p=FD.prev; scene.add(car); car.visible=p.carVis; car.position.copy(p.px); car.rotation.copy(p.rot);
   document.body.classList.remove('fd-on'); state=p.state; titleOn=p.titleOn; speed=p.speed; steer=p.steer; thrS=p.thrS; renderer.toneMappingExposure=p.tone;
   fdClearNpcMeshes(); fdSoundRestore(); FD.k={}; _lastN=-1; nightDirty=true; try{ syncMenuMusic(); }catch(e){}
@@ -6776,7 +6950,7 @@ function fdMsg(t,sec){ FD.msg=t; FD.msgT=sec||1.8; const m=$('fdMsg'); if(m){ m.
 /* ---------- input ---------- */
 const FD_PREVENT={Space:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,Tab:1};
 addEventListener('keydown',e=>{ if(!FD.on) return; if(e.ctrlKey||e.metaKey||e.altKey||/^F\d+$/.test(e.code)) return; e.stopImmediatePropagation(); if(FD_PREVENT[e.code]) e.preventDefault();
-  if(e.repeat) return; FD.k[e.code]=true;
+  if(e.repeat) return; if(FD.mapOpen){ fdMapKey(e.code); return; } FD.k[e.code]=true; if(e.code==='KeyE'){ fdMapOpen(); return; }
   if(e.code==='Escape'||e.code==='Backspace') fdExit(); else if(e.code==='KeyC') FD.view=(FD.view+1)%3; else if(e.code==='KeyR') fdReset(); else if(e.code==='KeyM') toggleEngine(); else if(e.code==='KeyT') toggleRadio(); else if(e.code==='KeyN') skipTrack(); },true);
 addEventListener('keyup',e=>{ if(!FD.on) return; FD.k[e.code]=false; e.stopImmediatePropagation(); },true);
 addEventListener('blur',()=>{ FD.k={}; });
@@ -6785,7 +6959,7 @@ function fdReset(){ const c=FD.c, W=FD.W; let p=FD.safe&&FD.safe[0];   // a spot
   if(!p){ const q=W.roadQ(c.x,c.z,3000), o=W.roadAt(q?q.s:24,{}), f=Math.atan2(o.tx,o.tz), fwd=Math.abs(FDC.angDiff(c.yaw,f))>Math.PI/2?f+Math.PI:f, dir=Math.cos(fwd-f)>0?1:-1; p={x:o.x-o.tz*dir*3.2,z:o.z+o.tx*dir*3.2,y:o.h,yaw:fwd}; }
   FD.safe=[]; c.x=p.x; c.z=p.z; c.yaw=p.yaw; c.u=c.v=c.r=0; c.vy=0; c.air=false; c.delta=0; c.alF=c.alR=0; W.refY=p.y; c.y=c.yVis=W.groundH(p.x,p.z)+c.S.hover; c.pitch=c.roll=c.pitchV=c.rollV=0; FD.steerIn=0; FD.camYInit=false; fdMsg('BACK ON THE ROAD',1.2); fdSnapCamera(); }
 function fdPad(){ const out={s:0,t:0,b:0,hb:0,on:false}; try{ const pads=navigator.getGamepads?navigator.getGamepads():[]; for(const p of pads){ if(!p||!p.connected) continue; out.on=true; const ax=p.axes[0]||0; out.s=Math.abs(ax)>.1?-ax:0; out.t=p.buttons[7]?p.buttons[7].value:0; out.b=p.buttons[6]?p.buttons[6].value:0; out.hb=(p.buttons[0]&&p.buttons[0].pressed)?1:0;
-    const press=(i,key)=>{ const on=p.buttons[i]&&p.buttons[i].pressed; if(on&&!FD['pad'+i]){ if(key==='c') FD.view=(FD.view+1)%3; else if(key==='r') fdReset(); else if(key==='x') fdExit(); } FD['pad'+i]=on; }; press(5,'c'); press(3,'r'); press(9,'x'); break; } }catch(e){} return out; }
+    const press=(i,key)=>{ const on=p.buttons[i]&&p.buttons[i].pressed; if(on&&!FD['pad'+i]){ if(key==='c') FD.view=(FD.view+1)%3; else if(key==='r') fdReset(); else if(key==='x'){ if(FD.mapOpen) fdMapClose(); else fdExit(); } else if(key==='m') fdMapToggle(); } FD['pad'+i]=on; }; press(5,'c'); press(3,'r'); press(9,'x'); press(8,'m'); break; } }catch(e){} return out; }
 
 /* ---------- camera ---------- */
 function fdSnapCamera(){ const c=FD.c; FD.camYaw=c.yaw; const f=fdCamTarget(0.01,true); FD.cam.position.copy(f.pos); FD.camLook.copy(f.look); FD.cam.lookAt(FD.camLook); }
@@ -6806,6 +6980,7 @@ function fdPuffsTick(dt){ for(const s of FD.puffs){ if(!s.visible) continue; con
 
 /* ---------- per-frame ---------- */
 function fdFrame(rawDt){
+  if(FD.mapOpen){ fdPausedFrame(rawDt); return; }
   const dt=Math.min(rawDt,.05), c=FD.c, W=FD.W, S=c.S, k=FD.k; FD.t+=dt;
   const pad=fdPad();
   // --- input shaping
@@ -6851,6 +7026,7 @@ function fdFrame(rawDt){
     FD.cam.lookAt(FD.camLook); const fovT=(FD.view===2?66:56)+20*FDC.clamp(Math.abs(c.u)/65,0,1)+FDC.clamp(c.axs*.25,-2,3); FD.fov+=(fovT-FD.fov)*(1-Math.exp(-4*dt)); if(Math.abs(FD.cam.fov-FD.fov)>.02){ FD.cam.fov=FD.fov; FD.cam.updateProjectionMatrix(); }
     const asp=innerWidth/innerHeight; if(Math.abs(FD.cam.aspect-asp)>.001){ FD.cam.aspect=asp; FD.cam.updateProjectionMatrix(); }
     FD.sky.position.copy(FD.cam.position); FD.sunSpr.position.copy(FD.cam.position).addScaledVector(FD.sunDir,1500); FD.clouds.forEach(s=>{ s.userData.a+=s.userData.sp*dt; s.position.x=FD.cam.position.x+Math.cos(s.userData.a)*s.userData.d; s.position.z=FD.cam.position.z+Math.sin(s.userData.a)*s.userData.d; }); }
+  fdNavTick(dt);
   // --- HUD
   fdHud(dt);
   fdCullTraffic();
@@ -6871,7 +7047,180 @@ function fdMinimap(){
   g.setTransform(ix,iy,jx,jy,e,f); g.imageSmoothingEnabled=true; g.drawImage(FD.mapBg,0,0); g.setTransform(1,0,0,1,0,0);
   const toS=(x,z)=>{ const dx=x-c.x, dz=z-c.z; return [cx-sc*(dx*ca-dz*sa)*1, cy-sc*(dx*sa+dz*ca)*1]; };
   const L=FD.traffic.list; g.fillStyle='#ffd24d'; for(let i=0;i<L.length;i++){ const p=toS(L[i].x,L[i].z); g.beginPath(); g.arc(p[0],p[1],3.2,0,7); g.fill(); }
+  { const t=FD.rt; if(t){ const r=t.r, i0=Math.max(0,t.i-10), i1=Math.min(r.n-1,t.i+140); g.lineJoin='round'; g.lineCap='round'; g.beginPath(); for(let i=i0;i<=i1;i++){ const p=toS(r.X[i],r.Z[i]); i===i0?g.moveTo(p[0],p[1]):g.lineTo(p[0],p[1]); }
+      g.strokeStyle='rgba(6,14,28,.9)'; g.lineWidth=10; g.stroke(); g.strokeStyle=FD_BLUE; g.lineWidth=6; g.stroke();
+      const R=S/2-16; r.stops.forEach((sp,k)=>{ let p=toS(sp.x,sp.z), dx=p[0]-cx, dy=p[1]-cy, d=Math.hypot(dx,dy), far=d>R; if(far){ p=[cx+dx/d*R,cy+dy/d*R]; } g.fillStyle=k===r.stops.length-1?'#ff4a3a':'#ffd24d'; g.strokeStyle='#fff'; g.lineWidth=3; g.beginPath(); g.arc(p[0],p[1],far?9:11,0,7); g.fill(); g.stroke(); }); } }
   g.fillStyle='#fff'; g.strokeStyle='#e5322d'; g.lineWidth=3; g.beginPath(); g.moveTo(cx,cy-12); g.lineTo(cx+8,cy+9); g.lineTo(cx,cy+4); g.lineTo(cx-8,cy+9); g.closePath(); g.fill(); g.stroke();
+}
+FD.stops=[]; FD.dest=null; FD.rt=null; FD.mapOpen=false; FD.pick=null;
+
+/* ---------- navigation: full map (E), route setting, guidance ---------- */
+function fdNavInit(){ FD.nav=FDNAV.create(FD.W); const go=()=>{ try{ if(!FD.nav.step(7)) setTimeout(go,0); }catch(e){ console.error('[free drive] nav',e); } }; go(); }
+const fdFt=m=>m*3.28084;
+function fdDist(m){ if(m<161) return Math.max(10,Math.round(fdFt(m)/10)*10)+' ft'; const mi=m/1609.344; return (mi<10?mi.toFixed(1):Math.round(mi))+' mi'; }
+function fdTime(s){ if(s<30) return '<1 min'; const m=Math.max(1,Math.round(s/60)); return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'; }
+const FD_BLUE='#38b6ff';
+
+/* the route: plan it from the car through every stop to the destination */
+function fdPlan(auto){
+  const N=FD.nav, c=FD.c; if(!FD.dest){ fdRouteDrop(); return false; }
+  if(!N||!N.ready){ fdMapNote('Still reading the roads - try again in a second',true); return false; }
+  const all=[...FD.stops,FD.dest], res=N.plan(c.x,c.z,c.y-c.S.hover,all.map(p=>({x:p.x,z:p.z})));
+  if(!res.route){ fdMapNote((res.error||'No route found')+'.',true); if(!auto){ fdRouteDrop(true); } fdMapPanel(); return false; }
+  const r=res.route; all.forEach((p,i)=>{ p.x=r.stops[i].x; p.z=r.stops[i].z; });   // markers sit on the road
+  for(let i=0;i<r.n;i++){ const f=FD.W.floorAt(r.X[i],r.Z[i],r.H[i]+1.2); if(f) r.H[i]=f.h; }
+  fdRouteMesh(r); FD.rt={r,i:0,s:0,d:0,off:0,tk:0,lastRe:-9,key:''}; fdMapPanel(); return true;
+}
+function fdRouteDrop(keepPoints){ if(FD.rtMesh){ FD.scene.remove(FD.rtMesh); FD.rtMesh.geometry.dispose(); FD.rtMesh.material.map.dispose(); FD.rtMesh.material.dispose(); FD.rtMesh=null; }
+  if(FD.rtBeacons){ FD.scene.remove(FD.rtBeacons); FD.rtBeacons.traverse(o=>{ if(o.isMesh){ o.geometry.dispose(); o.material.dispose(); } }); FD.rtBeacons=null; }
+  FD.rt=null; if(!keepPoints){ FD.stops=[]; FD.dest=null; } const n=$('fdNav'); if(n) n.classList.remove('on'); }
+function fdRouteClear(){ fdRouteDrop(); fdMapPanel(); }
+function fdRouteMesh(r){
+  fdRouteDrop(true); const n=r.n, pos=new Float32Array(n*6), uv=new Float32Array(n*4), idx=new Uint32Array((n-1)*6), hw=1.0;
+  for(let i=0;i<n;i++){ const a=Math.max(0,i-1), b=Math.min(n-1,i+1); let tx=r.X[b]-r.X[a], tz=r.Z[b]-r.Z[a]; const l=Math.hypot(tx,tz)||1; tx/=l; tz/=l; const nx=-tz, nz=tx, y=r.H[i]+.2;
+    pos.set([r.X[i]+nx*hw,y,r.Z[i]+nz*hw,r.X[i]-nx*hw,y,r.Z[i]-nz*hw],i*6); uv.set([0,r.cum[i]/7,1,r.cum[i]/7],i*4); }
+  for(let i=0;i<n-1;i++) idx.set([i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2],i*6);
+  const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.setAttribute('uv',new THREE.BufferAttribute(uv,2)); geo.setIndex(new THREE.BufferAttribute(idx,1));
+  const c=fdCanvas(64,128), g=c.getContext('2d'); g.fillStyle='rgba(30,140,255,.32)'; g.fillRect(0,0,64,128); g.fillStyle='rgba(215,240,255,.96)'; g.beginPath(); g.moveTo(6,100); g.lineTo(32,58); g.lineTo(58,100); g.lineTo(58,82); g.lineTo(32,40); g.lineTo(6,82); g.closePath(); g.fill();
+  const tex=fdTex(c,true,8), m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6,toneMapped:false}));
+  m.frustumCulled=false; m.renderOrder=3; FD.scene.add(m); FD.rtMesh=m;
+  const grp=new THREE.Group(), cyl=new THREE.CylinderGeometry(2.4,2.4,80,24,1,true); cyl.translate(0,40,0); const ring=new THREE.RingGeometry(2.6,4.2,32); ring.rotateX(-Math.PI/2);
+  r.stops.forEach((s,i)=>{ const col=i===r.stops.length-1?0xff4a3a:0xffd24d, b=new THREE.Mesh(cyl,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.3,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false}));
+    const rg=new THREE.Mesh(ring,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6,toneMapped:false}));
+    b.position.set(s.x,s.h,s.z); rg.position.set(s.x,s.h+.25,s.z); grp.add(b,rg); });
+  FD.scene.add(grp); FD.rtBeacons=grp;
+}
+
+/* arrow for the guidance box: always drawn as a LEFT turn, mirrored for right */
+function fdArrow(kind,dir){
+  const g=$('fdNavArrow').getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,96,96); g.save(); if(dir==='right'){ g.translate(96,0); g.scale(-1,1); }
+  g.strokeStyle='#fff'; g.fillStyle='#fff'; g.lineWidth=11; g.lineCap='round'; g.lineJoin='round'; let tx,ty,dx,dy;
+  if(kind==='uturn'){ g.beginPath(); g.moveTo(62,88); g.lineTo(62,40); g.bezierCurveTo(62,4,26,4,26,40); g.lineTo(26,52); g.stroke(); tx=26; ty=62; dx=0; dy=1; }
+  else { const a={straight:0,slight:.6,turn:1.5708,sharp:2.4}[kind]||0, ex=48-34*Math.sin(a), ey=52-34*Math.cos(a); g.beginPath(); g.moveTo(48,88); g.lineTo(48,52); g.lineTo(ex,ey); g.stroke(); dx=-Math.sin(a); dy=-Math.cos(a); tx=ex+dx*8; ty=ey+dy*8; }
+  g.beginPath(); g.moveTo(tx+dx*12,ty+dy*12); g.lineTo(tx-dy*15-dx*4,ty+dx*15-dy*4); g.lineTo(tx+dy*15-dx*4,ty-dx*15-dy*4); g.closePath(); g.fill(); g.restore();
+}
+const FD_TURN={slight:'BEAR',turn:'TURN',sharp:'SHARP',uturn:'MAKE A U-TURN'};
+/* every frame while a route is active: progress, off-route check, stop / arrival, guidance box, scrolling chevrons */
+function fdNavTick(dt){
+  const t=FD.rt; if(!t) return; const c=FD.c, r=t.r, N=FD.nav, L=N.locate(r,c.x,c.z,t.i); t.i=L.i; t.s=r.cum[L.i]; t.d=L.d;
+  if(t.d>38&&!c.air){ t.off+=dt; if(t.off>2.4&&FD.t-t.lastRe>4){ t.lastRe=FD.t; t.off=0; fdMsg('REROUTING…',1.4); fdPlan(true); return; } } else t.off=Math.max(0,t.off-dt*2);
+  const sp=r.stops[0];
+  if(sp&&Math.hypot(c.x-sp.x,c.z-sp.z)<24){
+    if(r.stops.length===1){ fdMsg('YOU HAVE ARRIVED',3.6); fdRouteDrop(); fdMapPanel(); return; }
+    fdMsg('STOP REACHED',2.4); r.stops.shift(); r.stopS.shift(); r.stopT.shift(); FD.stops.shift(); fdMapPanel(); }
+  while(t.tk<r.turns.length&&r.turns[t.tk].s<t.s+3) t.tk++;
+  const nt=r.turns[t.tk], stopD=r.stopS[0]-t.s, remD=r.len-t.s, remT=Math.max(0,r.eta-r.T[t.i]);
+  let big,txt,kind,dir; if(nt&&nt.s-t.s<stopD-10){ big=fdDist(nt.s-t.s); kind=nt.kind; dir=nt.dir; txt=(kind==='uturn'?FD_TURN.uturn:FD_TURN[kind]+' '+dir.toUpperCase()); }
+  else { big=fdDist(Math.max(0,stopD)); kind='straight'; dir='left'; txt=r.stops.length>1?'CONTINUE TO STOP':'CONTINUE TO DESTINATION'; }
+  const sub=fdDist(remD)+' · '+fdTime(remT)+(r.stops.length>1?' · '+r.stops.length+' stops left':''), key=big+'|'+txt+'|'+sub;
+  if(key!==t.key){ t.key=key; $('fdNavDist').textContent=big; $('fdNavTxt').textContent=txt; $('fdNavSub').textContent=sub; }
+  const ak=kind+dir; if(ak!==t.ak){ t.ak=ak; fdArrow(kind,dir); }
+  $('fdNav').classList.add('on');
+  if(FD.rtMesh){ FD.rtMesh.material.map.offset.y-=dt*.9; const a=Math.max(0,t.i-4), b=Math.min(r.n-1,t.i+170); FD.rtMesh.geometry.setDrawRange(a*6,Math.max(0,(b-a))*6); }
+}
+
+/* ----- map overlay ----- */
+function fdMapHiRes(){ if(FD.mapHi||!FD.mapData) return; try{ const o=fdMapImage(FD.mapData,FD.W.HALF,2048); FD.mapHi=o.c; FD.mapHiMpp=o.mpp; }catch(e){ console.warn('[free drive] hi-res map',e); } }
+function fdMapOpen(){
+  if(FD.mapOpen||!FD.on) return; fdMapHiRes(); FD.mapOpen=true; document.body.classList.add('fd-map'); fdMapSize(); FD.pick=null; $('fdPick').style.display='none';
+  const c=FD.c, N=FD.nav; FD.carNode=(N&&N.ready)?N.snap(c.x,c.z,c.y-c.S.hover,null,45):-1;
+  const t=FD.rt; if(t){ const r=t.r; let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(let i=0;i<r.n;i+=4){ x0=Math.min(x0,r.X[i]); x1=Math.max(x1,r.X[i]); z0=Math.min(z0,r.Z[i]); z1=Math.max(z1,r.Z[i]); }
+    x0=Math.min(x0,c.x); x1=Math.max(x1,c.x); z0=Math.min(z0,c.z); z1=Math.max(z1,c.z); FD.mv={x:(x0+x1)/2,z:(z0+z1)/2,ppm:FDC.clamp(Math.min(FD.mw/(x1-x0+260),FD.mh/(z1-z0+260)),fdMapMin(),4)}; }
+  else FD.mv={x:c.x,z:c.z,ppm:Math.max(1.1,fdMapMin())};
+  fdMapPanel();
+}
+function fdMapClose(){ if(!FD.mapOpen) return; FD.mapOpen=false; document.body.classList.remove('fd-map'); FD.pick=null; FD.acc=0; FD.k={}; }
+function fdMapToggle(){ FD.mapOpen?fdMapClose():fdMapOpen(); }
+const fdMapMin=()=>Math.min(FD.mw||800,FD.mh||600)/1500;
+function fdMapSize(){ const cv=$('fdBig'); FD.dpr=Math.min(2,window.devicePixelRatio||1); FD.mw=cv.clientWidth; FD.mh=cv.clientHeight; cv.width=Math.round(FD.mw*FD.dpr); cv.height=Math.round(FD.mh*FD.dpr); }
+function fdMapNote(t,bad){ const n=$('fdMapNote'); if(!n) return; n.textContent=t; n.style.color=bad?'#ff9a8a':'#fff'; n.style.opacity=1; clearTimeout(FD.noteT); FD.noteT=setTimeout(()=>{ n.style.opacity=0; },3200); }
+function fdMapZoom(f,px,py){ const v=FD.mv; px=px==null?FD.mw/2:px; py=py==null?FD.mh/2:py; const wx=v.x+(px-FD.mw/2)/v.ppm, wz=v.z+(py-FD.mh/2)/v.ppm; v.ppm=FDC.clamp(v.ppm*f,fdMapMin(),7); v.x=wx-(px-FD.mw/2)/v.ppm; v.z=wz-(py-FD.mh/2)/v.ppm; }
+function fdMapKey(code){
+  if(code==='Escape'||code==='KeyE'||code==='Enter'||code==='NumpadEnter') fdMapClose();
+  else if(code==='Backspace'||code==='Delete'){ if(FD.dest||FD.stops.length){ fdRouteClear(); fdMapNote('Route cleared'); } }
+  else if(code==='Equal'||code==='NumpadAdd') fdMapZoom(1.35); else if(code==='Minus'||code==='NumpadSubtract') fdMapZoom(1/1.35);
+  else if(code==='KeyF'||code==='Home'){ FD.mv.x=FD.c.x; FD.mv.z=FD.c.z; }
+}
+function fdMapClick(px,py){
+  const v=FD.mv, wx=v.x+(px-FD.mw/2)/v.ppm, wz=v.z+(py-FD.mh/2)/v.ppm, N=FD.nav;
+  // clicking an existing stop / destination offers to remove it
+  const all=[...FD.stops.map((p,i)=>({p,i,dest:false})),...(FD.dest?[{p:FD.dest,i:FD.stops.length,dest:true}]:[])];
+  for(const o of all){ if(Math.hypot((o.p.x-wx)*v.ppm,(o.p.z-wz)*v.ppm)<16){ FD.pick={x:o.p.x,z:o.p.z,mark:o}; fdMapPickCard(); return; } }
+  if(!N||!N.ready){ fdMapNote('Still reading the roads - try again in a second',true); return; }
+  const n=N.snap(wx,wz,null,FD.carNode>=0?N.comp[FD.carNode]:N.bigComp,70);
+  if(n<0){ FD.pick={x:wx,z:wz,bad:true}; } else FD.pick={x:N.nodeX(n),z:N.nodeZ(n)};
+  fdMapPickCard();
+}
+function fdMapPickCard(){
+  const p=FD.pick, el=$('fdPick'), c=FD.c, v=FD.mv; if(!p){ el.style.display='none'; return; }
+  const crow=Math.hypot(p.x-c.x,p.z-c.z); let h;
+  if(p.mark){ const o=p.mark; h='<b>'+(o.dest?'Destination':'Stop '+(o.i+1))+'</b><span>'+fdDist(crow)+' away</span><div><button data-a="rm">Remove</button><button data-a="x" class="g">Close</button></div>'; }
+  else if(p.bad) h='<b>No road here</b><span>Pick a spot on or near a road</span><div><button data-a="x" class="g">Close</button></div>';
+  else h='<b>Road spot</b><span>'+fdDist(crow)+' away (straight line)</span><div><button data-a="dest">Set destination</button>'+(FD.dest?'<button data-a="stop" class="g">Add stop</button>':'')+'<button data-a="x" class="g">✕</button></div>';
+  el.innerHTML=h; el.style.display='block'; fdMapPickPos();
+}
+function fdMapPickPos(){ const p=FD.pick, el=$('fdPick'), v=FD.mv; if(!p||el.style.display==='none') return; const sx=(p.x-v.x)*v.ppm+FD.mw/2, sy=(p.z-v.z)*v.ppm+FD.mh/2; el.style.left=FDC.clamp(sx-el.offsetWidth/2,8,FD.mw-el.offsetWidth-8)+'px'; el.style.top=FDC.clamp(sy-el.offsetHeight-22,8,FD.mh-el.offsetHeight-8)+'px'; }
+function fdMapAct(a){
+  const p=FD.pick; if(a==='x'||!p){ FD.pick=null; fdMapPickCard(); return; }
+  if(a==='rm'){ const o=p.mark; if(o.dest){ FD.dest=FD.stops.pop()||null; } else FD.stops.splice(o.i,1); FD.pick=null; fdMapPickCard(); if(FD.dest) fdPlan(); else fdRouteClear(); return; }
+  if(a==='dest'){ FD.dest={x:p.x,z:p.z}; } else if(a==='stop'){ FD.stops.push({x:p.x,z:p.z}); }
+  FD.pick=null; fdMapPickCard(); fdPlan(); }
+function fdMapPanel(){
+  const el=$('fdRP'); if(!el) return; const t=FD.rt;
+  if(!FD.dest){ el.innerHTML='<h3>ROUTE</h3><p>Click a road to pick a spot, then <b>set it as your destination</b>. Add stops along the way, and a blue line will lead you there.</p>'; return; }
+  if(!t){ el.innerHTML='<h3>ROUTE</h3><p>No route could be found.</p><div class="bt"><button data-a="clear" class="g">Clear</button></div>'; return; }
+  const r=t.r, rows=r.stops.map((s,i)=>{ const last=i===r.stops.length-1, ld=r.stopS[i]-(i?r.stopS[i-1]:0), lt=r.stopT[i]-(i?r.stopT[i-1]:0);
+    return '<div class="rw"><i class="'+(last?'d':'s')+'">'+(last?'⚑':(i+1))+'</i><span>'+(last?'Destination':'Stop '+(i+1))+'</span><em>'+fdDist(ld)+' · '+fdTime(lt)+'</em></div>'; }).join('');
+  el.innerHTML='<h3>ROUTE</h3><div class="big">'+fdDist(r.len-t.s)+'<small> · '+fdTime(r.eta-r.T[t.i])+'</small></div><div class="sb">'+r.turns.length+' turn'+(r.turns.length===1?'':'s')+' · '+(r.stops.length>1?r.stops.length+' stops · ':'')+'calculated in '+Math.max(1,Math.round(r.ms))+' ms</div>'+rows+
+    '<div class="bt"><button data-a="go">Start driving ⏎</button><button data-a="clear" class="g">Clear ⌫</button></div>';
+}
+function fdMapDraw(){
+  const cv=$('fdBig'), g=cv.getContext('2d'), W=FD.mw, Hh=FD.mh, v=FD.mv, c=FD.c, HALF=FD.W.HALF, ppm=v.ppm, img=FD.mapHi||FD.mapBg, mpp=FD.mapHi?FD.mapHiMpp:FD.mapMpp;
+  const X=x=>(x-v.x)*ppm+W/2, Y=z=>(z-v.z)*ppm+Hh/2;
+  g.setTransform(FD.dpr,0,0,FD.dpr,0,0); g.fillStyle='#0d1219'; g.fillRect(0,0,W,Hh);
+  g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high'; g.drawImage(img,X(-HALF),Y(-HALF),2*HALF*ppm,2*HALF*ppm);
+  g.fillStyle='rgba(6,10,18,.18)'; g.fillRect(0,0,W,Hh);
+  const t=FD.rt;
+  if(t){ const r=t.r; g.lineJoin='round'; g.lineCap='round';
+    const path=(a,b)=>{ g.beginPath(); for(let i=a;i<=b;i++) i===a?g.moveTo(X(r.X[i]),Y(r.Z[i])):g.lineTo(X(r.X[i]),Y(r.Z[i])); };
+    path(0,r.n-1); g.strokeStyle='rgba(6,14,28,.9)'; g.lineWidth=Math.max(7,ppm*14); g.stroke(); g.strokeStyle=FD_BLUE; g.lineWidth=Math.max(4.2,ppm*9); g.stroke();
+    if(t.i>1){ path(0,t.i); g.strokeStyle='rgba(120,140,160,.9)'; g.lineWidth=Math.max(4.2,ppm*9); g.stroke(); }
+    r.turns.forEach(tu=>{ if(ppm<1.2) return; g.fillStyle='#fff'; g.beginPath(); g.arc(X(tu.x),Y(tu.z),3,0,7); g.fill(); }); }
+  // stops + destination
+  const marks=[...FD.stops.map((p,i)=>({p,l:String(i+1),d:false})),...(FD.dest?[{p:FD.dest,l:'',d:true}]:[])];
+  marks.forEach(m=>{ const x=X(m.p.x), y=Y(m.p.z); g.fillStyle=m.d?'#ff4a3a':'#ffd24d'; g.strokeStyle='#fff'; g.lineWidth=2.5; g.beginPath(); g.arc(x,y,12,0,7); g.fill(); g.stroke();
+    if(m.d){ g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.moveTo(x-3,y+6); g.lineTo(x-3,y-6); g.stroke(); g.fillStyle='#fff'; g.beginPath(); g.moveTo(x-3,y-6); g.lineTo(x+6,y-3); g.lineTo(x-3,y); g.closePath(); g.fill(); }
+    else { g.fillStyle='#222'; g.font='800 13px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(m.l,x,y+1); } });
+  // pending pick
+  if(FD.pick&&!FD.pick.mark){ const x=X(FD.pick.x), y=Y(FD.pick.z), k=(Math.sin(performance.now()/260)+1)/2; g.strokeStyle=FD.pick.bad?'#ff6a5a':'#fff'; g.lineWidth=2.5; g.beginPath(); g.arc(x,y,9+k*5,0,7); g.stroke(); g.beginPath(); g.moveTo(x-17,y); g.lineTo(x-5,y); g.moveTo(x+5,y); g.lineTo(x+17,y); g.moveTo(x,y-17); g.lineTo(x,y-5); g.moveTo(x,y+5); g.lineTo(x,y+17); g.stroke(); }
+  // car
+  { const x=X(c.x), y=Y(c.z); g.save(); g.translate(x,y); g.rotate(Math.PI-c.yaw); g.fillStyle='#fff'; g.strokeStyle='#e5322d'; g.lineWidth=3; g.beginPath(); g.moveTo(0,-13); g.lineTo(9,11); g.lineTo(0,6); g.lineTo(-9,11); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+  // compass + scale bar
+  g.fillStyle='rgba(10,15,25,.8)'; g.beginPath(); g.arc(W-40,64,20,0,7); g.fill(); g.fillStyle='#ff6a5a'; g.beginPath(); g.moveTo(W-40,48); g.lineTo(W-34,64); g.lineTo(W-46,64); g.closePath(); g.fill(); g.fillStyle='#fff'; g.font='800 11px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('N',W-40,76);
+  { const cand=[30,60,100,150,300,500,800,1600]; let best=cand[0]; for(const m of cand) if(Math.abs(m*ppm-130)<Math.abs(best*ppm-130)) best=m; const bw=best*ppm, bx=W-24-bw, by=Hh-26;
+    g.strokeStyle='#fff'; g.lineWidth=2.5; g.beginPath(); g.moveTo(bx,by-6); g.lineTo(bx,by); g.lineTo(bx+bw,by); g.lineTo(bx+bw,by-6); g.stroke(); g.fillStyle='#fff'; g.font='700 12px system-ui'; g.textAlign='center'; g.textBaseline='bottom'; g.fillText(fdDist(best),bx+bw/2,by-8); }
+  fdMapPickPos();
+}
+function fdPausedFrame(rawDt){
+  const dt=Math.min(rawDt,.05); FD.t+=dt; fdPad();
+  try{ time+=dt; speed=0; thrS=0; engineTick(dt); }catch(e){} speed=FD.c.u;   // engine just idles behind the map
+  fdMapDraw();
+}
+function fdMapWire(){
+  const cv=$('fdBig'), pts=new Map(); let drag=null, pinch=0;
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('pointerdown',e=>{ try{ cv.setPointerCapture(e.pointerId); }catch(_){} pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); drag={x:e.clientX,y:e.clientY,vx:FD.mv.x,vz:FD.mv.z,moved:false}; if(pts.size===2){ const a=[...pts.values()]; pinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); drag.moved=true; } });
+  cv.addEventListener('pointermove',e=>{ if(!pts.has(e.pointerId)) return; pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2){ const a=[...pts.values()], d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); if(pinch>0&&d>0){ const r=cv.getBoundingClientRect(); fdMapZoom(d/pinch,(a[0].x+a[1].x)/2-r.left,(a[0].y+a[1].y)/2-r.top); } pinch=d; return; }
+    if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(!drag.moved&&Math.hypot(dx,dy)>5) drag.moved=true; if(drag.moved){ FD.mv.x=drag.vx-dx/FD.mv.ppm; FD.mv.z=drag.vz-dy/FD.mv.ppm; } });
+  const up=e=>{ if(!pts.has(e.pointerId)) return; const was=pts.size; pts.delete(e.pointerId); if(was===1&&drag&&!drag.moved&&e.type==='pointerup'){ const r=cv.getBoundingClientRect(); fdMapClick(e.clientX-r.left,e.clientY-r.top); } if(pts.size===0){ drag=null; pinch=0; } else drag=null; };
+  cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{ e.preventDefault(); const r=cv.getBoundingClientRect(); fdMapZoom(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top); },{passive:false});
+  $('fdZ').addEventListener('click',e=>{ const a=e.target.dataset.z; if(a==='in') fdMapZoom(1.4); else if(a==='out') fdMapZoom(1/1.4); else if(a==='car'){ FD.mv.x=FD.c.x; FD.mv.z=FD.c.z; } });
+  $('fdMapX').addEventListener('click',()=>fdMapClose());
+  $('fdPick').addEventListener('click',e=>{ const a=e.target.dataset.a; if(a) fdMapAct(a); });
+  $('fdRP').addEventListener('click',e=>{ const a=e.target.dataset.a; if(a==='go') fdMapClose(); else if(a==='clear'){ fdRouteClear(); fdMapNote('Route cleared'); } });
+  addEventListener('resize',()=>{ if(FD.mapOpen) fdMapSize(); });
 }
 /*FDUI-END*/
 
