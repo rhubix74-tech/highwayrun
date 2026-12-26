@@ -6386,7 +6386,8 @@ function stepCar(c,inp,dt,W,dyn){
   if(onGround&&!W.hasFloor(c.x,c.z)) edgeSlide(c,W,px0,pz0,dt);
   // ---------- vertical dynamics: ride the ground, leave it over crests and ramps, land with a thump
   { const g0=gy+S.hover, vyT=(g0-c.y)/dt;
-    if(!c.air){ const freeY=c.y+c.vy*dt-.5*G*dt*dt; if(g0<freeY-.1&&c.vy>-30&&Math.abs(c.u)>3){ c.air=true; c.y=freeY; c.vy-=G*dt; } else { c.vy=clamp(vyT,-30,30)*.6+c.vy*.4; c.y=g0; } }
+    // only a real ledge puts the car in the air, and a bump can't fling it: upward speed carried off the ground is small
+    if(!c.air){ const up=Math.min(c.vy,1.5), freeY=c.y+up*dt-.5*G*dt*dt; if(g0<freeY-.3&&c.vy>-30&&Math.abs(c.u)>3){ c.air=true; c.y=freeY; c.vy=up-G*dt; } else { c.vy=clamp(vyT,-4,4)*.6+c.vy*.4; c.y=g0; } }
     else { c.vy-=G*dt; c.y+=c.vy*dt; if(c.y<=g0){ const imp=Math.max(0,-(c.vy-clamp(vyT,-30,30))); c.air=false; c.y=g0; c.vy=0; c.hit=imp;
         if(imp>2){ c.comp=Math.min(.28,imp*.022); c.shake=Math.max(c.shake,Math.min(1,imp*.06)); c.u*=1-Math.min(.12,imp*.006); } } } }
   // ---------- body attitude (spring-damped): terrain slope + squat/dive + roll, or flight-path attitude while airborne
