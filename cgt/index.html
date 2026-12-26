@@ -7216,7 +7216,7 @@ function fdBuildWorld(){
   for(let t=0;t<all.kinds.length;t++){ if(cut.has(t)) continue; for(let k=0;k<9;k++) data.tris.push(all.tris[t*9+k]); data.kinds.push(all.kinds[t]); data.faces.push(all.faces[t]); data.owner.push(all.owner[t*2],all.owner[t*2+1]); from.push(t); if(t<isle.cityTris) cityTris++; }
   const W=FDC.buildWorld(data.tris,data.kinds,{...isle,cityTris}); FD.W=W;
   fdDropTris(all,[...cut,...W.dropped.map(t=>from[t]).filter(t=>all.owner[t*2])]); sc.add(FD.map);
-  if(MZ.root){ sc.add(MZ.root); W.offZ=MZ.link.z1;   // everything north of the causeway is the circuit: grass and gravel drag there
+  if(MZ.root){ sc.add(MZ.root); if(MZ.islandMesh) sc.add(MZ.islandMesh); W.offZ=MZ.link.z1;   // everything north of the causeway is the circuit: grass and gravel drag there
     const loop=MZ.root.userData.loop||[];
     W.extraRoads=W.extraRoads.concat(loop.map((p,i)=>{ const q=loop[(i+1)%loop.length], x=p[0]+MZ.dx, z=p[1]+MZ.dz, f=W.floorAt(x,z,p[2]+MZ.dy+1.2); return {x,y:f?f.h:p[2]+MZ.dy,z,yaw:Math.atan2(q[0]-p[0],q[1]-p[1])}; })); }
   // ---- sky dome, fog, lights
@@ -7440,6 +7440,41 @@ function fdAddMonza(data){
     const pos=o.geometry.attributes.position, idx=o.geometry.index, n=idx?idx.count:pos.count;
     for(let i=0;i+2<n;i+=3){ for(let k=0;k<3;k++){ v.fromBufferAttribute(pos,idx?idx.getX(i+k):i+k).applyMatrix4(o.matrixWorld); data.tris.push(v.x,v.y,v.z); } data.kinds.push(kind); data.faces.push(m); data.owner.push(o,i); } });
   mats.forEach(m=>FD.cityMats.push({m,base:m.color.clone()}));
+  // Monza sits offshore from the city. Give the circuit a continuous, gently
+  // sloping island beneath it instead of relying on the GLB's sparse ground.
+  // Coordinates are world-space because the circuit root has already been
+  // transformed above. Keep the centre below the road deck and fade the coast
+  // down to the existing sea level.
+  const islandMat=new THREE.MeshBasicMaterial({name:'mz_grass_island',color:0x66834a,side:THREE.DoubleSide,toneMapped:false});
+  const cx=MZ.dx, cz=MZ.dz, rx=1120, rz=820, seg=96, rings=12, positions=[], islandTris=[];
+  const height=(r,a)=>{ const edge=Math.max(0,Math.min(1,(r-.76)/.24)); const coast=Math.sin(a*7+.6)*.018+Math.sin(a*13+1.2)*.009; return -.18-.72*edge+coast; };
+  // Concentric rings form a closed island with a naturally irregular shoreline.
+  for(let j=0;j<=rings;j++){
+    const r=j/rings;
+    for(let i=0;i<seg;i++){
+      const a=i/seg*Math.PI*2, wobble=1+.025*Math.sin(a*5)+.014*Math.sin(a*11+.8);
+      const x=cx+Math.cos(a)*rx*r*wobble, z=cz+Math.sin(a)*rz*r*wobble;
+      positions.push(x,height(r,a),z);
+    }
+  }
+  for(let j=0;j<rings;j++) for(let i=0;i<seg;i++){
+    const a=j*seg+i, b=j*seg+(i+1)%seg, c=(j+1)*seg+i, d=(j+1)*seg+(i+1)%seg;
+    for(const k of [a,c,b,b,c,d]){
+      const x=positions[k*3], y=positions[k*3+1], z=positions[k*3+2];
+      islandTris.push(x,y,z); data.tris.push(x,y,z);
+    }
+    data.kinds.push(2,2); data.faces.push(islandMat,islandMat); data.owner.push(null,0,null,0);
+  }
+  const islandGeo=new THREE.BufferGeometry();
+  islandGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  const indices=[];
+  for(let j=0;j<rings;j++) for(let i=0;i<seg;i++){
+    const a=j*seg+i, b=j*seg+(i+1)%seg, c=(j+1)*seg+i, d=(j+1)*seg+(i+1)%seg;
+    indices.push(a,c,b,b,c,d);
+  }
+  islandGeo.setIndex(indices); islandGeo.computeVertexNormals();
+  MZ.islandMesh=new THREE.Mesh(islandGeo,islandMat); MZ.islandMesh.frustumCulled=false;
+  FD.cityMats.push({m:islandMat,base:islandMat.color.clone()});
 }
 /* the causeway: road deck, walls down to the water, and the arch over its city end */
 function fdAddLink(data,sc){
