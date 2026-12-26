@@ -7248,7 +7248,6 @@ function fdBuildWorld(){
   { const c=fdCanvas(64,64), g=c.getContext('2d'), gr=g.createRadialGradient(32,32,2,32,32,32); gr.addColorStop(0,'rgba(255,255,255,.9)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); const pt=fdTex(c);
     for(let i=0;i<56;i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:pt,transparent:true,depthWrite:false,opacity:0})); s.visible=false; s.userData={life:0,max:1,vx:0,vy:0,vz:0,s0:1}; FD.puffs.push(s); sc.add(s); } }
   fdSea(data,sc);
-  if(MZ.root){ if(MZ.islandMesh) sc.add(MZ.islandMesh); if(MZ.beachMesh) sc.add(MZ.beachMesh); if(MZ.islandCliff) sc.add(MZ.islandCliff); }
   sc.add(fdBatchCity(FD.map)); fdNightBuild(data,W,sc); if(MZ.root) sc.add(fdBatchCity(MZ.root));
   fdMapImage(data,W.HALF); FD.mapData=data; fdNavInit();
   FD.cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.15,2600); FD.built=true;
@@ -7435,7 +7434,7 @@ function fdLoadMonza(then){
 const fdLinkY=z=>{ const L=MZ.link; return L.y0+(L.y1-L.y0)*FDC.clamp((-1482-z)/(-1482-(L.z1+4)),0,1); };
 /* appends the circuit's triangles (in their new place) to the city's */
 function fdAddMonza(data){
-  const root=MZ.root, v=new THREE.Vector3(), mats=new Map();
+  const root=MZ.root, v=new THREE.Vector3(), mats=new Map(), monzaFirstTri=data.kinds.length;
   root.position.set(MZ.dx,MZ.dy,MZ.dz); root.updateMatrixWorld(true);
   root.traverse(o=>{ if(!o.isMesh) return; const src=o.material, name=src.name||'';
     if(/^bk[ab]$/.test(name)){ o.visible=false; return; }   // the far backdrop would reach into the city
@@ -7449,97 +7448,120 @@ function fdAddMonza(data){
     for(let i=0;i+2<n;i+=3){ for(let k=0;k<3;k++){ v.fromBufferAttribute(pos,idx?idx.getX(i+k):i+k).applyMatrix4(o.matrixWorld); data.tris.push(v.x,v.y,v.z); } data.kinds.push(kind); data.faces.push(m); data.owner.push(o,i); } });
   mats.forEach(m=>FD.cityMats.push({m,base:m.color.clone()}));
 
-  // Build a real land surface under the whole Monza venue. The route is not
-  // centred on the GLB origin, so derive the island bounds from its route data
-  // and include the causeway connection instead of guessing an origin-centred
-  // ellipse. The island top sits above the shared sea plane (-3.28 m).
-  const loop=root.userData.loop||[];
-  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
-  for(const p of loop){ if(!p||p.length<2) continue; minX=Math.min(minX,p[0]); maxX=Math.max(maxX,p[0]); minZ=Math.min(minZ,p[1]); maxZ=Math.max(maxZ,p[1]); }
-  if(!Number.isFinite(minX)){
-    // Some GLB exporters omit route extras. In that case read the visible model
-    // bounds in local coordinates; the backdrop pieces were hidden above.
-    const box=new THREE.Box3(), tmp=new THREE.Box3(); root.updateMatrixWorld(true);
-    root.traverse(o=>{ if(!o.isMesh||!o.visible) return; if(!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-      if(o.geometry.boundingBox){ tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.union(tmp); } });
-    if(!box.isEmpty()){ minX=box.min.x-MZ.dx; maxX=box.max.x-MZ.dx; minZ=box.min.z-MZ.dz; maxZ=box.max.z-MZ.dz; }
-    else { minX=-560; maxX=560; minZ=-560; maxZ=560; }
+  // Build Monza's island as part of the loaded model itself. Use the GLB's
+  // actual mesh bounds in root-local coordinates (not guessed world bounds),
+  // and attach the generated meshes to root so its transform/batching applies.
+  const rootInv=root.matrixWorld.clone().invert();
+  const venueBox=new THREE.Box3(), meshBox=new THREE.Box3();
+  root.traverse(o=>{
+    if(!o.isMesh||!o.visible||/^bk[ab]$/.test(o.material?.name||'')) return;
+    if(!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    if(!o.geometry.boundingBox) return;
+    meshBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(rootInv);
+    venueBox.union(meshBox);
+  });
+  if(venueBox.isEmpty()){
+    venueBox.min.set(-700,-2,-700); venueBox.max.set(700,4,700);
   }
-  const cx=MZ.dx+(minX+maxX)*.5, cz=MZ.dz+(minZ+maxZ)*.5;
-  const rx=Math.max((maxX-minX)*.5+330,Math.abs(MZ.link.x-cx)+220,760);
-  const rz=Math.max((maxZ-minZ)*.5+330,Math.abs(MZ.link.z1-cz)+220,720);
-  const seaY=-3.28, landY=-.72, shoreY=seaY+.12, seg=144, rings=28;
-  const clamp01=v=>Math.max(0,Math.min(1,v)), smooth01=v=>{v=clamp01(v);return v*v*(3-2*v);};
-  const point=(r,a)=>{ const wobble=1+.027*Math.sin(a*5+.4)+.014*Math.sin(a*11+1.3)+.008*Math.sin(a*19-.7), rr=r*wobble;
-    return [cx+Math.cos(a)*rx*rr,cz+Math.sin(a)*rz*rr]; };
-  // Keep Monza's island terrain independent of FDC/global noise helpers.
-  // This runs inside the Free Drive loader, so it must not rely on a bare fbm() symbol.
-  const islandNoise=(x,z)=>{
-    const a=Math.sin(x*.071+Math.cos(z*.043)*1.7);
-    const b=Math.sin(z*.083-x*.027);
-    const c=Math.cos((x+z)*.039);
-    return (a+b*.55+c*.30)/1.85;
+
+  // The causeway's Monza end must meet the island shoreline.
+  const linkX=MZ.link.x-MZ.dx, linkZ=MZ.link.z1-MZ.dz;
+  const minX=Math.min(venueBox.min.x,linkX-70), maxX=Math.max(venueBox.max.x,linkX+70);
+  const minZ=Math.min(venueBox.min.z,linkZ-100), maxZ=Math.max(venueBox.max.z,linkZ+100);
+  const cx=(minX+maxX)*.5, cz=(minZ+maxZ)*.5;
+  const rx=Math.max(180,(maxX-minX)*.5+230), rz=Math.max(180,(maxZ-minZ)*.5+230);
+
+  // City water is at -3.22 m; keep all usable ground visibly above it.
+  // Estimate road elevation from the real Monza road triangles so the island
+  // is below the track instead of burying it or floating above it.
+  let roadMinY=Infinity;
+  for(let i=monzaFirstTri;i<data.kinds.length;i++) if(data.kinds[i]===0){
+    const o=i*9; roadMinY=Math.min(roadMinY,data.tris[o+1],data.tris[o+4],data.tris[o+7]);
+  }
+  const seaY=-3.22;
+  const landY=Math.max(seaY+1.25,Number.isFinite(roadMinY)?roadMinY-.72:-1.15);
+  const shoreY=seaY+.10, seg=160, rings=36;
+  const clamp01=v=>Math.max(0,Math.min(1,v));
+  const smooth01=v=>{v=clamp01(v);return v*v*(3-2*v);};
+  const point=(r,a)=>{
+    const wobble=1+.018*Math.sin(a*5+.4)+.010*Math.sin(a*11+1.3)+.006*Math.sin(a*19-.7);
+    const rr=r*wobble;
+    return [cx+Math.cos(a)*rx*rr,cz+Math.sin(a)*rz*rr];
   };
-  const terrainY=(r,a)=>{ const q=smooth01((r-.70)/.30), n=islandNoise(cx+Math.cos(a)*rx*r,cz+Math.sin(a)*rz*r);
-    return landY-(landY-shoreY)*q+n*.24*(1-r*.45); };
-  const landPos=[cx,terrainY(0,0),cz], landUv=[cx/95,cz/95], landIdx=[];
+  // Very low-amplitude terrain variation: the surface remains a solid island,
+  // not a transparent water-coloured overlay, and stays safely below the road.
+  const islandNoise=(x,z)=>(Math.sin(x*.021+Math.cos(z*.017))+.45*Math.sin(z*.029-x*.013)+.25*Math.cos((x+z)*.011))*.045;
+  const terrainY=(r,a)=>{
+    const edge=smooth01((r-.76)/.24), [x,z]=point(r,a);
+    const h=landY+islandNoise(x+MZ.dx,z+MZ.dz)*(1-edge);
+    return h+(shoreY-h)*edge-MZ.dy;
+  };
+
+  // Solid opaque ground. Generate local-space vertices, then parent to root.
+  const landPos=[cx,terrainY(0,0),cz], landUv=[[cx/80,cz/80]], landIdx=[];
   for(let j=1;j<=rings;j++){
     const r=j/rings;
     for(let i=0;i<seg;i++){
       const a=i/seg*Math.PI*2,[x,z]=point(r,a);
-      landPos.push(x,terrainY(r,a),z); landUv.push(x/95,z/95);
+      landPos.push(x,terrainY(r,a),z); landUv.push(x/80,z/80);
     }
   }
-  // Centre fan, followed by correctly upward-facing ring quads.
   for(let i=0;i<seg;i++) landIdx.push(0,1+(i+1)%seg,1+i);
   for(let j=1;j<rings;j++) for(let i=0;i<seg;i++){
     const a=1+(j-1)*seg+i,b=1+(j-1)*seg+(i+1)%seg,c=1+j*seg+i,d=1+j*seg+(i+1)%seg;
     landIdx.push(a,b,c,b,d,c);
   }
-  const islandMat=new THREE.MeshBasicMaterial({name:'mz_grass_island',color:0x9ab47b,side:THREE.DoubleSide,toneMapped:false,depthWrite:true});
+  const islandMat=new THREE.MeshBasicMaterial({name:'mz_grass_island',color:0x719653,side:THREE.DoubleSide,transparent:false,opacity:1,depthTest:true,depthWrite:true,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const landGeo=new THREE.BufferGeometry();
   landGeo.setAttribute('position',new THREE.Float32BufferAttribute(landPos,3));
-  landGeo.setAttribute('uv',new THREE.Float32BufferAttribute(landUv,2)); landGeo.setIndex(landIdx); landGeo.computeVertexNormals();
-  MZ.islandMesh=new THREE.Mesh(landGeo,islandMat); MZ.islandMesh.frustumCulled=false; MZ.islandMesh.renderOrder=1;
+  landGeo.setAttribute('uv',new THREE.Float32BufferAttribute(landUv.flat(),2));
+  landGeo.setIndex(landIdx); landGeo.computeVertexNormals();
+  MZ.islandMesh=new THREE.Mesh(landGeo,islandMat); MZ.islandMesh.frustumCulled=false;
+  root.add(MZ.islandMesh);
 
-  // Pale sand at the waterline makes the transition read as a coastline rather
-  // than a floating green disc. Its triangles also provide a drivable floor.
+  // A visible sand rim separates the raised land from the waterline.
   const beachPos=[],beachUv=[],beachIdx=[];
-  for(let r of [.84,.985]) for(let i=0;i<seg;i++){
-    const a=i/seg*Math.PI*2,[x,z]=point(r,a); beachPos.push(x,terrainY(r,a)+.018,z); beachUv.push(x/55,z/55);
+  for(const r of [.91,.995]) for(let i=0;i<seg;i++){
+    const a=i/seg*Math.PI*2,[x,z]=point(r,a);
+    beachPos.push(x,terrainY(r,a)+.025,z); beachUv.push(x/45,z/45);
   }
   for(let i=0;i<seg;i++){
-    const a=i,b=(i+1)%seg,c=seg+i,d=seg+(i+1)%seg;
+    const n=(i+1)%seg,a=i,b=n,c=seg+i,d=seg+n;
     beachIdx.push(a,b,c,b,d,c);
   }
-  const beachMat=new THREE.MeshBasicMaterial({name:'mz_beach_island',color:0xb4a27b,side:THREE.DoubleSide,toneMapped:false,depthWrite:true});
-  const beachGeo=new THREE.BufferGeometry(); beachGeo.setAttribute('position',new THREE.Float32BufferAttribute(beachPos,3));
+  const beachMat=new THREE.MeshBasicMaterial({name:'mz_beach_island',color:0xc6b18a,side:THREE.DoubleSide,transparent:false,opacity:1,depthTest:true,depthWrite:true,toneMapped:false});
+  const beachGeo=new THREE.BufferGeometry();
+  beachGeo.setAttribute('position',new THREE.Float32BufferAttribute(beachPos,3));
   beachGeo.setAttribute('uv',new THREE.Float32BufferAttribute(beachUv,2)); beachGeo.setIndex(beachIdx); beachGeo.computeVertexNormals();
-  MZ.beachMesh=new THREE.Mesh(beachGeo,beachMat); MZ.beachMesh.frustumCulled=false; MZ.beachMesh.renderOrder=2;
+  MZ.beachMesh=new THREE.Mesh(beachGeo,beachMat); MZ.beachMesh.frustumCulled=false; root.add(MZ.beachMesh);
 
-  // A submerged rock bank closes the edge vertically, so the island has depth
-  // at low camera angles instead of looking like a thin floating plane.
+  // Close the shoreline down below the water so the land reads as an island.
   const cliffPos=[],cliffIdx=[];
   for(let i=0;i<seg;i++){
-    const a=i/seg*Math.PI*2,[x,z]=point(1,a),[nx,nz]=point(1,(i+1)/seg*Math.PI*2);
-    const y=shoreY, bottom=seaY-18, base=cliffPos.length/3;
-    cliffPos.push(x,y,z,nx,y,nz,x,bottom,z,nx,bottom,nz);
+    const a=i/seg*Math.PI*2,[x,z]=point(1,a),[nx,nz]=point(1,(i+1)/seg*Math.PI*2),base=cliffPos.length/3;
+    cliffPos.push(x,shoreY-MZ.dy,z,nx,shoreY-MZ.dy,nz,x,seaY-24-MZ.dy,z,nx,seaY-24-MZ.dy,nz);
     cliffIdx.push(base,base+1,base+2,base+1,base+3,base+2);
   }
-  const cliffMat=new THREE.MeshBasicMaterial({name:'mz_island_rock',color:0x625d50,side:THREE.DoubleSide,toneMapped:false});
+  const cliffMat=new THREE.MeshBasicMaterial({name:'mz_island_rock',color:0x625d50,side:THREE.DoubleSide,transparent:false,opacity:1,depthTest:true,depthWrite:true,toneMapped:false});
   const cliffGeo=new THREE.BufferGeometry(); cliffGeo.setAttribute('position',new THREE.Float32BufferAttribute(cliffPos,3));
   cliffGeo.setIndex(cliffIdx); cliffGeo.computeVertexNormals();
-  MZ.islandCliff=new THREE.Mesh(cliffGeo,cliffMat); MZ.islandCliff.frustumCulled=false;
+  MZ.islandCliff=new THREE.Mesh(cliffGeo,cliffMat); MZ.islandCliff.frustumCulled=false; root.add(MZ.islandCliff);
 
-  // Include grass and beach in the terrain/route map and floor collision mesh.
-  const addFloorMesh=(geo,mat,kind)=>{ const p=geo.attributes.position,idx=geo.index;
-    for(let i=0;i<idx.count;i+=3){ const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2);
-      data.tris.push(p.getX(a),p.getY(a),p.getZ(a),p.getX(b),p.getY(b),p.getZ(b),p.getX(c),p.getY(c),p.getZ(c));
+  // Add the same solid surfaces to the driving/floor data in world coordinates.
+  const addFloorMesh=(geo,mat,kind)=>{
+    const pos=geo.attributes.position,idx=geo.index,v=new THREE.Vector3();
+    for(let i=0;i<idx.count;i+=3){
+      for(let k=0;k<3;k++){
+        v.fromBufferAttribute(pos,idx.getX(i+k)).applyMatrix4(root.matrixWorld);
+        data.tris.push(v.x,v.y,v.z);
+      }
       data.kinds.push(kind); data.faces.push(mat); data.owner.push(null,0);
     }
   };
+  root.updateMatrixWorld(true);
   addFloorMesh(landGeo,islandMat,2); addFloorMesh(beachGeo,beachMat,2);
   FD.cityMats.push({m:islandMat,base:islandMat.color.clone()},{m:beachMat,base:beachMat.color.clone()},{m:cliffMat,base:cliffMat.color.clone()});
+  console.info('[Monza island] solid terrain created', {localBounds:{minX,maxX,minZ,maxZ}, landY, seaY});
 }
 /* the causeway: road deck, walls down to the water, and the arch over its city end */
 function fdAddLink(data,sc){
