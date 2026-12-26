@@ -6649,6 +6649,33 @@ function fdSea(data,sc){
   for(let i=0;i<pos.count;i++){ pos.setY(i,y); guv.setXY(i,u,v); }
   FD.sea=new THREE.Mesh(g,data.faces[best]); FD.sea.frustumCulled=false; sc.add(FD.sea);
 }
+/* the model is over a thousand small pieces, each its own draw call. Join the solid ones that share a texture into one piece per
+   map square: far fewer draw calls, and three.js still skips every square the camera can't see */
+const FD_CELL=500;
+function fdBatchCity(root){
+  const out=new THREE.Group(), bins=new Map(), done=[], v=new THREE.Vector3(), P=[[0,0,0],[0,0,0],[0,0,0]], U=[[0,0],[0,0],[0,0]];
+  root.updateMatrixWorld(true);
+  root.traverse(o=>{ if(!o.isMesh||!o.visible||o.material.transparent) return;   // see-through pieces stay separate so they sort correctly
+    const g=o.geometry, pos=g.attributes.position, uv=g.attributes.uv, idx=g.index, n=idx?idx.count:pos.count, flip=o.matrixWorld.determinant()<0;
+    const k=!uv||!uv.normalized?1:uv.array instanceof Uint16Array?1/65535:uv.array instanceof Uint8Array?1/255:1;
+    for(let i=0;i+2<n;i+=3){
+      for(let c=0;c<3;c++){ const j=idx?idx.getX(i+c):i+c; v.fromBufferAttribute(pos,j).applyMatrix4(o.matrixWorld); P[c][0]=v.x; P[c][1]=v.y; P[c][2]=v.z; U[c][0]=uv?uv.getX(j)*k:0; U[c][1]=uv?uv.getY(j)*k:0; }
+      const key=o.material.uuid+'|'+Math.floor((P[0][0]+P[1][0]+P[2][0])/3/FD_CELL)+'|'+Math.floor((P[0][2]+P[1][2]+P[2][2])/3/FD_CELL);
+      let b=bins.get(key); if(!b) bins.set(key,b={m:o.material,p:[],u:[]});
+      for(const c of flip?[0,2,1]:[0,1,2]){ b.p.push(P[c][0],P[c][1],P[c][2]); b.u.push(U[c][0],U[c][1]); } }
+    done.push(o); });
+  bins.forEach(b=>{ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(b.u,2)); g.computeBoundingSphere();
+    const m=new THREE.Mesh(g,b.m); m.matrixAutoUpdate=false; out.add(m); });
+  done.forEach(o=>{ o.visible=false; o.geometry.dispose(); });
+  return out;
+}
+/* traffic is by far the heaviest thing on screen: only draw cars that are in front of the camera and near enough to make out */
+const _fdFr=new THREE.Frustum(), _fdPV=new THREE.Matrix4(), _fdSph=new THREE.Sphere(undefined,5);
+function fdCullTraffic(){
+  FD.cam.updateMatrixWorld(); _fdFr.setFromProjectionMatrix(_fdPV.multiplyMatrices(FD.cam.projectionMatrix,FD.cam.matrixWorldInverse));
+  for(const g of FD.npcMeshes){ _fdSph.center.copy(g.position); _fdSph.center.y+=1; g.visible=g.position.distanceToSquared(FD.cam.position)<FD_SEE*FD_SEE&&_fdFr.intersectsSphere(_fdSph); }
+}
+const FD_SEE=300;
 function fdMapImage(data,HALF){
   const S=1024, c=fdCanvas(S,S), g=c.getContext('2d'), mpp=2*HALF/S, T=data.tris, col=new Map();
   const colour=m=>{ let v=col.get(m); if(v) return v; v='#999'; try{ const t=fdCanvas(1,1).getContext('2d'); t.drawImage(m.map.image,0,0,1,1); const d=t.getImageData(0,0,1,1).data; v='rgb('+d[0]+','+d[1]+','+d[2]+')'; }catch(e){} col.set(m,v); return v; };
@@ -6685,6 +6712,7 @@ function fdBuildWorld(){
   { const c=fdCanvas(64,64), g=c.getContext('2d'), gr=g.createRadialGradient(32,32,2,32,32,32); gr.addColorStop(0,'rgba(255,255,255,.9)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); const pt=fdTex(c);
     for(let i=0;i<56;i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:pt,transparent:true,depthWrite:false,opacity:0})); s.visible=false; s.userData={life:0,max:1,vx:0,vy:0,vz:0,s0:1}; FD.puffs.push(s); sc.add(s); } }
   fdSea(data,sc);
+  sc.add(fdBatchCity(FD.map));
   fdMapImage(data,W.HALF);
   FD.cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.15,2600); FD.built=true;
 }
@@ -6825,6 +6853,7 @@ function fdFrame(rawDt){
     FD.sky.position.copy(FD.cam.position); FD.sunSpr.position.copy(FD.cam.position).addScaledVector(FD.sunDir,1500); FD.clouds.forEach(s=>{ s.userData.a+=s.userData.sp*dt; s.position.x=FD.cam.position.x+Math.cos(s.userData.a)*s.userData.d; s.position.z=FD.cam.position.z+Math.sin(s.userData.a)*s.userData.d; }); }
   // --- HUD
   fdHud(dt);
+  fdCullTraffic();
   renderer.render(FD.scene,FD.cam); try{ perfTick(rawDt); }catch(e){}
 }
 const _hud={mph:null,gear:null,slide:null,esc:null};
