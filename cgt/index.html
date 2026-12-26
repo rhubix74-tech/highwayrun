@@ -572,9 +572,13 @@
   const MIRRORS=['cdn.jsdelivr.net','fastly.jsdelivr.net','gcore.jsdelivr.net'];
   const delay=n=>Math.min(10000,400*Math.pow(1.7,n))+Math.random()*250;
   const local=u=>/^(blob|data):/i.test(u);
+  // this repo's own files have several homes; a refused download moves on to the next one (raw.githubusercontent.com can answer 503)
+  const HOMES=['https://raw.githubusercontent.com/rhubix74-tech/highwayrun/main/cgt/','https://rhubix74-tech.github.io/highwayrun/cgt/','https://cdn.jsdelivr.net/gh/rhubix74-tech/highwayrun@main/cgt/'];
   function mirror(url,n){
     try{
-      const u=new URL(url,document.baseURI), i=MIRRORS.indexOf(u.hostname);
+      const u=new URL(url,document.baseURI), home=HOMES.findIndex(h=>u.href.startsWith(h));
+      if(home>=0) return HOMES[(home+n)%HOMES.length]+u.href.slice(HOMES[home].length);
+      const i=MIRRORS.indexOf(u.hostname);
       if(i<0||!u.pathname.startsWith('/gh/')) return url;
       u.hostname=MIRRORS[(i+n)%MIRRORS.length]; return u.href;
     }catch(e){ return url; }
@@ -599,7 +603,7 @@
       THREE.GLTFLoader.prototype.load=function(url,onLoad,onProgress,onError){
         if(typeof url!=='string'||local(url)) return og.apply(this,arguments);
         const self=this; let n=0;
-        const go=()=>og.call(self,url,onLoad,onProgress,err=>{
+        const go=()=>og.call(self,n?mirror(url,n):url,onLoad,onProgress,err=>{
           n++; console.warn('[glb retry #'+n+']',url,(err&&err.message)||err||'');
           if(n>=5){ if(onError) onError(err); return; }
           setTimeout(go,delay(n));
@@ -6348,20 +6352,22 @@ function stepCar(c,inp,dt,W,dyn){
   const wLow=1-sstep(4.5,8,au);   // kinematic blend at crawl speed keeps the explicit solver stable
   const aud=Math.max(au,1.2), vfy=v+a*r, vry=v-b*r;
   const alFt=Math.atan2(vfy,aud)-delta*sgn, alRt=Math.atan2(vry,aud);
-  { const k1=1-Math.exp(-clamp(au/.7,4,70)*dt); c.alF+=(alFt-c.alF)*k1; c.alR+=(alRt-c.alR)*k1; }
+  { const k1=1-Math.exp(-clamp(au/.45,6,90)*dt); c.alF+=(alFt-c.alF)*k1; c.alR+=(alRt-c.alR)*k1; }
   const B=17, C=1.35, f=al=>Math.sin(C*Math.atan(B*al));
   const sF=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(FxF)/Ffm,2.6))), sR=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(FxR)/Frm,2.6)));
-  const LK=1.42; let FyF=-Ffm*LK*f(c.alF)*sF*(1-wLow), FyR=-Frm*LK*f(c.alR)*sR*(1-wLow);
+  const LK=1.62, keep=inp.hb>.5?0:.9; let FyF=-Ffm*LK*f(c.alF)*Math.max(sF,keep)*(1-wLow), FyR=-Frm*LK*f(c.alR)*Math.max(sR,keep)*(1-wLow);
   if(c.air){ FxF=FxR=FyF=FyR=0; }
   // ---------- resistances, slope
   const Fdrag=.5*RHO*S.cda*au*u, Frr=sf.rr*Nt*clamp(u/.5,-1,1)*(c.air?0:1), Feb=(drive===0&&brk===0&&!c.air)?Nt*.03*clamp(u/2,-1,1):0;
   const FxG=c.air?0:-S.m*G*Math.sin(c.pitchT)*.6, FyG=c.air?0:-S.m*G*Math.sin(c.rollT);
   const FX=FxF*cd-FyF*sd+FxR-Fdrag-Frr-Feb+FxG, FY=FyF*cd+FxF*sd+FyR+FyG; let TQ=a*(FyF*cd+FxF*sd)-b*FyR;
   // stability management (Forza-style "STM"): damp yaw that exceeds what the steering asks for; the handbrake switches it off so you can still slide the car
-  if(!c.air&&u>5&&inp.hb<.5){ const rRef=u*Math.tan(delta)/(S.L*(1+.0016*u*u)), rMax=muT*1.42*G/Math.max(u,8), rr=clamp(rRef,-rMax,rMax), e=r-rr;
+  if(!c.air&&u>5&&inp.hb<.5){ const rRef=u*Math.tan(delta)/(S.L*(1+.0016*u*u)), rMax=muT*LK*G/Math.max(u,8), rr=clamp(rRef,-rMax,rMax), e=r-rr;
     if(e*r>0&&Math.abs(r)>Math.abs(rr)){ const w=sstep(0,.25,Math.abs(e)); TQ-=clamp(S.Iz*5.5*e*w,-Frm*b*.55,Frm*b*.55)*sstep(5,10,u); c.esc=w; } else c.esc=0; } else c.esc=0;
   let du=FX/S.m+v*r, dv=FY/S.m-u*r, dr=TQ/S.Iz;
   u+=du*dt; v+=dv*dt; r+=dr*dt;
+  c.hbT=inp.hb>.5?.8:Math.max(0,(c.hbT||0)-dt);
+  if(!c.air&&Math.abs(u)>5&&inp.hb<=.5){ const vMax=Math.abs(u)*.11, ex=Math.abs(v)-vMax; if(ex>0){ const g=1-c.hbT/.8; v-=Math.sign(v)*ex*(1-Math.exp(-(1+8*g)*dt)); } }
   if(!c.air){ // low-speed kinematic steering + lateral damping
     if(wLow>0){ const rk=u*Math.tan(delta)/S.L; r+=(rk-r)*wLow*(1-Math.exp(-14*dt)); v*=Math.exp(-wLow*9*dt); }
     if(Math.abs(u)<.04&&drive===0&&Math.abs(Math.sin(c.pitchT))<.02&&brk>0) u=0; }
@@ -6538,7 +6544,7 @@ function fdInjectUI(){
    <div id="fdTag">FREE DRIVE <span>· PROTOTYPE</span></div>
    <div id="fdMapW"><canvas id="fdMap" width="352" height="352"></canvas></div>
    <button id="fdExit" type="button">EXIT · ESC</button>
-   <div id="fdMsg"></div><div id="fdESC">STABILITY ASSIST</div><div id="fdSlide">SLIDE</div>
+   <div id="fdMsg"></div>
    <div id="fdSpd"><div><b id="fdMph">0</b><i>MPH</i></div><div id="fdGear">N</div><div id="fdRev"><div id="fdRevB"></div></div></div>
    <div id="fdHelp"><kbd>W</kbd>/<kbd>S</kbd> gas / brake·reverse &nbsp; <kbd>A</kbd>/<kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake<br><kbd>C</kbd> camera &nbsp; <kbd>R</kbd> reset to road &nbsp; <kbd>Esc</kbd> exit · gamepad works too<br><kbd>M</kbd> engine sound &nbsp; <kbd>T</kbd> radio &nbsp; <kbd>N</kbd> next song<br><small>Map: “nfs undercover ds - metropolis” by amogusstrikesback2 (Sketchfab), CC BY 4.0, rescaled</small></div>`;
   document.body.appendChild(d);
@@ -6727,7 +6733,6 @@ function fdFrame(rawDt){
  if(hit>3&&FD.t-FD.lastNpcHit>.6){ FD.lastNpcHit=FD.t; } FD.acc-=FD_DT; n++; } if(n>=10) FD.acc=0;
   // --- stuck recovery: wedged against trees / walls or pinned on a slope -> hint, then put the car back on the road
   { const want=(FD.thr>.5||FD.brk>.5), crawl=Math.abs(c.u)<.9&&!c.air; if(want&&crawl) FD.stuckT=(FD.stuckT||0)+dt; else FD.stuckT=Math.max(0,(FD.stuckT||0)-dt*2);
-    if(c.edge&&FD.t-(FD.edgeMsg||-9)>4){ FD.edgeMsg=FD.t; fdMsg('MAP EDGE',1.4); }
     if(FD.stuckT>2.2&&!FD.stuckHint){ FD.stuckHint=true; fdMsg('STUCK? PRESS R TO RESET',3); }
     if(FD.stuckT>5.5){ FD.safe=[]; FD.stuckT=0; fdReset(); } if(FD.stuckT<.3) FD.stuckHint=false; }
   // --- last resort: a car that somehow ends up with no ground under it goes back to the road
@@ -6768,8 +6773,6 @@ function fdHud(dt){
   const c=FD.c, mph=Math.round(Math.abs(c.u)*2.23694); if(_hud.mph!==mph){ _hud.mph=mph; $('fdMph').textContent=mph; }
   const g=c.u<-.5?'R':(Math.abs(c.u)<.4&&FD.thr<.05?'N':String(c.gear)); if(_hud.gear!==g){ _hud.gear=g; $('fdGear').textContent=g; }
   $('fdRevB').style.width=Math.round(FDC.clamp((c.rpm-900)/(c.S.redline-900),0,1)*100)+'%';
-  const sl=c.drift&&!c.air?1:0; if(_hud.slide!==sl){ _hud.slide=sl; $('fdSlide').style.opacity=sl; }
-  const es=c.esc>.15?1:0; if(_hud.esc!==es){ _hud.esc=es; $('fdESC').style.opacity=es; }
   if(FD.msgT>0){ FD.msgT-=dt; if(FD.msgT<=0) $('fdMsg').style.opacity=0; }
   fdMinimap();
 }
