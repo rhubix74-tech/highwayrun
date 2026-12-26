@@ -3501,7 +3501,7 @@ const CASH_ON_TIMEOUT=false, centsFor=sc=>Math.floor(sc/200)*(CS.sel==='dawn'?2:
 let wallet=0; try{ wallet=Math.max(0,Math.floor(+localStorage.getItem('cgt_cash')||0)); }catch(e){}
 function renderWallet(){ if(typeof powerView!=='undefined'&&powerView&&document.getElementById('powerWallet')) renderPowerups(); { const e=document.getElementById('tWal'); if(e) e.textContent=money(wallet); } $('walV').textContent=money(wallet); $('wal2').textContent='Wallet '+money(wallet); { const e=document.getElementById('wal3'); if(e) e.textContent='Wallet '+money(wallet); } if(bmOpen) renderBM(); }
 function addCash(c){ wallet+=c; try{store.set('cgt_cash',String(wallet))}catch(e){} renderWallet(); }
-function setShop(on){ shopOpen=on; if(!on){ leavePaint(); if(bmOpen) setBM(false); } $('shop').classList.toggle('show',on); if(on){ /* Open the shop landing view; submenus appear only after their tab is clicked. */ if(paintView) leavePaint(); setPowerView(false); setCarsView(false); $('paintPanel').style.display='none'; $('powerPanel').style.display='none'; $('carsPanel').style.display='none'; renderPowerups(); } renderWallet(); syncMenuMusic(); }
+function setShop(on){ const ret=!on&&shopOpen&&window.__fdBack; if(ret) setTimeout(fdEnter,0); shopOpen=on; if(!on){ leavePaint(); if(bmOpen) setBM(false); } $('shop').classList.toggle('show',on); if(on){ /* Open the shop landing view; submenus appear only after their tab is clicked. */ if(paintView) leavePaint(); setPowerView(false); setCarsView(false); $('paintPanel').style.display='none'; $('powerPanel').style.display='none'; $('carsPanel').style.display='none'; renderPowerups(); } renderWallet(); syncMenuMusic(); }
 // Power-ups are purchased individually and consumed at run start when equipped.
 const POWERUPS=[
   {id:'insurance',name:'Insurance',icon:'🛡️',desc:'Protects your score and time from your first crash. You still lose speed.',mode:'Automatic'},
@@ -3614,7 +3614,7 @@ function c5TrackUI(){   /* Corvette bonus: choose which song starts each run */
 }
 document.addEventListener('change',e=>{ if(e.target&&e.target.id==='c5Sel'){ try{ localStorage.setItem('cgt_c5_track',e.target.value); }catch(err){} } });
 function setGarage(on){
-  if(on===garageOpen) return; garageOpen=on; shopOpen=on; paintView=on;
+  if(on===garageOpen) return; if(!on&&window.__fdBack) setTimeout(fdEnter,0); garageOpen=on; shopOpen=on; paintView=on;
   document.body.classList.toggle('pv',on); $('garage').classList.toggle('show',on); if(on) renderGarage();
 }
 $('gList').addEventListener('click',e=>{ const b=e.target.closest('.gcar'); if(!b||!CS.owned.includes(b.dataset.id)) return; CS.sel=b.dataset.id; saveCars(); applyCar(); renderGarage(); });
@@ -6507,6 +6507,7 @@ const ISLE=(function(){
   const CX=1400, CZ=305, TOP=46, Y0=-1.93, N=2.25, TH0=Math.PI+.55, TAU=Math.PI*2, SEA=-3.22, RMAX=344;
   const M={road:'mat_4.030_2',kerb:'mat_4.030_1',grass:'mat_4.030_41',sand:'mat_4.030_38',rock:'mat_4.030_26',water:'mat_4.030_35',tree:'mat_4.030_10',
     pave:'mat_4.030_36',chev:'mat_4.030_18',wall:'mat_4.030_44',roof:'mat_4.030_4',glow:'mat_4.030_39'};
+  const GARAGE={x:CX,z:CZ,y:TOP};
   const GATE={x0:921,x1:972,z0:CZ-9,z1:CZ+9};   // walls and hedges of the old coast road that stand where the bridge leaves
   const rOut=a=>250+14*Math.sin(3*a)+8*Math.sin(5*a+1);
   const sp={ th:u=>TH0+TAU*N*u,
@@ -6571,7 +6572,17 @@ const ISLE=(function(){
     function house(x,z,w,d,ht){ const y=TOP-.3, c=[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]];
       for(let k=0;k<4;k++){ const a=c[k], b=c[(k+1)%4], len=Math.hypot(b[0]-a[0],b[1]-a[1])/3.9; card(M.wall,[a[0],y,a[1],0,ht/3.9],[b[0],y,b[1],len,ht/3.9],[b[0],y+ht,b[1],len,0],[a[0],y+ht,a[1],0,0]); }
       quadUp(M.roof,...c.map(p=>planar(p[0],y+ht,p[1],4.8))); }
-    house(CX-12,CZ-9,14,9,8); house(CX+13,CZ+7,9,9,12);
+    house(CX+20,CZ+15,8,8,9);
+    /* the summit garage: forecourt, then a low workshop whose door faces where the pass road arrives */
+    { const e=sp.th(1), dx=Math.cos(e), dz=Math.sin(e), y=TOP, at3=(f,s,yy,u,v)=>[CX+dx*f-dz*s,yy,CZ+dz*f+dx*s,u,v];
+      for(let i=0;i<28;i++){ const a=i/28*TAU, b=(i+1)/28*TAU, pt=a=>at3(22*Math.cos(a),22*Math.sin(a),y,22*Math.cos(a)/6,22*Math.sin(a)/6); flat('mat_4.030_32',at3(0,0,y,0,0),pt(a),pt(b)); }
+      quadUp(M.road,at3(12,-6,y+.015,0,0),at3(12,6,y+.015,1,0),at3(46,6,y+.015,1,8),at3(46,-6,y+.015,0,8));
+      const wall=(m,f0,s0,f1,s1,y0,y1,u)=>card(m,at3(f0,s0,y0,0,(y1-y0)/3.9),at3(f1,s1,y0,u,(y1-y0)/3.9),at3(f1,s1,y1,u,0),at3(f0,s0,y1,0,0));
+      wall(M.wall,2,-9,2,9,y-.3,y+6,5); wall(M.wall,2,9,-10,9,y-.3,y+6,3); wall(M.wall,-10,9,-10,-9,y-.3,y+6,5); wall(M.wall,-10,-9,2,-9,y-.3,y+6,3);
+      for(const s of [-7,.5]) wall('mat_4.030_52',2.06,s,2.06,s+6.5,y,y+3.9,2);
+      wall(M.chev,2.1,-8.5,2.1,8.5,y+4.4,y+5.4,3);
+      quadUp(M.roof,at3(2.6,-9.6,y+6,0,0),at3(2.6,9.6,y+6,4,0),at3(-10.4,9.6,y+6,4,3),at3(-10.4,-9.6,y+6,0,3));
+      GARAGE.x=CX+dx*6; GARAGE.z=CZ+dz*6; GARAGE.y=TOP; }
     /* trees: two crossed cards each, cut from the city's plant sheet (stored upside down, so v grows upwards) */
     const R=rng(4242);
     const nearRoad=(x,z)=>{ const dx=x-CX, dz=z-CZ, r=Math.hypot(dx,dz), a=Math.atan2(dz,dx); if(r<30||Math.abs(r-rOut(a))<17) return true;
@@ -6583,7 +6594,7 @@ const ISLE=(function(){
     const line=(P,closed)=>P.map((p,i)=>{ const b=P[(i+1)%P.length], a=P[i]; const q=closed||i<P.length-1?b:a, o=q===a?P[i-1]:a, t=q===a?a:q; return {x:p[0],y:p[1],z:p[2],yaw:Math.atan2(t[0]-o[0],t[2]-o[2])}; });
     return {mats, loop:loop.map(p=>[p[0],p[2]]), roads:[...line(loop,true),...line(pass,false),...line(bridge,false)]};
   }
-  return {build,CX,CZ,R:RMAX,TOP,GATE};
+  return {build,CX,CZ,R:RMAX,TOP,GATE,GARAGE};
 })();
 
 /* ---------------------------------------------------------------------------------------------- North District
@@ -7246,7 +7257,7 @@ function fdStart(){
   FD.prev={state,titleOn,speed,steer,thrS,carVis:car.visible,parent:car.parent,tone:renderer.toneMappingExposure,px:car.position.clone(),rot:car.rotation.clone()};
   fdInjectUI();
   const dim=fdMeasureCar(); const S=FDC.makeSpec(CS.sel,CAR_STATS[CS.sel]||CAR_STATS.gt,dim.len,dim.wid); FD.S=S;
-  const sp=FD.W.spawn(); FD.c=FDC.newCar(S,sp.x,sp.z,sp.yaw); FD.W.refY=sp.y; FD.c.y=FD.c.yVis=FD.W.groundH(sp.x,sp.z)+S.hover; FD.safe=[]; FD.safeT=0; FD.camYInit=false;
+  const sp=window.__fdBack||FD.W.spawn(); window.__fdBack=null; FD.c=FDC.newCar(S,sp.x,sp.z,sp.yaw); FD.W.refY=sp.y; FD.c.y=FD.c.yVis=FD.W.groundH(sp.x,sp.z)+S.hover; FD.safe=[]; FD.safeT=0; FD.camYInit=false;
   FD.camYaw=sp.yaw; FD.camY=1.4; FD.was=null; FD.drag=null; FD.onIsle=false; FD.helpT=12; FD.steerIn=0; FD.thr=0; FD.brk=0; FD.acc=0; FD.k={}; FD.view=0; FD.t=0; FD.msg=''; FD.fov=60;
   fdMapClose(); fdRouteDrop(); fdMapPanel();
   FD.traffic=FDC.makeTraffic(FD.W,42); FD.traffic.init(sp.x,sp.z); fdClearNpcMeshes(); FD.traffic.list.forEach(n=>FD.npcMeshes.push(fdMakeNpcMesh(n)));
@@ -7278,7 +7289,17 @@ function fdMsg(t,sec){ FD.msg=t; FD.msgT=sec||1.8; const m=$('fdMsg'); if(m){ m.
 
 /* ---------- input ---------- */
 const FD_PREVENT={Space:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,Tab:1};
-addEventListener('keydown',e=>{ if(!FD.on) return; if(e.ctrlKey||e.metaKey||e.altKey||/^F\d+$/.test(e.code)) return; e.stopImmediatePropagation(); if(FD_PREVENT[e.code]) e.preventDefault();
+/* summit garage: press 3 beside it. The menus are the title screen's own, so we step out of free drive and come back to the same spot */
+function fdNearGarage(){ const g=FDC.ISLE.GARAGE, c=FD.c; return !!c&&Math.hypot(c.x-g.x,c.z-g.z)<16&&Math.abs(c.y-g.y)<4; }
+function fdGarageUI(){ let el=document.getElementById('fdGar'); if(el) return el;
+  el=document.createElement('div'); el.id='fdGar'; el.style.cssText='position:absolute;left:50%;bottom:22%;transform:translateX(-50%);display:none;gap:10px;align-items:center;padding:10px 14px;border-radius:10px;background:rgba(6,9,15,.85);color:#fff;font:14px system-ui,sans-serif;pointer-events:auto;white-space:nowrap';
+  el.innerHTML='<span></span><button type="button" data-g="garage">Garage</button><button type="button" data-g="shop">Shop</button><button type="button" data-g="close">Close</button>';
+  el.addEventListener('click',e=>{ const k=e.target.dataset.g; if(!k) return; FD.garMenu=false; if(k==='close') return;
+    const c=FD.c, back={x:c.x,z:c.z,y:FDC.ISLE.GARAGE.y,yaw:c.yaw}; fdExit(); window.__fdBack=back; k==='shop'?setShop(true):setGarage(true); });
+  document.getElementById('fdRoot').appendChild(el); return el; }
+function fdGarageTick(){ const el=fdGarageUI(), near=fdNearGarage(); if(!near) FD.garMenu=false; el.style.display=near?'flex':'none'; if(!near) return;
+  el.firstChild.textContent=FD.garMenu?'Summit garage':'Press 3 to enter the garage'; el.querySelectorAll('button').forEach(b=>b.style.display=FD.garMenu?'':'none'); }
+addEventListener('keydown',e=>{ if(!FD.on) return; if((e.code==='Digit3'||e.code==='Numpad3')&&!e.repeat&&fdNearGarage()){ FD.garMenu=!FD.garMenu; FD.k={}; e.preventDefault(); e.stopImmediatePropagation(); return; } if(e.ctrlKey||e.metaKey||e.altKey||/^F\d+$/.test(e.code)) return; e.stopImmediatePropagation(); if(FD_PREVENT[e.code]) e.preventDefault();
   if(e.repeat) return; if(FD.mapOpen){ fdMapKey(e.code); return; } FD.k[e.code]=true; if(e.code==='KeyE'){ fdMapOpen(); return; }
   if(e.code==='Escape'||e.code==='Backspace') fdExit(); else if(e.code==='KeyC') FD.view=(FD.view+1)%3; else if(e.code==='KeyR') fdReset(); else if(e.code==='KeyM') toggleEngine(); else if(e.code==='KeyT') toggleRadio(); else if(e.code==='KeyN') skipTrack(); },true);
 addEventListener('keyup',e=>{ if(!FD.on) return; FD.k[e.code]=false; e.stopImmediatePropagation(); },true);
@@ -7328,6 +7349,7 @@ function fdPuffsTick(dt){ for(const s of FD.puffs){ if(!s.visible) continue; con
 
 /* ---------- per-frame ---------- */
 function fdFrame(rawDt){
+  if(FD.on&&FD.c) fdGarageTick();
   if(FD.mapOpen){ fdPausedFrame(rawDt); return; }
   const dt=Math.min(rawDt,.05), c=FD.c, W=FD.W, S=c.S, k=FD.k; FD.t+=dt;
   const pad=fdPad();
@@ -7495,11 +7517,31 @@ function fdMapKey(code){
   else if(code==='Equal'||code==='NumpadAdd') fdMapZoom(1.35); else if(code==='Minus'||code==='NumpadSubtract') fdMapZoom(1/1.35);
   else if(code==='KeyF'||code==='Home'){ FD.mv.x=FD.c.x; FD.mv.z=FD.c.z; }
 }
+/* summit garage on the full map: always shown (held at the screen edge when it is out of view), pick it to fast travel */
+function fdGarageMark(){ const g=FDC.ISLE.GARAGE, v=FD.mv, x=(g.x-v.x)*v.ppm+FD.mw/2, y=(g.z-v.z)*v.ppm+FD.mh/2;
+  return {x:FDC.clamp(x,40,FD.mw-90), y:FDC.clamp(y,110,FD.mh-60)}; }
+function fdGarageDraw(g){ const m=fdGarageMark(), on=FD.pick&&FD.pick.garage;
+  g.save(); g.translate(m.x,m.y); g.lineJoin='round';
+  g.fillStyle=on?'#38b6ff':'#1b2a44'; g.strokeStyle='#fff'; g.lineWidth=2.5; g.beginPath(); g.arc(0,0,15,0,7); g.fill(); g.stroke();
+  g.fillStyle='#fff'; g.beginPath(); g.moveTo(-9,-2); g.lineTo(0,-9); g.lineTo(9,-2); g.lineTo(9,8); g.lineTo(-9,8); g.closePath(); g.fill();   // workshop
+  g.fillStyle=on?'#38b6ff':'#1b2a44'; g.fillRect(-5,0,10,8); g.fillStyle='#fff'; g.fillRect(-5,2,10,1.5); g.fillRect(-5,5,10,1.5);   // roller door
+  g.font='800 11px system-ui'; g.textAlign='center'; g.textBaseline='top'; g.lineWidth=3.5; g.strokeStyle='rgba(6,10,18,.9)'; g.strokeText('GARAGE',0,19); g.fillText('GARAGE',0,19);
+  g.restore(); }
+/* put the car on the forecourt, facing away from the door */
+function fdGarageTravel(){
+  const c=FD.c, W=FD.W, I=FDC.ISLE, G=I.GARAGE, dx=(G.x-I.CX)/6, dz=(G.z-I.CZ)/6, x=I.CX+dx*12, z=I.CZ+dz*12, yaw=Math.atan2(dx,dz);
+  fdMapClose(); fdRouteDrop(); fdMapPanel();
+  c.x=x; c.z=z; c.yaw=yaw; c.u=c.v=c.r=0; c.vy=0; c.air=false; c.delta=0; c.alF=c.alR=0; c.pitch=c.roll=c.pitchV=c.rollV=0;
+  W.refY=G.y; c.y=c.yVis=W.groundH(x,z)+c.S.hover;
+  FD.safe=[]; FD.safeT=0; FD.stuckT=0; FD.lostT=0; FD.steerIn=0; FD.thr=0; FD.brk=0; FD.drag=null; FD.look=0; FD.onIsle=true; FD.camYInit=false; FD.camY=1.4;
+  FD.traffic.init(x,z); fdClearNpcMeshes(); FD.traffic.list.forEach(n=>FD.npcMeshes.push(fdMakeNpcMesh(n)));
+  fdSnapCamera(); fdMsg('SUMMIT GARAGE',2.4); }
 function fdMapClick(px,py){
   const v=FD.mv, wx=v.x+(px-FD.mw/2)/v.ppm, wz=v.z+(py-FD.mh/2)/v.ppm, N=FD.nav;
   // clicking an existing stop / destination offers to remove it
   const all=[...FD.stops.map((p,i)=>({p,i,dest:false})),...(FD.dest?[{p:FD.dest,i:FD.stops.length,dest:true}]:[])];
   for(const o of all){ if(Math.hypot((o.p.x-wx)*v.ppm,(o.p.z-wz)*v.ppm)<16){ FD.pick={x:o.p.x,z:o.p.z,mark:o}; fdMapPickCard(); return; } }
+  { const m=fdGarageMark(); if(Math.hypot(px-m.x,py-m.y)<20){ const g=FDC.ISLE.GARAGE; FD.pick={x:g.x,z:g.z,garage:true}; fdMapPickCard(); return; } }
   if(!N||!N.ready){ fdMapNote('Still reading the roads - try again in a second',true); return; }
   const n=N.snap(wx,wz,null,FD.carNode>=0?N.comp[FD.carNode]:N.bigComp,70);
   if(n<0){ FD.pick={x:wx,z:wz,bad:true}; } else FD.pick={x:N.nodeX(n),z:N.nodeZ(n)};
@@ -7508,14 +7550,16 @@ function fdMapClick(px,py){
 function fdMapPickCard(){
   const p=FD.pick, el=$('fdPick'), c=FD.c, v=FD.mv; if(!p){ el.style.display='none'; return; }
   const crow=Math.hypot(p.x-c.x,p.z-c.z); let h;
-  if(p.mark){ const o=p.mark; h='<b>'+(o.dest?'Destination':'Stop '+(o.i+1))+'</b><span>'+fdDist(crow)+' away</span><div><button data-a="rm">Remove</button><button data-a="x" class="g">Close</button></div>'; }
+  if(p.garage) h='<b>Summit garage</b><span>Pine Ridge · '+fdDist(crow)+' away</span><div><button data-a="travel">Fast travel</button><button data-a="x" class="g">✕</button></div>';
+  else if(p.mark){ const o=p.mark; h='<b>'+(o.dest?'Destination':'Stop '+(o.i+1))+'</b><span>'+fdDist(crow)+' away</span><div><button data-a="rm">Remove</button><button data-a="x" class="g">Close</button></div>'; }
   else if(p.bad) h='<b>No road here</b><span>Pick a spot on or near a road</span><div><button data-a="x" class="g">Close</button></div>';
   else h='<b>Road spot</b><span>'+fdDist(crow)+' away (straight line)</span><div><button data-a="dest">Set destination</button>'+(FD.dest?'<button data-a="stop" class="g">Add stop</button>':'')+'<button data-a="x" class="g">✕</button></div>';
   el.innerHTML=h; el.style.display='block'; fdMapPickPos();
 }
-function fdMapPickPos(){ const p=FD.pick, el=$('fdPick'), v=FD.mv; if(!p||el.style.display==='none') return; const sx=(p.x-v.x)*v.ppm+FD.mw/2, sy=(p.z-v.z)*v.ppm+FD.mh/2; el.style.left=FDC.clamp(sx-el.offsetWidth/2,8,FD.mw-el.offsetWidth-8)+'px'; el.style.top=FDC.clamp(sy-el.offsetHeight-22,8,FD.mh-el.offsetHeight-8)+'px'; }
+function fdMapPickPos(){ const p=FD.pick, el=$('fdPick'), v=FD.mv; if(!p||el.style.display==='none') return; m=p.garage&&fdGarageMark(), sx=m?m.x:(p.x-v.x)*v.ppm+FD.mw/2, sy=m?m.y:(p.z-v.z)*v.ppm+FD.mh/2; el.style.left=FDC.clamp(sx-el.offsetWidth/2,8,FD.mw-el.offsetWidth-8)+'px'; el.style.top=FDC.clamp(sy-el.offsetHeight-22,8,FD.mh-el.offsetHeight-8)+'px'; }
 function fdMapAct(a){
   const p=FD.pick; if(a==='x'||!p){ FD.pick=null; fdMapPickCard(); return; }
+  if(a==='travel'){ if(p.garage) fdGarageTravel(); return; }
   if(a==='rm'){ const o=p.mark; if(o.dest){ FD.dest=FD.stops.pop()||null; } else FD.stops.splice(o.i,1); FD.pick=null; fdMapPickCard(); if(FD.dest) fdPlan(); else fdRouteClear(); return; }
   if(a==='dest'){ FD.dest={x:p.x,z:p.z}; } else if(a==='stop'){ FD.stops.push({x:p.x,z:p.z}); }
   FD.pick=null; fdMapPickCard(); fdPlan(); }
@@ -7545,8 +7589,9 @@ function fdMapDraw(){
   marks.forEach(m=>{ const x=X(m.p.x), y=Y(m.p.z); g.fillStyle=m.d?'#ff4a3a':'#ffd24d'; g.strokeStyle='#fff'; g.lineWidth=2.5; g.beginPath(); g.arc(x,y,12,0,7); g.fill(); g.stroke();
     if(m.d){ g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.moveTo(x-3,y+6); g.lineTo(x-3,y-6); g.stroke(); g.fillStyle='#fff'; g.beginPath(); g.moveTo(x-3,y-6); g.lineTo(x+6,y-3); g.lineTo(x-3,y); g.closePath(); g.fill(); }
     else { g.fillStyle='#222'; g.font='800 13px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(m.l,x,y+1); } });
+  fdGarageDraw(g);
   // pending pick
-  if(FD.pick&&!FD.pick.mark){ const x=X(FD.pick.x), y=Y(FD.pick.z), k=(Math.sin(performance.now()/260)+1)/2; g.strokeStyle=FD.pick.bad?'#ff6a5a':'#fff'; g.lineWidth=2.5; g.beginPath(); g.arc(x,y,9+k*5,0,7); g.stroke(); g.beginPath(); g.moveTo(x-17,y); g.lineTo(x-5,y); g.moveTo(x+5,y); g.lineTo(x+17,y); g.moveTo(x,y-17); g.lineTo(x,y-5); g.moveTo(x,y+5); g.lineTo(x,y+17); g.stroke(); }
+  if(FD.pick&&!FD.pick.mark&&!FD.pick.garage){ const x=X(FD.pick.x), y=Y(FD.pick.z), k=(Math.sin(performance.now()/260)+1)/2; g.strokeStyle=FD.pick.bad?'#ff6a5a':'#fff'; g.lineWidth=2.5; g.beginPath(); g.arc(x,y,9+k*5,0,7); g.stroke(); g.beginPath(); g.moveTo(x-17,y); g.lineTo(x-5,y); g.moveTo(x+5,y); g.lineTo(x+17,y); g.moveTo(x,y-17); g.lineTo(x,y-5); g.moveTo(x,y+5); g.lineTo(x,y+17); g.stroke(); }
   // car
   { const x=X(c.x), y=Y(c.z); g.save(); g.translate(x,y); g.rotate(Math.PI-c.yaw); g.fillStyle='#fff'; g.strokeStyle='#e5322d'; g.lineWidth=3; g.beginPath(); g.moveTo(0,-13); g.lineTo(9,11); g.lineTo(0,6); g.lineTo(-9,11); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   // compass + scale bar
