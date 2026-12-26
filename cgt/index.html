@@ -6545,7 +6545,7 @@ function fdInjectUI(){
   $('fdExit').addEventListener('click',()=>fdExit());
   // secret admin button (nearly invisible until hovered)
   const sb=document.createElement('button'); sb.id='fdSecret'; sb.type='button'; sb.textContent='· · ·'; sb.title='';
-  sb.addEventListener('mouseenter',()=>{ sb.textContent='FREE DRIVE · PROTOTYPE'; }); sb.addEventListener('mouseleave',()=>{ sb.textContent='· · ·'; });
+  sb.addEventListener('mouseenter',()=>{ if(!FD.status) sb.textContent='FREE DRIVE · PROTOTYPE'; }); sb.addEventListener('mouseleave',()=>{ if(!FD.status) sb.textContent='· · ·'; });
   sb.addEventListener('click',()=>fdEnter());
   const close=$('admClose'); close.parentNode.insertBefore(sb,close.nextSibling);
 }
@@ -6553,10 +6553,19 @@ function fdInjectUI(){
 /* ---------- city map (metropolis.glb) ---------- */
 const FD_MAP={url:'metropolis.glb', scale:.6, cx:-436.97, cz:277.28};   // model units -> metres, and the model point that becomes the world origin
 const FD_KIND={'mat_4.030':0,'mat_4.030_2':0,'mat_4.030_23':0,'mat_4.030_28':0,'mat_4.030_32':0,'mat_4.030_37':0,'mat_4.030_48':0,'mat_4.030_1':5,'mat_4.030_15':5,'mat_4.030_0':1,'mat_4.030_38':1,'mat_4.030_41':2,'mat_4.030_35':3,'mat_4.030_3':4,'mat_4.030_10':4,'mat_4.030_25':4,'mat_4.030_39':4};
+/* says what free drive is doing on the button itself: ordinary popups are hidden behind the admin panel */
+function fdStatus(text,bad){ const b=document.getElementById('fdSecret'); FD.status=text||''; if(b){ b.textContent=text||'· · ·'; b.style.cssText=text?'opacity:1;white-space:normal;max-width:100%;'+(bad?'color:#ff8a8a':''):''; } }
+function fdFail(what,e){ console.error('[free drive] '+what,e); fdStatus('Free drive: '+what+(e&&e.message?' ('+e.message+')':'')+'. Click to try again.',true); }
 function fdLoadMap(then){
   if(FD.map) return then();
-  if(FD.loading) return; FD.loading=true; popup('Loading the city…');
-  new THREE.GLTFLoader().load(FD_MAP.url,g=>{ FD.loading=false; FD.map=g.scene; then(); },undefined,e=>{ FD.loading=false; console.error('[free drive] map',e); popup('Could not load the city map ('+FD_MAP.url+')','bad'); });
+  if(FD.loading) return; FD.loading=true; fdStatus('Loading the city…');
+  const urls=[FD_MAP.url,'https://cdn.jsdelivr.net/gh/rhubix74-tech/highwayrun@main/cgt/'+FD_MAP.url];
+  const attempt=i=>{ let done=false, timer=0;
+    const fail=e=>{ if(done) return; done=true; clearTimeout(timer); if(i+1<urls.length) return attempt(i+1); FD.loading=false; fdFail('could not download '+FD_MAP.url,e); };
+    const watch=()=>{ clearTimeout(timer); timer=setTimeout(()=>fail(new Error('timed out')),30000); }; watch();
+    new THREE.GLTFLoader().load(urls[i],g=>{ if(done) return; done=true; clearTimeout(timer); FD.loading=false; FD.map=g.scene; then(); },
+      ev=>{ if(done) return; watch(); if(ev&&ev.loaded) fdStatus('Loading the city… '+(ev.loaded/1048576).toFixed(1)+' MB'); },fail); };
+  attempt(0);
 }
 /* lifts every triangle of the model into world space and remembers what it is made of */
 function fdPrepMap(root){
@@ -6633,13 +6642,14 @@ function fdClearNpcMeshes(){ FD.npcMeshes.forEach(g=>{ FD.scene.remove(g); g.tra
 function fdCarRoot(){ const e=CARS.find(c=>c.id===CS.sel); return e?e.root:null; }
 function fdMeasureCar(){ const root=fdCarRoot(); let len=4.5, wid=1.9; try{ car.updateWorldMatrix(true,true); const toCar=car.matrixWorld.clone().invert(); const box=new THREE.Box3(), b2=new THREE.Box3(); let any=false; root.traverse(o=>{ if(!o.isMesh||!o.visible||!o.geometry) return; if(carLights.beams.includes(o)||/wheel|rim|tyre|tire|caliper|brake|disc/i.test(o.name)) return; const mt=Array.isArray(o.material)?o.material[0]:o.material; if(mt&&mt.userData&&mt.userData.glow) return; if(!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b2.copy(o.geometry.boundingBox).applyMatrix4(toCar.clone().multiply(o.matrixWorld)); box.union(b2); any=true; });
     if(any){ const l=box.max.z-box.min.z, w=box.max.x-box.min.x; if(l>2.5&&l<8) len=Math.min(l,5.9); if(w>1.3&&w<2.8) wid=w; } }catch(e){} return {len,wid}; }
-function fdEnter(){
+function fdEnter(){ try{ fdStart(); }catch(e){ fdFail('could not start',e); } }
+function fdStart(){
   if(FD.on) return;
-  if(state==='run'||state==='exit'){ popup('Finish or quit your run first','bad'); return; }
+  if(state==='run'||state==='exit'){ fdStatus('Finish or quit your run first',true); return; }
   fdSoundOn();   // must run inside the click, before the map download, or the browser blocks audio
   if(!FD.map){ fdLoadMap(()=>fdEnter()); return; }
-  try{ if(!FD.built) fdBuildWorld(); }catch(e){ console.error('[free drive] world build failed',e); popup('Free drive failed to build: '+(e&&e.message||e),'bad'); return; }
-  setAdm(false); applyCar();
+  try{ if(!FD.built) fdBuildWorld(); }catch(e){ fdFail('the city failed to build',e); return; }
+  fdStatus(''); setAdm(false); applyCar();
   FD.prev={state,titleOn,speed,steer,thrS,carVis:car.visible,parent:car.parent,tone:renderer.toneMappingExposure,px:car.position.clone(),rot:car.rotation.clone()};
   fdInjectUI();
   const dim=fdMeasureCar(); const S=FDC.makeSpec(CS.sel,CAR_STATS[CS.sel]||CAR_STATS.gt,dim.len,dim.wid); FD.S=S;
