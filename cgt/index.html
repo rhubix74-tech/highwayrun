@@ -572,8 +572,15 @@
   const MIRRORS=['cdn.jsdelivr.net','fastly.jsdelivr.net','gcore.jsdelivr.net'];
   const delay=n=>Math.min(10000,400*Math.pow(1.7,n))+Math.random()*250;
   const local=u=>/^(blob|data):/i.test(u);
-  // this repo's own files have several homes; a refused download moves on to the next one (raw.githubusercontent.com can answer 503)
-  const HOMES=['https://raw.githubusercontent.com/rhubix74-tech/highwayrun/main/cgt/','https://rhubix74-tech.github.io/highwayrun/cgt/','https://cdn.jsdelivr.net/gh/rhubix74-tech/highwayrun@main/cgt/'];
+  // Try jsDelivr's mirrors first. GitHub Pages is omitted because Framer's
+  // embedded origin receives a CORS denial from that host; raw GitHub is last
+  // because it can intermittently return 503.
+  const HOMES=[
+    'https://cdn.jsdelivr.net/gh/rhubix74-tech/highwayrun@main/cgt/',
+    'https://fastly.jsdelivr.net/gh/rhubix74-tech/highwayrun@main/cgt/',
+    'https://gcore.jsdelivr.net/gh/rhubix74-tech/highwayrun@main/cgt/',
+    'https://raw.githubusercontent.com/rhubix74-tech/highwayrun/main/cgt/'
+  ];
   function mirror(url,n){
     try{
       const u=new URL(url,document.baseURI), home=HOMES.findIndex(h=>u.href.startsWith(h));
@@ -7465,7 +7472,15 @@ function fdAddMonza(data){
   const clamp01=v=>Math.max(0,Math.min(1,v)), smooth01=v=>{v=clamp01(v);return v*v*(3-2*v);};
   const point=(r,a)=>{ const wobble=1+.027*Math.sin(a*5+.4)+.014*Math.sin(a*11+1.3)+.008*Math.sin(a*19-.7), rr=r*wobble;
     return [cx+Math.cos(a)*rx*rr,cz+Math.sin(a)*rz*rr]; };
-  const terrainY=(r,a)=>{ const q=smooth01((r-.70)/.30), n=FDC.fbm(cx+Math.cos(a)*rx*r*.012,cz+Math.sin(a)*rz*r*.012,3);
+  // Keep Monza's island terrain independent of FDC/global noise helpers.
+  // This runs inside the Free Drive loader, so it must not rely on a bare fbm() symbol.
+  const islandNoise=(x,z)=>{
+    const a=Math.sin(x*.071+Math.cos(z*.043)*1.7);
+    const b=Math.sin(z*.083-x*.027);
+    const c=Math.cos((x+z)*.039);
+    return (a+b*.55+c*.30)/1.85;
+  };
+  const terrainY=(r,a)=>{ const q=smooth01((r-.70)/.30), n=islandNoise(cx+Math.cos(a)*rx*r,cz+Math.sin(a)*rz*r);
     return landY-(landY-shoreY)*q+n*.24*(1-r*.45); };
   const landPos=[cx,terrainY(0,0),cz], landUv=[cx/95,cz/95], landIdx=[];
   for(let j=1;j<=rings;j++){
