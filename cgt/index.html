@@ -6982,6 +6982,8 @@ function fdInjectUI(){
   #fdMsg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font:800 26px system-ui;letter-spacing:.06em;text-shadow:0 3px 14px rgba(0,0,0,.7);opacity:0;transition:opacity .25s;text-align:center}
   #fdExit{position:absolute;right:16px;top:14px;pointer-events:auto;background:rgba(0,0,0,.5);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;font:700 12px system-ui;letter-spacing:.12em;padding:8px 16px;cursor:pointer}
   #fdExit:hover{background:rgba(180,20,20,.75)}
+  #fdClock{position:absolute;right:16px;top:92px;pointer-events:auto;background:rgba(0,0,0,.5);color:#ffd98a;border:1px solid rgba(255,255,255,.35);border-radius:999px;font:800 13px system-ui;letter-spacing:.08em;font-variant-numeric:tabular-nums;padding:7px 14px;cursor:pointer}
+  #fdDist{position:absolute;right:16px;top:54px;pointer-events:auto;background:rgba(0,0,0,.5);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;font:700 11px system-ui;letter-spacing:.12em;padding:7px 14px;cursor:pointer}
   #fdSlide{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);font:900 20px system-ui;letter-spacing:.2em;color:#ffd24d;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .15s}
   #fdESC{position:absolute;left:50%;bottom:calc(16% + 30px);transform:translateX(-50%);font:800 12px system-ui;letter-spacing:.18em;color:#9fe7ff;opacity:0;transition:opacity .15s;text-shadow:0 1px 6px #000}
   #fdSecret{display:block;margin:12px auto 0;background:none;border:0;color:#fff;opacity:.1;font:700 10px system-ui;letter-spacing:.2em;cursor:pointer;padding:6px 10px;transition:opacity .2s}
@@ -7028,9 +7030,11 @@ function fdInjectUI(){
    <div id="fdTag">FREE DRIVE <span>· PROTOTYPE</span></div>
    <div id="fdMapW"><canvas id="fdMap" width="352" height="352"></canvas></div>
    <button id="fdExit" type="button">EXIT · ESC</button>
+   <button type="button" id="fdDist">VIEW</button>
+   <button type="button" id="fdClock" title="Skip ahead 3 hours (H)"></button>
    <div id="fdMsg"></div>
    <div id="fdSpd"><div><b id="fdMph">0</b><i>MPH</i></div><div id="fdGear">N</div><div id="fdRev"><div id="fdRevB"></div></div></div>
-   <div id="fdHelp"><kbd>W</kbd>/<kbd>S</kbd> gas / brake·reverse &nbsp; <kbd>A</kbd>/<kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake<br><kbd>C</kbd> camera &nbsp; <kbd>B</kbd> look back &nbsp; drag to look around &nbsp; <kbd>R</kbd> reset to road &nbsp; <kbd>Esc</kbd> exit · gamepad works too<br><kbd>M</kbd> engine sound &nbsp; <kbd>T</kbd> radio &nbsp; <kbd>N</kbd> next song &nbsp; <kbd>E</kbd> map &amp; route<br><small>Map: “nfs undercover ds - metropolis” by amogusstrikesback2 (Sketchfab), CC BY 4.0, rescaled</small></div>
+   <div id="fdHelp"><kbd>W</kbd>/<kbd>S</kbd> gas / brake·reverse &nbsp; <kbd>A</kbd>/<kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake<br><kbd>C</kbd> camera &nbsp; <kbd>V</kbd> render distance &nbsp; <kbd>H</kbd> skip time &nbsp; <kbd>B</kbd> look back &nbsp; drag to look around &nbsp; <kbd>R</kbd> reset to road &nbsp; <kbd>Esc</kbd> exit · gamepad works too<br><kbd>M</kbd> engine sound &nbsp; <kbd>T</kbd> radio &nbsp; <kbd>N</kbd> next song &nbsp; <kbd>E</kbd> map &amp; route<br><small>Map: “nfs undercover ds - metropolis” by amogusstrikesback2 (Sketchfab), CC BY 4.0, rescaled</small></div>
     <div id="fdNav"><canvas id="fdNavArrow" width="96" height="96"></canvas><div><div id="fdNavDist"></div><div id="fdNavTxt"></div><div id="fdNavSub"></div></div></div>
     <div id="fdMapOv"><canvas id="fdBig"></canvas>
       <div id="fdMapHd">MAP · <span>DRAG</span> TO PAN · <span>SCROLL</span> TO ZOOM · <span>CLICK</span> A ROAD TO SET A ROUTE</div>
@@ -7039,6 +7043,8 @@ function fdInjectUI(){
       <div id="fdRP"></div><div id="fdPick"></div></div>`;
   document.body.appendChild(d);
   $('fdExit').addEventListener('click',()=>fdExit());
+  $('fdDist').addEventListener('click',e=>{ e.currentTarget.blur(); fdCycleDist(); });
+  $('fdClock').addEventListener('click',e=>{ e.currentTarget.blur(); fdSkipTime(); });
   fdMapWire();
   // secret admin button (nearly invisible until hovered)
   const sb=document.createElement('button'); sb.id='fdSecret'; sb.type='button'; sb.textContent='· · ·'; sb.title='';
@@ -7098,8 +7104,8 @@ const _fdA=new THREE.Color(), _fdB=new THREE.Color(), _fdC=new THREE.Color(), _f
 function fdDayNight(dt){
   FD.tod=(FD.tod+dt*24/DAY_LEN)%24;
   const h=window.__todLock!==undefined?window.__todLock:(window.__nightLock!==undefined?(window.__nightLock>.5?1:12.5):FD.tod);
-  const key=Math.round(h*60); if(key===FD.todKey) return; FD.todKey=key;
-  sampleSky(h); const n=SK.n;
+  FD.hour=h; const key=Math.round(h*60); if(key===FD.todKey) return; FD.todKey=key;
+  sampleSky(h); const n=SK.n; FD.lightK=smooth(.2,.6,n);
   const zen=_fdA.copy(SK.zen).convertSRGBToLinear(), hor=_fdB.copy(SK.hor).convertSRGBToLinear(), sc=_fdC.copy(SK.sun).convertSRGBToLinear();
   const isDay=h>SUNRISE-.25&&h<SUNSET+.25; (isDay?sunDirAt(h,_fdD):moonDirAt(h,_fdD)); FD.sunDir.copy(_fdD); FD.sunDir.y=Math.max(FD.sunDir.y,.08); FD.sunDir.normalize();
   { const g=FD.sky.geometry, pos=g.attributes.position, col=g.attributes.color, c=new THREE.Color();
@@ -7108,7 +7114,7 @@ function fdDayNight(dt){
   FD.scene.fog.color.copy(hor);
   FD.hemi.color.copy(SK.hemiS); FD.hemi.groundColor.copy(SK.hemiG); FD.hemi.intensity=.85-.5*n;
   FD.sun.color.copy(SK.sun); FD.sun.intensity=SK.sunI*2.5;
-  FD.sunSpr.material.color.copy(sc); FD.sunSpr.scale.setScalar(isDay?420:170);
+  FD.sunSpr.material.color.copy(sc); FD.sunSpr.scale.setScalar((isDay?420:170)*(FD.skyK||1));
   for(const s of FD.clouds) s.material.color.setRGB(1,1,1).lerp(hor,.35+.55*n).multiplyScalar(1-.55*n);
   // the city textures are unlit, so tint them: blue and dim at night, warm around sunrise and sunset
   const warm=Math.max(0,1-Math.abs(h-SUNRISE-.4)/1.3,1-Math.abs(h-SUNSET+.3)/1.3);
@@ -7235,9 +7241,107 @@ function fdBuildWorld(){
   { const c=fdCanvas(64,64), g=c.getContext('2d'), gr=g.createRadialGradient(32,32,2,32,32,32); gr.addColorStop(0,'rgba(255,255,255,.9)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); const pt=fdTex(c);
     for(let i=0;i<56;i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:pt,transparent:true,depthWrite:false,opacity:0})); s.visible=false; s.userData={life:0,max:1,vx:0,vy:0,vz:0,s0:1}; FD.puffs.push(s); sc.add(s); } }
   fdSea(data,sc);
-  sc.add(fdBatchCity(FD.map)); if(MZ.root) sc.add(fdBatchCity(MZ.root));
+  sc.add(fdBatchCity(FD.map)); fdNightBuild(data,W,sc); if(MZ.root) sc.add(fdBatchCity(MZ.root));
   fdMapImage(data,W.HALF); FD.mapData=data; fdNavInit();
   FD.cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.15,2600); FD.built=true;
+}
+
+/* ---------- render distance: the camera stops here, fog hides the edge, and three.js skips every map square beyond it ---------- */
+const FD_DIST=[400,700,1200,2600], FD_DIST_KEY='cgt_fddist';
+function fdDistLoad(){ let d=0; try{ d=+localStorage.getItem(FD_DIST_KEY); }catch(e){} return FD_DIST.includes(d)?d:({low:400,medium:700,high:1200,ultra:2600}[gfxMode]||1200); }
+function fdSetDist(d,save){
+  FD.dist=d; const full=d>=2600, f=FD.scene.fog; f.near=full?300:d*.45; f.far=full?1700:d*.97;
+  FD.cam.far=d; FD.cam.updateProjectionMatrix();
+  FD.skyK=Math.min(1,d*.9/1800); FD.sky.scale.setScalar(FD.skyK); FD.todKey=null;   // sky, sun and clouds shrink to stay inside the camera's reach
+  FD.clouds.forEach(s=>{ const u=s.userData; if(!u.base) u.base={y:s.position.y,w:s.scale.x,h:s.scale.y}; s.scale.set(u.base.w*FD.skyK,u.base.h*FD.skyK,1); });
+  const b=document.getElementById('fdDist'); if(b) b.textContent='VIEW '+(full?'MAX':d+' M')+' · V';
+  if(save) try{ store.set(FD_DIST_KEY,String(d)); }catch(e){}
+}
+function fdCycleDist(){ const d=FD_DIST[(FD_DIST.indexOf(FD.dist)+1)%FD_DIST.length]; fdSetDist(d,true); fdMsg('RENDER DISTANCE · '+(d>=2600?'MAX':d+' M'),1.4); }
+
+/* ---------- night lighting + clocks ----------
+   The city is drawn unlit, so real lights do nothing to it. Instead every world material adds light itself: street lamps
+   from a top-down light map (R = brightness, G = ground height under the lamp) and the player's two headlights as a cone. */
+const FD_LU={uLit:{value:0},uCarP:{value:new THREE.Vector3()},uCarF:{value:new THREE.Vector2(0,1)},uLampMap:{value:null},uLampHalf:{value:1}};
+function fdLitPatch(sh){
+  Object.assign(sh.uniforms,FD_LU);
+  sh.vertexShader='varying vec3 vFdW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vFdW=(modelMatrix*vec4(transformed,1.)).xyz;');
+  sh.fragmentShader='varying vec3 vFdW; uniform float uLit,uLampHalf; uniform vec3 uCarP; uniform vec2 uCarF; uniform sampler2D uLampMap;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  if(uLit>.001){
+    vec3 alb=diffuseColor.rgb/max(diffuse,vec3(.05));   // the colour before the night tint
+    vec4 lm=texture2D(uLampMap,(vFdW.xz+uLampHalf)/(2.*uLampHalf));
+    float up=vFdW.y-(lm.g*255.*.5-20.);
+    float lamp=lm.r*(1.-smoothstep(5.,12.,up))*smoothstep(-3.,-1.,up);
+    vec3 d=vFdW-uCarP; float al=dot(d.xz,uCarF), sd=abs(d.x*uCarF.y-d.z*uCarF.x), w=2.5+max(al,0.)*.3;
+    float head=(1.-smoothstep(w*.35,w,sd))*smoothstep(.5,5.,al)*(1.-smoothstep(25.,80.,al))*(1.-smoothstep(2.,7.,abs(d.y)));
+    diffuseColor.rgb+=alb*uLit*(lamp*vec3(1.15,.86,.5)+head*vec3(.8,.83,.9));
+  }`);
+}
+/* where the lamps are: the city's own painted light pools, then floodlights round Monza and along the causeway */
+function fdNightBuild(data,W,sc){
+  const HALF=W.HALF, lamps=[], seen=new Map(), T=data.tris;
+  for(let i=0;i<data.kinds.length;i++){ if(data.faces[i].name!=='mat_4.030_39') continue; const o=i*9, x=(T[o]+T[o+3]+T[o+6])/3, y=(T[o+1]+T[o+4]+T[o+7])/3, z=(T[o+2]+T[o+5]+T[o+8])/3, k=Math.round(x/8)+','+Math.round(z/8)+','+Math.round(y/8);
+    let l=seen.get(k); if(!l) seen.set(k,l={x:0,y:0,z:0,n:0}); l.x+=x; l.y+=y; l.z+=z; l.n++; }
+  seen.forEach(l=>{ const x=l.x/l.n, y=l.y/l.n, z=l.z/l.n, f=W.floorAt(x,z,y+.6); lamps.push({x,z,y:f?f.h:y,r:15,k:.9}); });
+  const poles=[];
+  if(MZ.root){
+    const L=MZ.link; for(let z=L.z0-22,i=0;z>L.z1;z-=28,i++){ const y=fdLinkY(z), sd=i%2?1:-1; lamps.push({x:L.x,z,y,r:19,k:1}); poles.push([L.x+sd*(L.hw+.7),y,z]); }
+    const P=(MZ.root.userData.loop||[]).map(p=>[p[0]+MZ.dx,p[1]+MZ.dz,p[2]+MZ.dy]); let run=0, side=1;
+    for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length], dx=b[0]-a[0], dz=b[1]-a[1], len=Math.hypot(dx,dz)||1; run+=len; if(run<32) continue; run=0; side=-side;
+      lamps.push({x:a[0],z:a[1],y:a[2],r:26,k:.95});
+      for(const sd of [side,-side]){ const x=a[0]-dz/len*sd*15, z=a[1]+dx/len*sd*15, f=W.floorAt(x,z,a[2]+2.5); if(f&&f.k!==0){ poles.push([x,f.h,z]); break; } } }
+  }
+  /* light map */
+  const S=2048, mpp=2*HALF/S, px=new Uint8Array(S*S*4);
+  for(const l of lamps){ const cx=(l.x+HALF)/mpp, cz=(l.z+HALF)/mpp, R=l.r/mpp, g=FDC.clamp(Math.round((l.y+20)*2),0,255);
+    for(let j=Math.max(0,Math.floor(cz-R-2));j<=Math.min(S-1,Math.ceil(cz+R+2));j++) for(let i=Math.max(0,Math.floor(cx-R-2));i<=Math.min(S-1,Math.ceil(cx+R+2));i++){
+      const q=(j*S+i)*4, t=Math.max(0,1-Math.hypot(i+.5-cx,j+.5-cz)/R), v=Math.round(255*l.k*t*t*(3-2*t));
+      if(v>=px[q]){ px[q+1]=g; px[q]=v; } px[q+3]=255; } }
+  const tex=new THREE.DataTexture(px,S,S,THREE.RGBAFormat); tex.magFilter=tex.minFilter=THREE.LinearFilter; tex.needsUpdate=true;
+  FD_LU.uLampMap.value=tex; FD_LU.uLampHalf.value=HALF;
+  for(const e of FD.cityMats){ const m=e.m; if(/^(glitz_ad|mat_4\.030_39|mat_4\.030_5)$/.test(m.name)) continue; m.onBeforeCompile=fdLitPatch; m.customProgramCacheKey=()=>'fdlit'; m.needsUpdate=true; }
+  /* lamp posts and glowing heads (one draw call each) */
+  const dot=fdCanvas(64,64), g=dot.getContext('2d'), gr=g.createRadialGradient(32,32,1,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.25,'rgba(255,235,190,.85)'); gr.addColorStop(1,'rgba(255,200,120,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64);
+  FD.glowTex=fdTex(dot);
+  if(poles.length){
+    const post=new THREE.InstancedMesh(new THREE.BoxGeometry(.3,9,.3),new THREE.MeshBasicMaterial({color:0x2a2f38,toneMapped:false}),poles.length), m4=new THREE.Matrix4(), head=[];
+    poles.forEach((p,i)=>{ post.setMatrixAt(i,m4.makeTranslation(p[0],p[1]+4.5,p[2])); head.push(p[0],p[1]+9.1,p[2]); }); post.frustumCulled=false; sc.add(post);
+    const hg=new THREE.BufferGeometry(); hg.setAttribute('position',new THREE.Float32BufferAttribute(head,3));
+    FD.lampHeads=new THREE.Points(hg,new THREE.PointsMaterial({map:FD.glowTex,size:6,color:0xffd9a0,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0})); FD.lampHeads.frustumCulled=false; sc.add(FD.lampHeads); }
+  fdClockBuild(sc);
+}
+/* Monza's two number boards become clocks that show the in-game time */
+function fdClockBuild(sc){
+  FD.clock=null; FD.clockKey=null; if(!MZ.root) return;
+  const boxes=[]; MZ.root.traverse(o=>{ if(!o.isMesh||o.material.name!=='mz_digit1') return; const P=o.geometry.attributes.position, idx=o.geometry.index, n=idx?idx.count:P.count, v=new THREE.Vector3();
+    for(let i=0;i<n;i++){ v.fromBufferAttribute(P,idx?idx.getX(i):i).applyMatrix4(o.matrixWorld); let b=boxes.find(b=>Math.abs(b.getCenter(new THREE.Vector3()).x-v.x)<40); if(!b) boxes.push(b=new THREE.Box3()); b.expandByPoint(v); }
+    o.visible=false; });
+  const cv=fdCanvas(512,256), tex=fdTex(cv), mat=new THREE.MeshBasicMaterial({map:tex,toneMapped:false});
+  for(const b of boxes){ const c=b.getCenter(new THREE.Vector3()), h=b.max.y-b.min.y;
+    for(const sd of [-1,1]){ const m=new THREE.Mesh(new THREE.PlaneGeometry(h*1.5,h*.75),mat); m.position.set(c.x+sd*.3,c.y,c.z); m.rotation.y=sd*Math.PI/2; sc.add(m); } }
+  FD.clock={cv,tex};
+}
+function fdClockTick(){
+  const h=FD.hour||0, key=Math.floor(h*60); if(key===FD.clockKey) return; FD.clockKey=key;
+  const t=todText(h), el=document.getElementById('fdClock'); if(el) el.textContent=t+' · '+todStage(h).toUpperCase();
+  if(FD.clock){ const g=FD.clock.cv.getContext('2d'); g.fillStyle='#0a0c10'; g.fillRect(0,0,512,256); g.strokeStyle='#f2c200'; g.lineWidth=14; g.strokeRect(7,7,498,242);
+    g.fillStyle='#ffb52e'; g.textAlign='center'; g.textBaseline='middle'; g.font='900 130px Arial Black,Arial'; g.fillText(t.slice(0,-3),256,112,470); g.font='800 54px Arial'; g.fillText(t.slice(-2),256,206); FD.clock.tex.needsUpdate=true; }
+}
+function fdSkipTime(){ FD.tod=(FD.tod+3)%24; FD.todKey=null; fdMsg('TIME · '+todText(FD.tod),1.4); }
+/* lights that follow the cars: the player's own lamps, the light on the road, and traffic lamps */
+function fdLightsTick(c,brake){
+  const L=FD.lightK||0, S=c.S;
+  FD_LU.uLit.value=L; FD_LU.uCarP.value.set(c.x+Math.sin(c.yaw)*S.len*.4,c.y-S.hover,c.z+Math.cos(c.yaw)*S.len*.4); FD_LU.uCarF.value.set(Math.sin(c.yaw),Math.cos(c.yaw));
+  if(FD.lampHeads){ FD.lampHeads.material.opacity=L; FD.lampHeads.visible=L>.02; }
+  M.lamp.emissiveIntensity=1.3*L; _setEm(enzoHeadMats,1.3*L); if(enzoLampRegion) ENZO_LAMP.headOn.value=1.6*L;
+  const tv=.05+1.7*L+2.2*brake; M.tail.emissiveIntensity=tv; for(const a of [m3TailMats,xkrTailMats,f360TailMats,aeroTailMats,cobraTailMats,zondaTailMats,enzoTailMats]) _setEm(a,tv); if(enzoLampRegion) ENZO_LAMP.tailOn.value=.12+1.7*L+2.4*brake;
+  for(const o of carLights.glow) o.s.material.opacity=o.type==='tail'?Math.max(o.k*L,brake*.9):o.k*L;
+  for(const s of carLights.spots) s.intensity=3.2*L; for(const p of carLights.tails) p.intensity=.45*L; for(const b of carLights.beams) b.material.uniforms.uOn.value=L*.6;
+  if(!FD.npcLampM&&FD.glowTex) FD.npcLampM=[0xdfeaff,0xff2a18].map(col=>new THREE.SpriteMaterial({map:FD.glowTex,color:col,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}));
+  if(!FD.npcLampM) return; FD.npcLampM.forEach(m=>m.opacity=L*.9);
+  const list=FD.traffic.list; for(let i=0;i<FD.npcMeshes.length;i++){ const g=FD.npcMeshes[i]; let u=g.userData.lamps;
+    if(!u){ u=g.userData.lamps=[]; const half=(list[i]&&list[i].len||4.4)/2; for(const [end,m,sz] of [[1,0,1.5],[-1,1,1]]) for(const sx of [-.65,.65]){ const sp=new THREE.Sprite(FD.npcLampM[m]); sp.position.set(sx,.75,end*(half+.05)); sp.scale.set(sz,sz,1); g.add(sp); u.push(sp); } }
+    for(const sp of u) sp.visible=L>.02; }
 }
 
 /* ---------- NPC meshes (clones of the highway traffic models, no road-bend shader) ---------- */
@@ -7265,7 +7369,7 @@ function fdStart(){
   try{ if(!FD.built) fdBuildWorld(); }catch(e){ fdFail('the city failed to build',e); return; }
   fdStatus(''); setAdm(false); applyCar();
   FD.prev={state,titleOn,speed,steer,thrS,carVis:car.visible,parent:car.parent,tone:renderer.toneMappingExposure,px:car.position.clone(),rot:car.rotation.clone()};
-  fdInjectUI();
+  fdInjectUI(); fdSetDist(fdDistLoad()); FD.clockKey=null; for(const m of GLOW_MATS){ m.uniforms.uOff.value.fill(0); m.uniforms.uOffY.value.fill(0); }
   const dim=fdMeasureCar(); const S=FDC.makeSpec(CS.sel,CAR_STATS[CS.sel]||CAR_STATS.gt,dim.len,dim.wid); FD.S=S;
   const sp=window.__fdBack||FD.W.spawn(); window.__fdBack=null; FD.c=FDC.newCar(S,sp.x,sp.z,sp.yaw); FD.W.refY=sp.y; FD.c.y=FD.c.yVis=FD.W.groundH(sp.x,sp.z)+S.hover; FD.safe=[]; FD.safeT=0; FD.camYInit=false;
   FD.camYaw=sp.yaw; FD.camY=1.4; FD.was=null; FD.drag=null; FD.onIsle=false; FD.helpT=12; FD.steerIn=0; FD.thr=0; FD.brk=0; FD.acc=0; FD.k={}; FD.view=0; FD.t=0; FD.msg=''; FD.fov=60;
@@ -7385,7 +7489,7 @@ function fdGarageTick(){ const el=fdGarageUI(), near=fdNearGarage(); if(!near) F
 addEventListener('keydown',e=>{ if(!FD.on) return; 
   if((e.code==='Digit3'||e.code==='Numpad3')&&!e.repeat&&fdNearGarage()){ FD.garMenu=!FD.garMenu; FD.k={}; e.preventDefault(); e.stopImmediatePropagation(); return; } if(e.ctrlKey||e.metaKey||e.altKey||/^F\d+$/.test(e.code)) return; e.stopImmediatePropagation(); if(FD_PREVENT[e.code]) e.preventDefault();
   if(e.repeat) return; if(FD.mapOpen){ fdMapKey(e.code); return; } FD.k[e.code]=true; if(e.code==='KeyE'){ fdMapOpen(); return; }
-  if(e.code==='Escape'||e.code==='Backspace') fdExit(); else if(e.code==='KeyC') FD.view=(FD.view+1)%3; else if(e.code==='KeyR') fdReset(); else if(e.code==='KeyM') toggleEngine(); else if(e.code==='KeyT') toggleRadio(); else if(e.code==='KeyN') skipTrack(); },true);
+  if(e.code==='Escape'||e.code==='Backspace') fdExit(); else if(e.code==='KeyC') FD.view=(FD.view+1)%3; else if(e.code==='KeyR') fdReset(); else if(e.code==='KeyM') toggleEngine(); else if(e.code==='KeyT') toggleRadio(); else if(e.code==='KeyN') skipTrack(); else if(e.code==='KeyV') fdCycleDist(); else if(e.code==='KeyH') fdSkipTime(); },true);
 addEventListener('keyup',e=>{ if(!FD.on) return; FD.k[e.code]=false; e.stopImmediatePropagation(); },true);
 addEventListener('blur',()=>{ FD.k={}; });
 function fdReset(){ const c=FD.c, W=FD.W; let p=FD.safe&&FD.safe[0];   // a spot on solid ground from a couple of seconds ago
@@ -7464,13 +7568,11 @@ function fdFrame(rawDt){
   try{ PAINT_U.carInv.value.copy(car.matrixWorld).invert(); }catch(e){}
   // wheels via the highway game's own wheel code (fed with our speed / steer; both are restored on exit)
   speed=c.u; steer=c.delta*(1+Math.abs(c.u)/20)/.5; try{ animWheels(dt); }catch(e){}
-  { const bl=FD.brk>.1&&c.u>1||(c.u<-.5&&FD.brk>.1)?1:0, tv=.05+2.2*bl; M.tail.emissiveIntensity=tv; _setEm(m3TailMats,tv); _setEm(xkrTailMats,tv); _setEm(f360TailMats,tv); _setEm(aeroTailMats,tv); _setEm(cobraTailMats,tv); _setEm(zondaTailMats,tv); _setEm(enzoTailMats,tv); if(enzoLampRegion) ENZO_LAMP.tailOn.value=.12+2.4*bl;
-    for(let i=0,g=carLights.glow;i<g.length;i++){ const o=g[i]; o.s.material.opacity=o.type==='tail'?bl*.9:0; } }
   // engine audio from the highway engine model (silent when sound is off)
   try{ time+=dt; speed=Math.abs(c.u); thrS=FD.thr; engineTick(dt); }catch(e){} speed=c.u;
   // --- NPCs
   { const L=FD.traffic.list; for(let i=0;i<L.length;i++){ const t=L[i], g=FD.npcMeshes[i]; g.position.set(t.x,t.y,t.z); g.rotation.set(-t.pitch,t.yaw,0,'YXZ'); } }
-  fdDayNight(dt);
+  fdDayNight(dt); fdClockTick(); fdLightsTick(c,(FD.brk>.1&&Math.abs(c.u)>.5)?1:0);
   // --- shadows / sky follow
   { W.refY=c.y-S.hover; const gy=W.groundH(c.x,c.z); FD.blob.position.set(c.x,gy+.03,c.z); FD.blob.rotation.y=c.yaw; const air=Math.max(0,c.y-gy-S.hover), sz=1+air*.06; FD.blob.scale.set(S.wid*1.55*sz,1,S.len*1.35*sz); FD.blob.material.opacity=.6*Math.max(.15,1-air*.12); }
   if(FD.sun){ const sn=2*60/2048; FD.sun.target.position.set(Math.round(c.x/sn)*sn,c.yVis,Math.round(c.z/sn)*sn); FD.sun.position.copy(FD.sun.target.position).addScaledVector(FD.sunDir,200); }
@@ -7482,7 +7584,7 @@ function fdFrame(rawDt){
     if(c.shake>.02){ const sk=c.shake*.22; FD.cam.position.x+=(Math.random()-.5)*sk; FD.cam.position.y+=(Math.random()-.5)*sk*.8; FD.cam.position.z+=(Math.random()-.5)*sk; }
     FD.cam.lookAt(FD.camLook); const fovT=(FD.view===2?66:55)+19*FDC.sstep(0,70,Math.abs(c.u))+FDC.clamp(c.axs*.25,-2,3); FD.fov+=(fovT-FD.fov)*(1-Math.exp(-4*dt)); if(Math.abs(FD.cam.fov-FD.fov)>.02){ FD.cam.fov=FD.fov; FD.cam.updateProjectionMatrix(); }
     const asp=innerWidth/innerHeight; if(Math.abs(FD.cam.aspect-asp)>.001){ FD.cam.aspect=asp; FD.cam.updateProjectionMatrix(); }
-    FD.sky.position.copy(FD.cam.position); FD.sunSpr.position.copy(FD.cam.position).addScaledVector(FD.sunDir,1500); FD.clouds.forEach(s=>{ s.userData.a+=s.userData.sp*dt; s.position.x=FD.cam.position.x+Math.cos(s.userData.a)*s.userData.d; s.position.z=FD.cam.position.z+Math.sin(s.userData.a)*s.userData.d; }); }
+    FD.sky.position.copy(FD.cam.position); FD.sunSpr.position.copy(FD.cam.position).addScaledVector(FD.sunDir,1500*FD.skyK); FD.clouds.forEach(s=>{ s.userData.a+=s.userData.sp*dt; s.position.x=FD.cam.position.x+Math.cos(s.userData.a)*s.userData.d*FD.skyK; s.position.z=FD.cam.position.z+Math.sin(s.userData.a)*s.userData.d*FD.skyK; s.position.y=s.userData.base.y*FD.skyK; }); }
   fdNavTick(dt);
   // --- HUD
   fdHud(dt);
