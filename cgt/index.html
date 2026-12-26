@@ -6634,6 +6634,20 @@ function fdDropTris(data,list){
     for(let i=0;i+2<n;i+=3) if(!drop.has(i)) for(let k=0;k<3;k++) keep.push(idx?idx.getX(i+k):i+k);
     if(!keep.length) o.visible=false; else g.setIndex(keep); });
 }
+/* the model's water has gaps that showed sky: lay a sea just underneath it, out to the horizon, with the same texture */
+function fdSea(data,sc){
+  const T=data.tris; let best=-1, area=0;
+  for(let i=0;i<data.kinds.length;i++){ if(data.kinds[i]!==3) continue; const o=i*9; if(T[o+1]>-.9||Math.abs(T[o+4]-T[o+1])>.05||Math.abs(T[o+7]-T[o+1])>.05) continue;
+    const a=Math.abs((T[o+3]-T[o])*(T[o+8]-T[o+2])-(T[o+6]-T[o])*(T[o+5]-T[o+2])); if(a>area){ area=a; best=i; } }
+  if(best<0) return;
+  // paint it all with the colour from the middle of that triangle: stretching the texture out this far would show as stripes
+  const mesh=data.owner[best*2], first=data.owner[best*2+1], idx=mesh.geometry.index, uv=mesh.geometry.attributes.uv;
+  let u=0, v=0; for(let k=0;k<3;k++){ const i=idx?idx.getX(first+k):first+k; if(uv){ u+=uv.getX(i)/3; v+=uv.getY(i)/3; } }
+  const g=new THREE.PlaneGeometry(9000,9000,1,1); g.rotateX(-Math.PI/2);
+  const pos=g.attributes.position, guv=g.attributes.uv, y=T[best*9+1]-.06;
+  for(let i=0;i<pos.count;i++){ pos.setY(i,y); guv.setXY(i,u,v); }
+  FD.sea=new THREE.Mesh(g,data.faces[best]); FD.sea.frustumCulled=false; sc.add(FD.sea);
+}
 function fdMapImage(data,HALF){
   const S=1024, c=fdCanvas(S,S), g=c.getContext('2d'), mpp=2*HALF/S, T=data.tris, col=new Map();
   const colour=m=>{ let v=col.get(m); if(v) return v; v='#999'; try{ const t=fdCanvas(1,1).getContext('2d'); t.drawImage(m.map.image,0,0,1,1); const d=t.getImageData(0,0,1,1).data; v='rgb('+d[0]+','+d[1]+','+d[2]+')'; }catch(e){} col.set(m,v); return v; };
@@ -6669,6 +6683,7 @@ function fdBuildWorld(){
     const bg=new THREE.PlaneGeometry(1,1); bg.rotateX(-Math.PI/2); FD.blob=new THREE.Mesh(bg,new THREE.MeshBasicMaterial({map:fdTex(c),transparent:true,depthWrite:false,fog:true,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})); FD.blob.renderOrder=2; sc.add(FD.blob); }
   { const c=fdCanvas(64,64), g=c.getContext('2d'), gr=g.createRadialGradient(32,32,2,32,32,32); gr.addColorStop(0,'rgba(255,255,255,.9)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); const pt=fdTex(c);
     for(let i=0;i<56;i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:pt,transparent:true,depthWrite:false,opacity:0})); s.visible=false; s.userData={life:0,max:1,vx:0,vy:0,vz:0,s0:1}; FD.puffs.push(s); sc.add(s); } }
+  fdSea(data,sc);
   fdMapImage(data,W.HALF);
   FD.cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.15,2600); FD.built=true;
 }
