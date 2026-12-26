@@ -6368,6 +6368,7 @@ function stepCar(c,inp,dt,W,dyn){
     if(e*r>0&&Math.abs(r)>Math.abs(rr)){ const w=sstep(0,.25,Math.abs(e)); TQ-=clamp(S.Iz*5.5*e*w,-Frm*b*.55,Frm*b*.55)*sstep(5,10,u); c.esc=w; } else c.esc=0; } else c.esc=0;
   let du=FX/S.m+v*r, dv=FY/S.m-u*r, dr=TQ/S.Iz;
   u+=du*dt; v+=dv*dt; r+=dr*dt;
+  if(c.z<W.offZ&&sf.kind>0&&!c.air){ const over=Math.abs(u)-8; if(over>0){ u-=Math.sign(u)*Math.min(over,(3+.15*Math.abs(u))*dt); c.shake=Math.max(c.shake,.12); } }   // no extra drag below ~18 mph, so you can always drive back out
   c.hbT=inp.hb>.5?.8:Math.max(0,(c.hbT||0)-dt);
   if(!c.air&&Math.abs(u)>5&&inp.hb<=.5){ const vMax=Math.abs(u)*.11, ex=Math.abs(v)-vMax; if(ex>0){ const g=1-c.hbT/.8; v-=Math.sign(v)*ex*(1-Math.exp(-(1+8*g)*dt)); } }
   if(!c.air){ // low-speed kinematic steering + lateral damping
@@ -6829,7 +6830,7 @@ return {ISLE,DIST,buildWorld,makeSpec,newCar,stepCar,makeTraffic,carCircles,SPEC
    ================================================================================================ */
 const FDNAV=(function(){
 'use strict';
-const NC=3, LAY=3, SLOPE=.85;
+const NC=4, LAY=3, SLOPE=.85;
 const KCOST=[1,3,0,0,0,0,2.4];                       // by surface kind: 0 asphalt, 1 gravel / wood, 6 other paving; everything else closed
 const DX=[1,-1,0,0,1,1,-1,-1], DZ=[0,0,1,-1,1,-1,1,-1], DD=[1,1,1,1,1.4142,1.4142,1.4142,1.4142];
 const now=()=>typeof performance!=='undefined'?performance.now():Date.now();
@@ -7059,7 +7060,7 @@ function fdLoadMap(then){
   const attempt=i=>{ let done=false, timer=0;
     const fail=e=>{ if(done) return; done=true; clearTimeout(timer); if(i+1<urls.length) return attempt(i+1); FD.loading=false; fdFail('could not download '+FD_MAP.url,e); };
     const watch=()=>{ clearTimeout(timer); timer=setTimeout(()=>fail(new Error('timed out')),30000); }; watch();
-    new THREE.GLTFLoader().load(urls[i],g=>{ if(done) return; done=true; clearTimeout(timer); FD.loading=false; FD.map=g.scene; then(); },
+    new THREE.GLTFLoader().load(urls[i],g=>{ if(done) return; done=true; clearTimeout(timer); fdLoadMonza(()=>{ FD.loading=false; FD.map=g.scene; then(); }); },
       ev=>{ if(done) return; watch(); if(ev&&ev.loaded) fdStatus('Loading the city… '+(ev.loaded/1048576).toFixed(1)+' MB'); },fail); };
   attempt(0);
 }
@@ -7191,9 +7192,9 @@ function fdCullTraffic(){
 const FD_SEE=300;
 function fdMapImage(data,HALF,S){
   const base=!S; S=S||2048; const c=fdCanvas(S,S), g=c.getContext('2d'), mpp=2*HALF/S, T=data.tris, col=new Map();
-  const colour=m=>{ let v=col.get(m); if(v) return v; v='#999'; try{ const t=fdCanvas(1,1).getContext('2d'); t.drawImage(m.map.image,0,0,1,1); const d=t.getImageData(0,0,1,1).data; v='rgb('+d[0]+','+d[1]+','+d[2]+')'; }catch(e){} col.set(m,v); return v; };
+  const colour=m=>{ let v=col.get(m); if(v) return v; if(/^mz_grass/.test(m.name)){ col.set(m,v='#3f6212'); return v; } v='#999'; try{ const t=fdCanvas(1,1).getContext('2d'); t.drawImage(m.map.image,0,0,1,1); const d=t.getImageData(0,0,1,1).data; v='rgb('+d[0]+','+d[1]+','+d[2]+')'; }catch(e){} col.set(m,v); return v; };
   g.fillStyle='#3f8b98'; g.fillRect(0,0,S,S);
-  const flat=[]; for(let i=0;i<data.kinds.length;i++){ const o=i*9, ux=T[o+3]-T[o], uy=T[o+4]-T[o+1], uz=T[o+5]-T[o+2], vx=T[o+6]-T[o], vy=T[o+7]-T[o+1], vz=T[o+8]-T[o+2], ny=uz*vx-ux*vz, l=Math.hypot(uy*vz-uz*vy,ny,ux*vy-uy*vx); if(Math.abs(ny)>.5*l) flat.push([T[o+1]+T[o+4]+T[o+7],i]); }
+  const flat=[]; for(let i=0;i<data.kinds.length;i++){ const o=i*9, ux=T[o+3]-T[o], uy=T[o+4]-T[o+1], uz=T[o+5]-T[o+2], vx=T[o+6]-T[o], vy=T[o+7]-T[o+1], vz=T[o+8]-T[o+2], ny=uz*vx-ux*vz, l=Math.hypot(uy*vz-uz*vy,ny,ux*vy-uy*vx); if(Math.abs(ny)>.5*l) flat.push([T[o+1]+T[o+4]+T[o+7]+(data.faces[i].polygonOffset?1.5:0),i]); }
   flat.sort((a,b)=>a[0]-b[0]).forEach(f=>{ const o=f[1]*9; g.fillStyle=g.strokeStyle=colour(data.faces[f[1]]); g.beginPath(); for(let k=0;k<3;k++){ const X=(T[o+k*3]+HALF)/mpp, Y=(T[o+k*3+2]+HALF)/mpp; k?g.lineTo(X,Y):g.moveTo(X,Y); } g.closePath(); g.fill(); g.lineWidth=.6; g.stroke(); });
   if(base){ FD.mapBg=c; FD.mapMpp=mpp; }
   return {c,mpp};
@@ -7203,7 +7204,15 @@ function fdMapImage(data,HALF,S){
 function fdAsphaltCanvas(w,h,paint){ const c=fdCanvas(w,h), g=c.getContext('2d'); g.fillStyle='#4a4d52'; g.fillRect(0,0,w,h);
   const img=g.getImageData(0,0,w,h), d=img.data; for(let i=0;i<d.length;i+=4){ const n=(Math.random()-.5)*26; d[i]+=n; d[i+1]+=n; d[i+2]+=n*1.05; } g.putImageData(img,0,0); if(paint) paint(g,w,h); return c; }
 function fdBuildWorld(){
-  const isle=fdAddIsland(FD.map), data=fdPrepMap(FD.map), W=FDC.buildWorld(data.tris,data.kinds,isle); FD.W=W; const sc=new THREE.Scene(); FD.scene=sc; fdDropTris(data,W.dropped); sc.add(FD.map);
+  const isle=fdAddIsland(FD.map), all=fdPrepMap(FD.map), sc=new THREE.Scene(); FD.scene=sc;
+  const cityN=all.kinds.length; if(MZ.root){ fdAddMonza(all); fdAddLink(all,sc); }
+  const cut=MZ.root?fdInTheWay(all,cityN):new Set(), data={tris:[],kinds:[],faces:[],owner:[]}, from=[]; let cityTris=0;
+  for(let t=0;t<all.kinds.length;t++){ if(cut.has(t)) continue; for(let k=0;k<9;k++) data.tris.push(all.tris[t*9+k]); data.kinds.push(all.kinds[t]); data.faces.push(all.faces[t]); data.owner.push(all.owner[t*2],all.owner[t*2+1]); from.push(t); if(t<isle.cityTris) cityTris++; }
+  const W=FDC.buildWorld(data.tris,data.kinds,{...isle,cityTris}); FD.W=W;
+  fdDropTris(all,[...cut,...W.dropped.map(t=>from[t]).filter(t=>all.owner[t*2])]); sc.add(FD.map);
+  if(MZ.root){ sc.add(MZ.root); W.offZ=MZ.link.z1;   // everything north of the causeway is the circuit: grass and gravel drag there
+    const loop=MZ.root.userData.loop||[];
+    W.extraRoads=W.extraRoads.concat(loop.map((p,i)=>{ const q=loop[(i+1)%loop.length], x=p[0]+MZ.dx, z=p[1]+MZ.dz, f=W.floorAt(x,z,p[2]+MZ.dy+1.2); return {x,y:f?f.h:p[2]+MZ.dy,z,yaw:Math.atan2(q[0]-p[0],q[1]-p[1])}; })); }
   // ---- sky dome, fog, lights
   const horizon=fdLin(0xcde0ef), zenith=fdLin(0x3f7fcb), glow=fdLin(0xf2e3c8);
   { const g=new THREE.SphereGeometry(1800,32,16), pos=g.attributes.position, col=new Float32Array(pos.count*3), sd=new THREE.Vector3(Math.sin(.7),0,Math.cos(.7));
@@ -7226,7 +7235,7 @@ function fdBuildWorld(){
   { const c=fdCanvas(64,64), g=c.getContext('2d'), gr=g.createRadialGradient(32,32,2,32,32,32); gr.addColorStop(0,'rgba(255,255,255,.9)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); const pt=fdTex(c);
     for(let i=0;i<56;i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:pt,transparent:true,depthWrite:false,opacity:0})); s.visible=false; s.userData={life:0,max:1,vx:0,vy:0,vz:0,s0:1}; FD.puffs.push(s); sc.add(s); } }
   fdSea(data,sc);
-  sc.add(fdBatchCity(FD.map));
+  sc.add(fdBatchCity(FD.map)); if(MZ.root) sc.add(fdBatchCity(MZ.root));
   fdMapImage(data,W.HALF); FD.mapData=data; fdNavInit();
   FD.cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.15,2600); FD.built=true;
 }
@@ -7279,7 +7288,7 @@ function fdSoundOn(){
 }
 function fdSoundRestore(){ const s=FD.snd; FD.snd=null; if(!s) return; try{ if(!s.eng&&eng.on) setSound(false); if(!s.radio&&radio.on) setRadio(false); }catch(e){} }
 function fdExit(){
-  if(!FD.on) return; fdTrackRestore(); fdMapClose(); fdRouteDrop(); FD.on=false;
+  if(!FD.on) return; fdMapClose(); fdRouteDrop(); FD.on=false;
   const p=FD.prev; scene.add(car); car.visible=p.carVis; car.position.copy(p.px); car.rotation.copy(p.rot);
   document.body.classList.remove('fd-on'); state=p.state; titleOn=p.titleOn; speed=p.speed; steer=p.steer; thrS=p.thrS; renderer.toneMappingExposure=p.tone;
   fdClearNpcMeshes(); fdSoundRestore(); FD.k={}; _lastN=-1; nightDirty=true; try{ syncMenuMusic(); }catch(e){}
@@ -7291,21 +7300,75 @@ function fdMsg(t,sec){ FD.msg=t; FD.msgT=sec||1.8; const m=$('fdMsg'); if(m){ m.
 /* ---------- input ---------- */
 const FD_PREVENT={Space:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,Tab:1};
 /* summit garage: press 3 beside it. The menus are the title screen's own, so we step out of free drive and come back to the same spot */
-function fdNearGarage(){ const g=FDC.ISLE.GARAGE, c=FD.c; return !!c&&!MZ.city&&Math.hypot(c.x-g.x,c.z-g.z)<16&&Math.abs(c.y-g.y)<4; }
+function fdNearGarage(){ const g=FDC.ISLE.GARAGE, c=FD.c; return !!c&&Math.hypot(c.x-g.x,c.z-g.z)<16&&Math.abs(c.y-g.y)<4; }
 function fdGarageUI(){ let el=document.getElementById('fdGar'); if(el) return el;
   el=document.createElement('div'); el.id='fdGar'; el.style.cssText='position:absolute;left:50%;bottom:22%;transform:translateX(-50%);display:none;gap:10px;align-items:center;padding:10px 14px;border-radius:10px;background:rgba(6,9,15,.85);color:#fff;font:14px system-ui,sans-serif;pointer-events:auto;white-space:nowrap';
   el.innerHTML='<span></span><button type="button" data-g="garage">Garage</button><button type="button" data-g="shop">Shop</button><button type="button" data-g="close">Close</button>';
   el.addEventListener('click',e=>{ const k=e.target.dataset.g; if(!k) return; FD.garMenu=false; if(k==='close') return;
     const c=FD.c, back={x:c.x,z:c.z,y:FDC.ISLE.GARAGE.y,yaw:c.yaw}; fdExit(); window.__fdBack=back; k==='shop'?setShop(true):setGarage(true); });
   document.getElementById('fdRoot').appendChild(el); return el; }
-/* ---------- Monza: a separate venue with its own world, downloaded the first time you go in ---------- */
-const MZ={url:'monza.glb', gate:{x:439,y:-1.93,z:-1043.9,yaw:2.70}, data:null, loading:false, city:null};
-/* everything in FD that belongs to one world */
-const FD_VENUE=['W','scene','cityMats','mapData','mapBg','mapMpp','mapHi','mapHiMpp','nav','sea'];
-function fdSwapVenue(v){
-  const out={}; for(const k of FD_VENUE){ out[k]=FD[k]; FD[k]=v[k]; }
-  v.scene.add(FD.sky,FD.sunSpr,...FD.clouds,FD.hemi,FD.sun,FD.sun.target,FD.blob,...FD.puffs);
-  v.scene.fog=out.scene.fog; v.scene.environment=scene.environment; FD.todKey=null; fdDayNight(0);
+/* ---------- Monza: part of the city map, across a short causeway off the north district ---------- */
+/* dx,dy,dz move the circuit model out to sea; LINK is the causeway from the district's shore road (z0) to Monza's south access road (z1) */
+const MZ={url:'monza.glb', root:null, dx:-106.25, dy:1, dz:-2251, link:{x:450,z0:-1466,z1:-1656,y0:-1.88,y1:2.87,hw:6}};
+function fdLoadMonza(then){
+  if(MZ.root) return then();
+  const urls=[MZ.url,'https://cdn.jsdelivr.net/gh/rhubix74-tech/highwayrun@main/cgt/'+MZ.url];
+  const attempt=i=>{ let done=false, timer=0;
+    const fail=e=>{ if(done) return; done=true; clearTimeout(timer); if(i+1<urls.length) return attempt(i+1); console.error('[free drive] monza',e); then(); };   // the city still works without it
+    const watch=()=>{ clearTimeout(timer); timer=setTimeout(()=>fail(new Error('timed out')),30000); }; watch();
+    new THREE.GLTFLoader().load(urls[i],g=>{ if(done) return; done=true; clearTimeout(timer); MZ.root=g.scene; then(); },
+      ev=>{ if(done) return; watch(); if(ev&&ev.loaded) fdStatus('Loading Monza… '+(ev.loaded/1048576).toFixed(1)+' MB'); },fail); };
+  attempt(0);
+}
+const fdLinkY=z=>{ const L=MZ.link; return L.y0+(L.y1-L.y0)*FDC.clamp((-1482-z)/(-1482-(L.z1+4)),0,1); };
+/* appends the circuit's triangles (in their new place) to the city's */
+function fdAddMonza(data){
+  const root=MZ.root, v=new THREE.Vector3(), mats=new Map();
+  root.position.set(MZ.dx,MZ.dy,MZ.dz); root.updateMatrixWorld(true);
+  root.traverse(o=>{ if(!o.isMesh) return; const src=o.material, name=src.name||'';
+    if(/^bk[ab]$/.test(name)){ o.visible=false; return; }   // the far backdrop would reach into the city
+    const road=/^(road(?!_warning)|rdax|rmbl|oval|grid|psroad)/.test(name);
+    let m=mats.get(src); if(!m){ if(src.map) src.map.anisotropy=8;
+      m=new THREE.MeshBasicMaterial({name:'mz_'+name,map:src.map||null,color:/^grass/.test(name)?new THREE.Color(0x8fb866):src.color,side:THREE.DoubleSide,alphaTest:src.alphaTest>0&&!/^grass/.test(name)?.5:0,toneMapped:false,polygonOffset:road,polygonOffsetFactor:-2,polygonOffsetUnits:-2}); mats.set(src,m); }
+    o.material=m; o.matrixAutoUpdate=false;
+    /* 0 road, 1 gravel, 2 grass, 4 scenery you don't collide with, 6 solid */
+    const kind=road?0:/^grvl/.test(name)?1:/^grass/.test(name)?2:/^(tree|bbwood|people|marsh|sign)/.test(name)?4:6;
+    const pos=o.geometry.attributes.position, idx=o.geometry.index, n=idx?idx.count:pos.count;
+    for(let i=0;i+2<n;i+=3){ for(let k=0;k<3;k++){ v.fromBufferAttribute(pos,idx?idx.getX(i+k):i+k).applyMatrix4(o.matrixWorld); data.tris.push(v.x,v.y,v.z); } data.kinds.push(kind); data.faces.push(m); data.owner.push(o,i); } });
+  mats.forEach(m=>FD.cityMats.push({m,base:m.color.clone()}));
+}
+/* the causeway: road deck, walls down to the water, and the arch over its city end */
+function fdAddLink(data,sc){
+  const L=MZ.link, tex=fdTex(fdAsphaltCanvas(256,256,(g,w,h)=>{ g.fillStyle='#e8e8e8'; g.fillRect(8,0,5,h); g.fillRect(w-13,0,5,h); g.fillStyle='#e3b62c'; g.fillRect(w/2-3,0,6,h*.55); }));
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  const road=new THREE.MeshBasicMaterial({name:'link_road',map:tex,side:THREE.DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  const wall=new THREE.MeshBasicMaterial({name:'link_wall',color:fdLin(0x9aa0a8),side:THREE.DoubleSide,toneMapped:false});
+  const R={p:[],u:[]}, B={p:[],u:[]};
+  const quad=(out,m,kind,a,b,c,d,uv)=>{ for(const i of [0,1,2,0,2,3]){ const q=[a,b,c,d][i]; out.p.push(...q); out.u.push(...(uv?uv[i]:[0,0])); data.tris.push(...q); } for(let t=0;t<2;t++){ data.kinds.push(kind); data.faces.push(m); data.owner.push(null,0); } };
+  for(let z=L.z0;z>L.z1;z-=8){ const n=Math.max(L.z1,z-8), y=fdLinkY(z), w=fdLinkY(n), x0=L.x-L.hw, x1=L.x+L.hw;
+    quad(R,road,0,[x0,y,z],[x1,y,z],[x1,w,n],[x0,w,n],[[0,z/12],[1,z/12],[1,n/12],[0,n/12]]);
+    if(z<=-1482&&n>=L.z1+4) for(const x of [x0,x1]) quad(B,wall,6,[x,-3.4,z],[x,-3.4,n],[x,w+1,n],[x,y+1,z]); }
+  for(const [d,m] of [[R,road],[B,wall]]){ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(d.p,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(d.u,2)); sc.add(new THREE.Mesh(g,m)); FD.cityMats.push({m,base:m.color.clone()}); }
+  const grp=new THREE.Group(); grp.position.set(L.x,L.y0,-1490);
+  const post=new THREE.MeshBasicMaterial({color:0x1c2433,toneMapped:false});
+  for(const sd of [-1,1]){ const p=new THREE.Mesh(new THREE.BoxGeometry(.6,7,.6),post); p.position.set(sd*6.5,3.5,0); grp.add(p); }
+  const cv=fdCanvas(1024,160), x=cv.getContext('2d'); x.fillStyle='#b3151b'; x.fillRect(0,0,1024,160);
+  for(let i=0;i<64;i++){ x.fillStyle=i%2?'#fff':'#111'; x.fillRect(i*16,0,16,16); x.fillStyle=i%2?'#111':'#fff'; x.fillRect(i*16,144,16,16); }
+  x.fillStyle='#fff'; x.textAlign='center'; x.textBaseline='middle'; x.font='italic 900 92px Arial Black,Arial'; x.fillText('MONZA CIRCUIT',512,82,980);
+  const face=new THREE.MeshBasicMaterial({map:fdTex(cv),toneMapped:false});
+  for(const sd of [-1,1]){ const b=new THREE.Mesh(new THREE.PlaneGeometry(13.6,2),face); b.position.set(0,6,sd*.32); b.rotation.y=sd>0?0:Math.PI; grp.add(b); }
+  sc.add(grp);
+}
+/* triangles standing in the way of the causeway and Monza's access road (buildings, trees, gates, fences) */
+function fdInTheWay(data,cityN){
+  const L=MZ.link, out=new Set(), T=data.tris;
+  const BOX=[[L.x-L.hw-1,L.x+L.hw+1,L.z1,L.z0,null],[444.8,455.2,-1990,L.z1,true]];
+  for(let t=0;t<data.kinds.length;t++){ if(data.kinds[t]===0||!data.owner[t*2]) continue; const o=t*9;
+    const x0=Math.min(T[o],T[o+3],T[o+6]), x1=Math.max(T[o],T[o+3],T[o+6]), y0=Math.min(T[o+1],T[o+4],T[o+7]), y1=Math.max(T[o+1],T[o+4],T[o+7]), z0=Math.min(T[o+2],T[o+5],T[o+8]), z1=Math.max(T[o+2],T[o+5],T[o+8]);
+    for(const [a,b,c,d,under] of BOX){ if(x1<=a||x0>=b||z1<=c||z0>=d) continue;
+      /* the access road dips under the main straight: there only upright things near the road surface are in the way */
+      if(under){ const g=Math.min(2.9,2.9-(-1654-(z0+z1)/2)*.0205); if(y1-y0>.6&&y0<g+2.5&&y1>g+.4) out.add(t); }
+      else if(y1>fdLinkY((z0+z1)/2)+.6&&(t<cityN||y0<fdLinkY((z0+z1)/2)+5)) out.add(t); } }
   return out;
 }
 /* stop the car at a spot in the current world */
@@ -7315,70 +7378,11 @@ function fdPlace(x,y,z,yaw){
   W.refY=y; c.y=c.yVis=W.groundH(x,z)+c.S.hover;
   FD.was=null; FD.k={}; FD.safe=[]; FD.safeT=0; FD.stuckT=0; FD.lostT=0; FD.steerIn=0; FD.thr=0; FD.brk=0; FD.acc=0; FD.drag=null; FD.look=0; FD.camYInit=false; FD.camY=1.4; FD.garMenu=false;
   fdClearNpcMeshes();
-  if(!MZ.city){ FD.traffic.init(x,z); FD.traffic.list.forEach(n=>FD.npcMeshes.push(fdMakeNpcMesh(n))); }
+  FD.traffic.init(x,z); FD.traffic.list.forEach(n=>FD.npcMeshes.push(fdMakeNpcMesh(n)));
   fdSnapCamera(); }
-function fdTrackBuild(root){
-  const loop=root.userData.loop, tris=[], kinds=[], faces=[], v=new THREE.Vector3(), mats=new Map();
-  root.updateMatrixWorld(true);
-  root.traverse(o=>{ if(!o.isMesh) return; const src=o.material, name=src.name||'';
-    const road=/^(road(?!_warning)|rdax|rmbl|oval|grid|psroad)/.test(name);
-    let m=mats.get(src); if(!m){ if(src.map) src.map.anisotropy=8;
-      m=new THREE.MeshBasicMaterial({name:'mz_'+name,map:src.map||null,color:src.color,side:THREE.DoubleSide,alphaTest:src.alphaTest>0?.5:0,toneMapped:false,polygonOffset:road,polygonOffsetFactor:-2,polygonOffsetUnits:-2}); mats.set(src,m); }
-    o.material=m; o.matrixAutoUpdate=false;
-    /* 0 road, 1 gravel, 2 grass, 4 scenery you don't collide with, 6 solid */
-    const kind=road?0:/^grvl/.test(name)?1:/^grass/.test(name)?2:/^(tree|bbwood|people|marsh|sign)/.test(name)?4:6;
-    const pos=o.geometry.attributes.position, idx=o.geometry.index, n=idx?idx.count:pos.count;
-    for(let i=0;i+2<n;i+=3){ for(let k=0;k<3;k++){ v.fromBufferAttribute(pos,idx?idx.getX(i+k):i+k).applyMatrix4(o.matrixWorld); tris.push(v.x,v.y,v.z); } kinds.push(kind); faces.push(m); } });
-  const W=FDC.buildWorld(tris,kinds,{track:loop,loops:[],roads:[]});
-  W.extraRoads=loop.map((p,i)=>{ const q=loop[(i+1)%loop.length], f=W.floorAt(p[0],p[1],p[2]+1.2); return {x:p[0],y:f?f.h:p[2],z:p[1],yaw:Math.atan2(q[0]-p[0],q[1]-p[1])}; });
-  const sc=new THREE.Scene(); sc.add(root); sc.add(fdBatchCity(root));
-  const data={tris,kinds,faces}, bg=FD.mapBg, mpp=FD.mapMpp; fdMapImage(data,W.HALF);
-  const out={W,scene:sc,cityMats:[...mats.values()].map(m=>({m,base:m.color.clone()})),mapData:data,mapBg:FD.mapBg,mapMpp:FD.mapMpp,mapHi:null,mapHiMpp:0,nav:null,sea:null};
-  FD.mapBg=bg; FD.mapMpp=mpp; return out;
-}
-function fdTrackEnter(){
-  if(!FD.on||MZ.city) return;
-  if(!MZ.data){ fdTrackLoad(); return; }
-  fdMapClose(); fdRouteDrop(); fdClearNpcMeshes();
-  MZ.traffic=FD.traffic; FD.traffic={list:[],init(){},update(){},collide(){ return 0; }};
-  MZ.city=fdSwapVenue(MZ.data); FD.scene.add(car);
-  const p=FD.W.spawn(); fdPlace(p.x,p.y,p.z,p.yaw); fdMsg('MONZA',2.6); }
-function fdTrackRestore(){ if(!MZ.city) return; fdMapClose(); fdRouteDrop(); MZ.data=fdSwapVenue(MZ.city); MZ.city=null; FD.traffic=MZ.traffic; }
-function fdTrackLeave(){ if(!MZ.city) return; fdTrackRestore(); FD.scene.add(car); const g=MZ.gate; fdPlace(g.x,g.y,g.z,g.yaw); fdMapPanel(); fdMsg('BACK IN THE CITY',2); }
-function fdTrackLoad(){
-  if(MZ.loading) return; MZ.loading=true; fdMsg('LOADING MONZA…',60);
-  const urls=[MZ.url,'https://cdn.jsdelivr.net/gh/rhubix74-tech/highwayrun@main/cgt/'+MZ.url];
-  const fail=e=>{ console.error('[free drive] monza',e); MZ.loading=false; fdMsg("COULDN'T LOAD MONZA - TRY AGAIN",3); };
-  const attempt=i=>new THREE.GLTFLoader().load(urls[i],g=>{
-      try{ MZ.data=fdTrackBuild(g.scene); }catch(e){ return fail(e); }
-      MZ.loading=false;
-      /* only go in if the driver is still waiting at the gate */
-      if(FD.on&&fdNearTrackGate(40)) fdTrackEnter(); else fdMsg('MONZA IS READY',2); },
-    ev=>{ if(ev&&ev.loaded) fdMsg('LOADING MONZA… '+(ev.loaded/1048576).toFixed(1)+' MB',60); },
-    e=>{ if(i+1<urls.length) attempt(i+1); else fail(e); });
-  attempt(0); }
-function fdNearTrackGate(r){ const g=MZ.gate, c=FD.c; return !!c&&!MZ.city&&Math.hypot(c.x-g.x,c.z-g.z)<(r||14)&&Math.abs(c.y-g.y)<5; }
-/* the arch over the road beside the big park */
-function fdTrackGate(){
-  if(MZ.arch) return; const g=MZ.gate, grp=new THREE.Group(); grp.position.set(g.x,g.y,g.z); grp.rotation.y=g.yaw;
-  const post=new THREE.MeshBasicMaterial({color:0x1c2433,toneMapped:false});
-  for(const sd of [-1,1]){ const p=new THREE.Mesh(new THREE.BoxGeometry(.6,7,.6),post); p.position.set(sd*6.2,3.5,0); grp.add(p); }
-  const cv=fdCanvas(1024,160), x=cv.getContext('2d'); x.fillStyle='#b3151b'; x.fillRect(0,0,1024,160);
-  for(let i=0;i<64;i++){ x.fillStyle=i%2?'#fff':'#111'; x.fillRect(i*16,0,16,16); x.fillStyle=i%2?'#111':'#fff'; x.fillRect(i*16,144,16,16); }
-  x.fillStyle='#fff'; x.textAlign='center'; x.textBaseline='middle'; x.font='italic 900 92px Arial Black,Arial'; x.fillText('MONZA CIRCUIT',512,82,980);
-  const face=new THREE.MeshBasicMaterial({map:fdTex(cv),toneMapped:false});
-  for(const sd of [-1,1]){ const b=new THREE.Mesh(new THREE.PlaneGeometry(13,2),face); b.position.set(0,6,sd*.32); b.rotation.y=sd>0?0:Math.PI; grp.add(b); }
-  FD.scene.add(grp); MZ.arch=grp; }
-function fdTrackUI(){ let el=document.getElementById('fdMz'); if(el) return el;
-  el=document.createElement('button'); el.id='fdMz'; el.type='button'; el.style.cssText='position:absolute;left:50%;bottom:28%;transform:translateX(-50%);display:none;padding:10px 18px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(6,9,15,.85);color:#fff;font:14px system-ui,sans-serif;cursor:pointer;pointer-events:auto;white-space:nowrap';
-  el.addEventListener('click',()=>{ el.blur(); MZ.city?fdTrackLeave():fdTrackEnter(); });
-  const ov=document.getElementById('fdMapOv'); ov.parentNode.insertBefore(el,ov); return el; }
-function fdTrackTick(){ if(!MZ.city) fdTrackGate(); const el=fdTrackUI(), show=!!MZ.city||fdNearTrackGate(); el.style.display=show?'block':'none';
-  if(!show) return; const t=MZ.city?'Press 3 to leave Monza':'Press 3 to enter Monza'; if(el.textContent!==t) el.textContent=t;
-  el.style.bottom=MZ.city?'auto':'28%'; el.style.top=MZ.city?'52px':'auto'; }
-function fdGarageTick(){ fdTrackTick(); const el=fdGarageUI(), near=fdNearGarage(); if(!near) FD.garMenu=false; el.style.display=near?'flex':'none'; if(!near) return;
+function fdGarageTick(){ const el=fdGarageUI(), near=fdNearGarage(); if(!near) FD.garMenu=false; el.style.display=near?'flex':'none'; if(!near) return;
   el.firstChild.textContent=FD.garMenu?'Summit garage':'Press 3 to enter the garage'; el.querySelectorAll('button').forEach(b=>b.style.display=FD.garMenu?'':'none'); }
-addEventListener('keydown',e=>{ if(!FD.on) return; if((e.code==='Digit3'||e.code==='Numpad3')&&!e.repeat&&!FD.mapOpen&&(MZ.city||fdNearTrackGate())){ MZ.city?fdTrackLeave():fdTrackEnter(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+addEventListener('keydown',e=>{ if(!FD.on) return; 
   if((e.code==='Digit3'||e.code==='Numpad3')&&!e.repeat&&fdNearGarage()){ FD.garMenu=!FD.garMenu; FD.k={}; e.preventDefault(); e.stopImmediatePropagation(); return; } if(e.ctrlKey||e.metaKey||e.altKey||/^F\d+$/.test(e.code)) return; e.stopImmediatePropagation(); if(FD_PREVENT[e.code]) e.preventDefault();
   if(e.repeat) return; if(FD.mapOpen){ fdMapKey(e.code); return; } FD.k[e.code]=true; if(e.code==='KeyE'){ fdMapOpen(); return; }
   if(e.code==='Escape'||e.code==='Backspace') fdExit(); else if(e.code==='KeyC') FD.view=(FD.view+1)%3; else if(e.code==='KeyR') fdReset(); else if(e.code==='KeyM') toggleEngine(); else if(e.code==='KeyT') toggleRadio(); else if(e.code==='KeyN') skipTrack(); },true);
@@ -7441,7 +7445,7 @@ function fdFrame(rawDt){
   fdLookInput(pad);
   const inp={thr:FD.thr,brk:FD.brk,steer:FD.steerIn,hb};
   // --- fixed-step physics
-  FD.acc+=dt; let n=0; while(FD.acc>=FD_DT&&n<10){ FD.was={x:c.x,z:c.z,yaw:c.yaw,y:c.yVis}; FDC.stepCar(c,inp,FD_DT,W); FD.traffic.update(FD_DT,c); W.refY=c.y-S.hover; const bx=c.x, bz=c.z, ok=W.hasFloor(bx,bz); const hit=FD.traffic.collide(c); if(ok&&!W.hasFloor(c.x,c.z)){ c.x=bx; c.z=bz; }   // a bump must not push the car off the map
+  FD.acc+=dt; let n=0; while(FD.acc>=FD_DT&&n<10){ FD.was={x:c.x,z:c.z,yaw:c.yaw,y:c.yVis}; { const was=c.surf; FDC.stepCar(c,inp,FD_DT,W); if(c.z<W.offZ&&c.surf>0&&!was&&Math.abs(c.u)>8) fdMsg('OFF ROAD',1.2); } FD.traffic.update(FD_DT,c); W.refY=c.y-S.hover; const bx=c.x, bz=c.z, ok=W.hasFloor(bx,bz); const hit=FD.traffic.collide(c); if(ok&&!W.hasFloor(c.x,c.z)){ c.x=bx; c.z=bz; }   // a bump must not push the car off the map
  if(hit>3&&FD.t-FD.lastNpcHit>.6){ FD.lastNpcHit=FD.t; } FD.acc-=FD_DT; n++; } if(n>=10) FD.acc=0;
   // --- stuck recovery: wedged against trees / walls or pinned on a slope -> hint, then put the car back on the road
   { const want=(FD.thr>.5||FD.brk>.5), crawl=Math.abs(c.u)<.9&&!c.air; if(want&&crawl) FD.stuckT=(FD.stuckT||0)+dt; else FD.stuckT=Math.max(0,(FD.stuckT||0)-dt*2);
@@ -7483,7 +7487,7 @@ function fdFrame(rawDt){
   // --- HUD
   fdHud(dt);
   fdCullTraffic();
-  { const up=!MZ.city&&Math.hypot(c.x-FDC.ISLE.CX,c.z-FDC.ISLE.CZ)<FDC.ISLE.R; if(up!==!!FD.onIsle){ FD.onIsle=up; if(up) fdMsg('PINE RIDGE',2.6); } }
+  { const up=Math.hypot(c.x-FDC.ISLE.CX,c.z-FDC.ISLE.CZ)<FDC.ISLE.R; if(up!==!!FD.onIsle){ FD.onIsle=up; if(up) fdMsg('PINE RIDGE',2.6); } }
   renderer.render(FD.scene,FD.cam); try{ perfTick(rawDt); }catch(e){}
   Object.assign(c,real);
 }
@@ -7598,7 +7602,7 @@ function fdMapKey(code){
   else if(code==='KeyF'||code==='Home'){ FD.mv.x=FD.c.x; FD.mv.z=FD.c.z; }
 }
 /* places you can fast travel to from the full map: always shown (held at the screen edge when out of view) */
-const fdPlaces=()=>MZ.city?[]:[{id:'garage',p:FDC.ISLE.GARAGE,title:'Summit garage',area:'Pine Ridge',label:'GARAGE'},{id:'monza',p:MZ.gate,title:'Monza Circuit',area:'By the big park',label:'MONZA'}];
+const fdPlaces=()=>[{id:'garage',p:FDC.ISLE.GARAGE,title:'Summit garage',area:'Pine Ridge',label:'GARAGE'}];
 function fdMarkPos(pl){ const v=FD.mv, x=(pl.p.x-v.x)*v.ppm+FD.mw/2, y=(pl.p.z-v.z)*v.ppm+FD.mh/2;
   return {x:FDC.clamp(x,40,FD.mw-90), y:FDC.clamp(y,110,FD.mh-90)}; }
 function fdPlacesDraw(g){ for(const pl of fdPlaces()){ const m=fdMarkPos(pl), on=FD.pick&&FD.pick.place===pl.id, bg=on?'#38b6ff':pl.id==='monza'?'#b3151b':'#1b2a44';
@@ -7610,9 +7614,8 @@ function fdPlacesDraw(g){ for(const pl of fdPlaces()){ const m=fdMarkPos(pl), on
   else { g.fillRect(-8,-9,2,18); for(let i=0;i<3;i++) for(let j=0;j<3;j++){ g.fillStyle=(i+j)%2?'#111':'#fff'; g.fillRect(-6+i*5,-9+j*4,5,4); } g.fillStyle='#fff'; }   // chequered flag
   g.font='800 11px system-ui'; g.textAlign='center'; g.textBaseline='top'; g.lineWidth=3.5; g.strokeStyle='rgba(6,10,18,.9)'; g.strokeText(pl.label,0,19); g.fillText(pl.label,0,19);
   g.restore(); } }
-/* put the car on the garage forecourt (facing away from the door) or under the Monza arch */
+/* put the car on the garage forecourt (facing away from the door) */
 function fdTravel(id){
-  if(id==='monza'){ const g=MZ.gate; fdPlace(g.x,g.y,g.z,g.yaw); fdMsg('MONZA CIRCUIT',2.4); return; }
   const I=FDC.ISLE, G=I.GARAGE, dx=(G.x-I.CX)/6, dz=(G.z-I.CZ)/6;
   FD.onIsle=true; fdPlace(I.CX+dx*12,G.y,I.CZ+dz*12,Math.atan2(dx,dz)); fdMsg('SUMMIT GARAGE',2.4); }
 function fdMapClick(px,py){
@@ -7621,7 +7624,6 @@ function fdMapClick(px,py){
   const all=[...FD.stops.map((p,i)=>({p,i,dest:false})),...(FD.dest?[{p:FD.dest,i:FD.stops.length,dest:true}]:[])];
   for(const o of all){ if(Math.hypot((o.p.x-wx)*v.ppm,(o.p.z-wz)*v.ppm)<16){ FD.pick={x:o.p.x,z:o.p.z,mark:o}; fdMapPickCard(); return; } }
   for(const pl of fdPlaces()){ const m=fdMarkPos(pl); if(Math.hypot(px-m.x,py-m.y)<20){ FD.pick={x:pl.p.x,z:pl.p.z,place:pl.id}; fdMapPickCard(); return; } }
-  if(MZ.city) return;   // no route setting on the circuit
   if(!N||!N.ready){ fdMapNote('Still reading the roads - try again in a second',true); return; }
   const n=N.snap(wx,wz,null,FD.carNode>=0?N.comp[FD.carNode]:N.bigComp,70);
   if(n<0){ FD.pick={x:wx,z:wz,bad:true}; } else FD.pick={x:N.nodeX(n),z:N.nodeZ(n)};
@@ -7646,7 +7648,6 @@ function fdMapAct(a){
   FD.pick=null; fdMapPickCard(); fdPlan(); }
 function fdMapPanel(){
   const el=$('fdRP'); if(!el) return; const t=FD.rt;
-  if(MZ.city){ el.innerHTML='<h3>MONZA</h3><p>Press <b>3</b> while driving to go back to the city.</p>'; return; }
   if(!FD.dest){ el.innerHTML='<h3>ROUTE</h3><p>Click a road to pick a spot, then <b>set it as your destination</b>. Add stops along the way, and a blue line will lead you there.</p>'; return; }
   if(!t){ el.innerHTML='<h3>ROUTE</h3><p>No route could be found.</p><div class="bt"><button data-a="clear" class="g">Clear</button></div>'; return; }
   const r=t.r, rows=r.stops.map((s,i)=>{ const last=i===r.stops.length-1, ld=r.stopS[i]-(i?r.stopS[i-1]:0), lt=r.stopT[i]-(i?r.stopT[i-1]:0);
