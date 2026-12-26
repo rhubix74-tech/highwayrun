@@ -6579,12 +6579,53 @@ function fdPrepMap(root){
   const tris=[], kinds=[], faces=[], owner=[], v=new THREE.Vector3(), mats=new Map();
   root.traverse(o=>{ if(!o.isMesh) return; const src=o.material, name=src.name||'';
     let m=mats.get(src); if(!m){ const cutout=src.transparent||src.alphaTest>0; if(src.map) src.map.anisotropy=8;
-      m=new THREE.MeshBasicMaterial({name,map:src.map||null,color:src.color,side:src.side,alphaTest:cutout?.5:0,toneMapped:false}); mats.set(src,m); }
+      m=new THREE.MeshBasicMaterial({name,map:src.map||null,color:src.color,side:src.side,alphaTest:cutout?.5:0,toneMapped:false}); mats.set(src,m);
+      if(name==='mat_4.030_5'&&m.map){ m.map=fdSkyCut(m.map); m.alphaTest=.5; }
+      if(name==='mat_4.030_39'){ m.transparent=true; m.depthWrite=false; m.alphaTest=.01; } }
     o.material=m; o.matrixAutoUpdate=false;
     let kind=FD_KIND[name]; if(kind===undefined) kind=6; const pos=o.geometry.attributes.position, idx=o.geometry.index, n=idx?idx.count:pos.count;
     for(let i=0;i+2<n;i+=3){ for(let k=0;k<3;k++){ v.fromBufferAttribute(pos,idx?idx.getX(i+k):i+k).applyMatrix4(o.matrixWorld); tris.push(v.x,v.y,v.z); }
       let kd=kind; if(kd===3&&tris[tris.length-2]>-.9) kd=6; kinds.push(kd); faces.push(m); owner.push(o,i); } });
+  FD.cityMats=[...mats.values()].map(m=>({m,base:m.color.clone()}));
   return {tris,kinds,faces,owner};
+}
+/* the skyline boards are painted on solid black: make that black see-through */
+function fdSkyCut(tex){
+  const img=tex.image, w=img.width, h=img.height, c=fdCanvas(w,h), g=c.getContext('2d'); g.drawImage(img,0,0);
+  const id=g.getImageData(0,0,w,h), d=id.data, open=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++) if(Math.max(d[i*4],d[i*4+1],d[i*4+2])<10) open[i]=1;
+  // give the see-through pixels their neighbours' colour, so filtering leaves no dark fringe
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x; if(!open[i]) continue; let r=0,gg=0,b=0,n=0;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const j=((y+dy+h)%h)*w+(x+dx+w)%w; if(!open[j]){ r+=d[j*4]; gg+=d[j*4+1]; b+=d[j*4+2]; n++; } }
+    if(n){ d[i*4]=r/n; d[i*4+1]=gg/n; d[i*4+2]=b/n; } d[i*4+3]=0; }
+  g.putImageData(id,0,0);
+  const t=new THREE.CanvasTexture(c); t.flipY=tex.flipY; t.wrapS=tex.wrapS; t.wrapT=tex.wrapT; t.encoding=tex.encoding; t.anisotropy=8; t.offset.copy(tex.offset); t.repeat.copy(tex.repeat);
+  return t;
+}
+/* day and night in the city: same clock and sky colours as the highway (admin time locks apply here too) */
+const _fdA=new THREE.Color(), _fdB=new THREE.Color(), _fdC=new THREE.Color(), _fdD=new THREE.Vector3();
+function fdDayNight(dt){
+  FD.tod=(FD.tod+dt*24/DAY_LEN)%24;
+  const h=window.__todLock!==undefined?window.__todLock:(window.__nightLock!==undefined?(window.__nightLock>.5?1:12.5):FD.tod);
+  const key=Math.round(h*60); if(key===FD.todKey) return; FD.todKey=key;
+  sampleSky(h); const n=SK.n;
+  const zen=_fdA.copy(SK.zen).convertSRGBToLinear(), hor=_fdB.copy(SK.hor).convertSRGBToLinear(), sc=_fdC.copy(SK.sun).convertSRGBToLinear();
+  const isDay=h>SUNRISE-.25&&h<SUNSET+.25; (isDay?sunDirAt(h,_fdD):moonDirAt(h,_fdD)); FD.sunDir.copy(_fdD); FD.sunDir.y=Math.max(FD.sunDir.y,.08); FD.sunDir.normalize();
+  { const g=FD.sky.geometry, pos=g.attributes.position, col=g.attributes.color, c=new THREE.Color();
+    for(let i=0;i<pos.count;i++){ const y=pos.getY(i)/1800, t=Math.pow(Math.max(0,y),.55); c.copy(hor).lerp(zen,t); const sun=Math.max(0,(pos.getX(i)*FD.sunDir.x+pos.getZ(i)*FD.sunDir.z)/1800); c.lerp(sc,Math.pow(sun,6)*.4*(1-t)*(1-n*.8)); col.setXYZ(i,c.r,c.g,c.b); }
+    col.needsUpdate=true; }
+  FD.scene.fog.color.copy(hor);
+  FD.hemi.color.copy(SK.hemiS); FD.hemi.groundColor.copy(SK.hemiG); FD.hemi.intensity=.85-.5*n;
+  FD.sun.color.copy(SK.sun); FD.sun.intensity=SK.sunI*2.5;
+  FD.sunSpr.material.color.copy(sc); FD.sunSpr.scale.setScalar(isDay?420:170);
+  for(const s of FD.clouds) s.material.color.setRGB(1,1,1).lerp(hor,.35+.55*n).multiplyScalar(1-.55*n);
+  // the city textures are unlit, so tint them: blue and dim at night, warm around sunrise and sunset
+  const warm=Math.max(0,1-Math.abs(h-SUNRISE-.4)/1.3,1-Math.abs(h-SUNSET+.3)/1.3);
+  for(const e of FD.cityMats){ const nm=e.m.name;
+    if(nm==='mat_4.030_39'){ e.m.opacity=n*.85; e.m.visible=n>.03; continue; }   // lamp glow: only when it is dark
+    const lit=nm==='mat_4.030_5'?.55:1;   // skyline windows stay brighter
+    e.m.color.copy(e.base); e.m.color.r*=(1-.86*n*lit)*(1+.04*warm); e.m.color.g*=(1-.82*n*lit)*(1-.12*warm); e.m.color.b*=(1-.68*n*lit)*(1-.27*warm); }
+  renderer.toneMappingExposure=1-.1*n;
 }
 /* take the listed triangles out of the visible model */
 function fdDropTris(data,list){
@@ -6669,6 +6710,7 @@ function fdStart(){
   const sh=renderer.shadowMap.enabled; FD.sun.castShadow=false; FD.blob.material.opacity=.6;
   document.body.classList.add('fd-on'); state='fd'; titleOn=false; try{ syncMenuMusic(); }catch(e){}
   FD.on=true; FD.camLook=new THREE.Vector3(); fdSnapCamera(); FD.cam.aspect=innerWidth/innerHeight; FD.cam.updateProjectionMatrix();
+  FD.tod=tod; FD.todKey=null; fdDayNight(0);
   fdMsg('FREE DRIVE · '+(CARS.find(c=>c.id===CS.sel)||{name:''}).name.toUpperCase().slice(0,38),2.6);
 }
 function fdSoundOn(){
@@ -6752,6 +6794,7 @@ function fdFrame(rawDt){
   try{ time+=dt; speed=Math.abs(c.u); thrS=FD.thr; engineTick(dt); }catch(e){} speed=c.u;
   // --- NPCs
   { const L=FD.traffic.list; for(let i=0;i<L.length;i++){ const t=L[i], g=FD.npcMeshes[i]; g.position.set(t.x,t.y,t.z); g.rotation.set(-t.pitch,t.yaw,0,'YXZ'); } }
+  fdDayNight(dt);
   // --- shadows / sky follow
   { W.refY=c.y-S.hover; const gy=W.groundH(c.x,c.z); FD.blob.position.set(c.x,gy+.03,c.z); FD.blob.rotation.y=c.yaw; const air=Math.max(0,c.y-gy-S.hover), sz=1+air*.06; FD.blob.scale.set(S.wid*1.55*sz,1,S.len*1.35*sz); FD.blob.material.opacity=.6*Math.max(.15,1-air*.12); }
   if(FD.sun){ const sn=2*60/2048; FD.sun.target.position.set(Math.round(c.x/sn)*sn,c.yVis,Math.round(c.z/sn)*sn); FD.sun.position.copy(FD.sun.target.position).addScaledVector(FD.sunDir,200); }
