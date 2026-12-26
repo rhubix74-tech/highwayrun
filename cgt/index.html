@@ -7109,9 +7109,11 @@ function fdSkyCut(tex){
 /* day and night in the city: same clock and sky colours as the highway (admin time locks apply here too) */
 const _fdA=new THREE.Color(), _fdB=new THREE.Color(), _fdC=new THREE.Color(), _fdD=new THREE.Vector3();
 function fdDayNight(dt){
-  FD.tod=(FD.tod+dt*24/DAY_LEN)%24;
-  const h=window.__todLock!==undefined?window.__todLock:(window.__nightLock!==undefined?(window.__nightLock>.5?1:12.5):FD.tod);
-  FD.hour=h; const key=Math.round(h*60); if(key===FD.todKey) return; FD.todKey=key;
+  // Free Drive owns a running 24-hour clock. Admin time locks determine the
+  // starting hour when entering Free Drive, but must not pin it indefinitely.
+  FD.tod=(FD.tod+Math.max(0,dt)*24/DAY_LEN)%24;
+  const h=FD.tod;
+  FD.hour=h; const key=Math.floor(h*60); if(key===FD.todKey) return; FD.todKey=key;
   sampleSky(h); const n=SK.n; FD.lightK=smooth(.2,.6,n);
   const zen=_fdA.copy(SK.zen).convertSRGBToLinear(), hor=_fdB.copy(SK.hor).convertSRGBToLinear(), sc=_fdC.copy(SK.sun).convertSRGBToLinear();
   const isDay=h>SUNRISE-.25&&h<SUNSET+.25; (isDay?sunDirAt(h,_fdD):moonDirAt(h,_fdD)); FD.sunDir.copy(_fdD); FD.sunDir.y=Math.max(FD.sunDir.y,.08); FD.sunDir.normalize();
@@ -7389,7 +7391,9 @@ function fdStart(){
   const sh=renderer.shadowMap.enabled; FD.sun.castShadow=false; FD.blob.material.opacity=.6;
   document.body.classList.add('fd-on'); state='fd'; titleOn=false; try{ syncMenuMusic(); }catch(e){}
   FD.on=true; FD.camLook=new THREE.Vector3(); fdSnapCamera(); FD.cam.aspect=innerWidth/innerHeight; FD.cam.updateProjectionMatrix();
-  FD.tod=tod; FD.todKey=null; fdDayNight(0);
+  // Carry the current world/admin time into Free Drive once, then let its own clock run.
+  FD.tod=window.__todLock!==undefined?window.__todLock:(window.__nightLock!==undefined?(window.__nightLock>.5?1:12.5):tod);
+  FD.todKey=null; FD.clockKey=null; fdDayNight(0); fdClockTick();
   fdMsg('FREE DRIVE · '+(CARS.find(c=>c.id===CS.sel)||{name:''}).name.toUpperCase().slice(0,38),2.6);
 }
 function fdSoundOn(){
@@ -7909,6 +7913,8 @@ function fdMapDraw(){
 }
 function fdPausedFrame(rawDt){
   const dt=Math.min(rawDt,.05); FD.t+=dt; fdPad();
+  // Opening the map pauses driving, not the Free Drive world clock or lighting.
+  fdDayNight(dt); fdClockTick();
   try{ time+=dt; speed=0; thrS=0; engineTick(dt); }catch(e){} speed=FD.c.u;   // engine just idles behind the map
   fdMapDraw();
 }
