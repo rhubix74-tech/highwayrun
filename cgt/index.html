@@ -7198,7 +7198,7 @@ function fdCullTraffic(){
 const FD_SEE=300;
 function fdMapImage(data,HALF,S){
   const base=!S; S=S||2048; const c=fdCanvas(S,S), g=c.getContext('2d'), mpp=2*HALF/S, T=data.tris, col=new Map();
-  const colour=m=>{ let v=col.get(m); if(v) return v; if(/^mz_grass/.test(m.name)){ col.set(m,v='#3f6212'); return v; } v='#999'; try{ const t=fdCanvas(1,1).getContext('2d'); t.drawImage(m.map.image,0,0,1,1); const d=t.getImageData(0,0,1,1).data; v='rgb('+d[0]+','+d[1]+','+d[2]+')'; }catch(e){} col.set(m,v); return v; };
+  const colour=m=>{ let v=col.get(m); if(v) return v; if(/^mz_grass/.test(m.name)){ col.set(m,v='#3f6212'); return v; } if(m.name==='mz_beach_island'){ col.set(m,v='#c6b18a'); return v; } if(m.name==='mz_island_rock'){ col.set(m,v='#625d50'); return v; } v='#999'; try{ const t=fdCanvas(1,1).getContext('2d'); t.drawImage(m.map.image,0,0,1,1); const d=t.getImageData(0,0,1,1).data; v='rgb('+d[0]+','+d[1]+','+d[2]+')'; }catch(e){} col.set(m,v); return v; };
   g.fillStyle='#3f8b98'; g.fillRect(0,0,S,S);
   const flat=[]; for(let i=0;i<data.kinds.length;i++){ const o=i*9, ux=T[o+3]-T[o], uy=T[o+4]-T[o+1], uz=T[o+5]-T[o+2], vx=T[o+6]-T[o], vy=T[o+7]-T[o+1], vz=T[o+8]-T[o+2], ny=uz*vx-ux*vz, l=Math.hypot(uy*vz-uz*vy,ny,ux*vy-uy*vx); if(Math.abs(ny)>.5*l) flat.push([T[o+1]+T[o+4]+T[o+7]+(data.faces[i].polygonOffset?1.5:0),i]); }
   flat.sort((a,b)=>a[0]-b[0]).forEach(f=>{ const o=f[1]*9; g.fillStyle=g.strokeStyle=colour(data.faces[f[1]]); g.beginPath(); for(let k=0;k<3;k++){ const X=(T[o+k*3]+HALF)/mpp, Y=(T[o+k*3+2]+HALF)/mpp; k?g.lineTo(X,Y):g.moveTo(X,Y); } g.closePath(); g.fill(); g.lineWidth=.6; g.stroke(); });
@@ -7216,7 +7216,7 @@ function fdBuildWorld(){
   for(let t=0;t<all.kinds.length;t++){ if(cut.has(t)) continue; for(let k=0;k<9;k++) data.tris.push(all.tris[t*9+k]); data.kinds.push(all.kinds[t]); data.faces.push(all.faces[t]); data.owner.push(all.owner[t*2],all.owner[t*2+1]); from.push(t); if(t<isle.cityTris) cityTris++; }
   const W=FDC.buildWorld(data.tris,data.kinds,{...isle,cityTris}); FD.W=W;
   fdDropTris(all,[...cut,...W.dropped.map(t=>from[t]).filter(t=>all.owner[t*2])]); sc.add(FD.map);
-  if(MZ.root){ sc.add(MZ.root); if(MZ.islandMesh) sc.add(MZ.islandMesh); W.offZ=MZ.link.z1;   // everything north of the causeway is the circuit: grass and gravel drag there
+  if(MZ.root){ sc.add(MZ.root); W.offZ=MZ.link.z1;   // everything north of the causeway is the circuit: grass and gravel drag there
     const loop=MZ.root.userData.loop||[];
     W.extraRoads=W.extraRoads.concat(loop.map((p,i)=>{ const q=loop[(i+1)%loop.length], x=p[0]+MZ.dx, z=p[1]+MZ.dz, f=W.floorAt(x,z,p[2]+MZ.dy+1.2); return {x,y:f?f.h:p[2]+MZ.dy,z,yaw:Math.atan2(q[0]-p[0],q[1]-p[1])}; })); }
   // ---- sky dome, fog, lights
@@ -7241,6 +7241,7 @@ function fdBuildWorld(){
   { const c=fdCanvas(64,64), g=c.getContext('2d'), gr=g.createRadialGradient(32,32,2,32,32,32); gr.addColorStop(0,'rgba(255,255,255,.9)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); const pt=fdTex(c);
     for(let i=0;i<56;i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:pt,transparent:true,depthWrite:false,opacity:0})); s.visible=false; s.userData={life:0,max:1,vx:0,vy:0,vz:0,s0:1}; FD.puffs.push(s); sc.add(s); } }
   fdSea(data,sc);
+  if(MZ.root){ if(MZ.islandMesh) sc.add(MZ.islandMesh); if(MZ.beachMesh) sc.add(MZ.beachMesh); if(MZ.islandCliff) sc.add(MZ.islandCliff); }
   sc.add(fdBatchCity(FD.map)); fdNightBuild(data,W,sc); if(MZ.root) sc.add(fdBatchCity(MZ.root));
   fdMapImage(data,W.HALF); FD.mapData=data; fdNavInit();
   FD.cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.15,2600); FD.built=true;
@@ -7440,41 +7441,90 @@ function fdAddMonza(data){
     const pos=o.geometry.attributes.position, idx=o.geometry.index, n=idx?idx.count:pos.count;
     for(let i=0;i+2<n;i+=3){ for(let k=0;k<3;k++){ v.fromBufferAttribute(pos,idx?idx.getX(i+k):i+k).applyMatrix4(o.matrixWorld); data.tris.push(v.x,v.y,v.z); } data.kinds.push(kind); data.faces.push(m); data.owner.push(o,i); } });
   mats.forEach(m=>FD.cityMats.push({m,base:m.color.clone()}));
-  // Monza sits offshore from the city. Give the circuit a continuous, gently
-  // sloping island beneath it instead of relying on the GLB's sparse ground.
-  // Coordinates are world-space because the circuit root has already been
-  // transformed above. Keep the centre below the road deck and fade the coast
-  // down to the existing sea level.
-  const islandMat=new THREE.MeshBasicMaterial({name:'mz_grass_island',color:0x66834a,side:THREE.DoubleSide,toneMapped:false});
-  const cx=MZ.dx, cz=MZ.dz, rx=1120, rz=820, seg=96, rings=12, positions=[], islandTris=[];
-  const height=(r,a)=>{ const edge=Math.max(0,Math.min(1,(r-.76)/.24)); const coast=Math.sin(a*7+.6)*.018+Math.sin(a*13+1.2)*.009; return -.18-.72*edge+coast; };
-  // Concentric rings form a closed island with a naturally irregular shoreline.
-  for(let j=0;j<=rings;j++){
+
+  // Build a real land surface under the whole Monza venue. The route is not
+  // centred on the GLB origin, so derive the island bounds from its route data
+  // and include the causeway connection instead of guessing an origin-centred
+  // ellipse. The island top sits above the shared sea plane (-3.28 m).
+  const loop=root.userData.loop||[];
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+  for(const p of loop){ if(!p||p.length<2) continue; minX=Math.min(minX,p[0]); maxX=Math.max(maxX,p[0]); minZ=Math.min(minZ,p[1]); maxZ=Math.max(maxZ,p[1]); }
+  if(!Number.isFinite(minX)){
+    // Some GLB exporters omit route extras. In that case read the visible model
+    // bounds in local coordinates; the backdrop pieces were hidden above.
+    const box=new THREE.Box3(), tmp=new THREE.Box3(); root.updateMatrixWorld(true);
+    root.traverse(o=>{ if(!o.isMesh||!o.visible) return; if(!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      if(o.geometry.boundingBox){ tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.union(tmp); } });
+    if(!box.isEmpty()){ minX=box.min.x-MZ.dx; maxX=box.max.x-MZ.dx; minZ=box.min.z-MZ.dz; maxZ=box.max.z-MZ.dz; }
+    else { minX=-560; maxX=560; minZ=-560; maxZ=560; }
+  }
+  const cx=MZ.dx+(minX+maxX)*.5, cz=MZ.dz+(minZ+maxZ)*.5;
+  const rx=Math.max((maxX-minX)*.5+330,Math.abs(MZ.link.x-cx)+220,760);
+  const rz=Math.max((maxZ-minZ)*.5+330,Math.abs(MZ.link.z1-cz)+220,720);
+  const seaY=-3.28, landY=-.72, shoreY=seaY+.12, seg=144, rings=28;
+  const clamp01=v=>Math.max(0,Math.min(1,v)), smooth01=v=>{v=clamp01(v);return v*v*(3-2*v);};
+  const point=(r,a)=>{ const wobble=1+.027*Math.sin(a*5+.4)+.014*Math.sin(a*11+1.3)+.008*Math.sin(a*19-.7), rr=r*wobble;
+    return [cx+Math.cos(a)*rx*rr,cz+Math.sin(a)*rz*rr]; };
+  const terrainY=(r,a)=>{ const q=smooth01((r-.70)/.30), n=fbm(cx+Math.cos(a)*rx*r*.012,cz+Math.sin(a)*rz*r*.012,3);
+    return landY-(landY-shoreY)*q+n*.24*(1-r*.45); };
+  const landPos=[cx,terrainY(0,0),cz], landUv=[cx/95,cz/95], landIdx=[];
+  for(let j=1;j<=rings;j++){
     const r=j/rings;
     for(let i=0;i<seg;i++){
-      const a=i/seg*Math.PI*2, wobble=1+.025*Math.sin(a*5)+.014*Math.sin(a*11+.8);
-      const x=cx+Math.cos(a)*rx*r*wobble, z=cz+Math.sin(a)*rz*r*wobble;
-      positions.push(x,height(r,a),z);
+      const a=i/seg*Math.PI*2,[x,z]=point(r,a);
+      landPos.push(x,terrainY(r,a),z); landUv.push(x/95,z/95);
     }
   }
-  for(let j=0;j<rings;j++) for(let i=0;i<seg;i++){
-    const a=j*seg+i, b=j*seg+(i+1)%seg, c=(j+1)*seg+i, d=(j+1)*seg+(i+1)%seg;
-    for(const k of [a,c,b,b,c,d]){
-      const x=positions[k*3], y=positions[k*3+1], z=positions[k*3+2];
-      islandTris.push(x,y,z); data.tris.push(x,y,z);
+  // Centre fan, followed by correctly upward-facing ring quads.
+  for(let i=0;i<seg;i++) landIdx.push(0,1+(i+1)%seg,1+i);
+  for(let j=1;j<rings;j++) for(let i=0;i<seg;i++){
+    const a=1+(j-1)*seg+i,b=1+(j-1)*seg+(i+1)%seg,c=1+j*seg+i,d=1+j*seg+(i+1)%seg;
+    landIdx.push(a,b,c,b,d,c);
+  }
+  const islandMat=new THREE.MeshBasicMaterial({name:'mz_grass_island',color:0x9ab47b,side:THREE.DoubleSide,toneMapped:false,depthWrite:true});
+  const landGeo=new THREE.BufferGeometry();
+  landGeo.setAttribute('position',new THREE.Float32BufferAttribute(landPos,3));
+  landGeo.setAttribute('uv',new THREE.Float32BufferAttribute(landUv,2)); landGeo.setIndex(landIdx); landGeo.computeVertexNormals();
+  MZ.islandMesh=new THREE.Mesh(landGeo,islandMat); MZ.islandMesh.frustumCulled=false; MZ.islandMesh.renderOrder=1;
+
+  // Pale sand at the waterline makes the transition read as a coastline rather
+  // than a floating green disc. Its triangles also provide a drivable floor.
+  const beachPos=[],beachUv=[],beachIdx=[];
+  for(let r of [.84,.985]) for(let i=0;i<seg;i++){
+    const a=i/seg*Math.PI*2,[x,z]=point(r,a); beachPos.push(x,terrainY(r,a)+.018,z); beachUv.push(x/55,z/55);
+  }
+  for(let i=0;i<seg;i++){
+    const a=i,b=(i+1)%seg,c=seg+i,d=seg+(i+1)%seg;
+    beachIdx.push(a,b,c,b,d,c);
+  }
+  const beachMat=new THREE.MeshBasicMaterial({name:'mz_beach_island',color:0xb4a27b,side:THREE.DoubleSide,toneMapped:false,depthWrite:true});
+  const beachGeo=new THREE.BufferGeometry(); beachGeo.setAttribute('position',new THREE.Float32BufferAttribute(beachPos,3));
+  beachGeo.setAttribute('uv',new THREE.Float32BufferAttribute(beachUv,2)); beachGeo.setIndex(beachIdx); beachGeo.computeVertexNormals();
+  MZ.beachMesh=new THREE.Mesh(beachGeo,beachMat); MZ.beachMesh.frustumCulled=false; MZ.beachMesh.renderOrder=2;
+
+  // A submerged rock bank closes the edge vertically, so the island has depth
+  // at low camera angles instead of looking like a thin floating plane.
+  const cliffPos=[],cliffIdx=[];
+  for(let i=0;i<seg;i++){
+    const a=i/seg*Math.PI*2,[x,z]=point(1,a),[nx,nz]=point(1,(i+1)/seg*Math.PI*2);
+    const y=shoreY, bottom=seaY-18, base=cliffPos.length/3;
+    cliffPos.push(x,y,z,nx,y,nz,x,bottom,z,nx,bottom,nz);
+    cliffIdx.push(base,base+1,base+2,base+1,base+3,base+2);
+  }
+  const cliffMat=new THREE.MeshBasicMaterial({name:'mz_island_rock',color:0x625d50,side:THREE.DoubleSide,toneMapped:false});
+  const cliffGeo=new THREE.BufferGeometry(); cliffGeo.setAttribute('position',new THREE.Float32BufferAttribute(cliffPos,3));
+  cliffGeo.setIndex(cliffIdx); cliffGeo.computeVertexNormals();
+  MZ.islandCliff=new THREE.Mesh(cliffGeo,cliffMat); MZ.islandCliff.frustumCulled=false;
+
+  // Include grass and beach in the terrain/route map and floor collision mesh.
+  const addFloorMesh=(geo,mat,kind)=>{ const p=geo.attributes.position,idx=geo.index;
+    for(let i=0;i<idx.count;i+=3){ const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2);
+      data.tris.push(p.getX(a),p.getY(a),p.getZ(a),p.getX(b),p.getY(b),p.getZ(b),p.getX(c),p.getY(c),p.getZ(c));
+      data.kinds.push(kind); data.faces.push(mat); data.owner.push(null,0);
     }
-    data.kinds.push(2,2); data.faces.push(islandMat,islandMat); data.owner.push(null,0,null,0);
-  }
-  const islandGeo=new THREE.BufferGeometry();
-  islandGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  const indices=[];
-  for(let j=0;j<rings;j++) for(let i=0;i<seg;i++){
-    const a=j*seg+i, b=j*seg+(i+1)%seg, c=(j+1)*seg+i, d=(j+1)*seg+(i+1)%seg;
-    indices.push(a,c,b,b,c,d);
-  }
-  islandGeo.setIndex(indices); islandGeo.computeVertexNormals();
-  MZ.islandMesh=new THREE.Mesh(islandGeo,islandMat); MZ.islandMesh.frustumCulled=false;
-  FD.cityMats.push({m:islandMat,base:islandMat.color.clone()});
+  };
+  addFloorMesh(landGeo,islandMat,2); addFloorMesh(beachGeo,beachMat,2);
+  FD.cityMats.push({m:islandMat,base:islandMat.color.clone()},{m:beachMat,base:beachMat.color.clone()},{m:cliffMat,base:cliffMat.color.clone()});
 }
 /* the causeway: road deck, walls down to the water, and the arch over its city end */
 function fdAddLink(data,sc){
