@@ -3039,13 +3039,16 @@ const R34_LAMP=mkLamp(0,[0,0,0],[1,1,1],[0,0,0],[1,1,1]); R34_LAMP.tri.value=1;
 const r34Patch=makePaintPatch(R34_LAMP), r34PaintMats=[];
 const JAMES_INV={value:new THREE.Matrix4()};
 function isJames(){ return JM.sel&&CS.sel==='r34'; }
+/* James' Aero Wave: light blue above, green below, with a white crest, painted by height in the car's own space (inv = car's inverse matrix) */
+function jamesWave(m,base,inv){
+  m.onBeforeCompile=(sh,r)=>{ base.call(m,sh,r); sh.uniforms.uJInv=inv;
+    sh.vertexShader='uniform mat4 uJInv; varying vec3 vJ;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vJ=(uJInv*modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader='varying vec3 vJ;\n'+sh.fragmentShader.replace('#include <lights_physical_fragment>','{ float h=vJ.y-.62-.11*sin(vJ.z*2.7); vec3 jc=mix(vec3(.02,.33,.07),vec3(.12,.52,.82),smoothstep(-.015,.015,h)); jc=mix(jc,vec3(.85,.97,1.0),1.0-smoothstep(.018,.034,abs(h-.02))); float h2=vJ.y-.42-.08*sin(vJ.z*3.4+2.0); jc=mix(jc,vec3(.30,.75,.10),1.0-smoothstep(.02,.045,abs(h2))); diffuseColor.rgb=jc; }\n#include <lights_physical_fragment>'); };
+  m.customProgramCacheKey=()=>'james'+(base===THREE.Material.prototype.onBeforeCompile?'riv':'own'); m.needsUpdate=true; }
 function syncR34Paint(){ const james=isJames();
-  for(const m of r34PaintMats){ if(!m.userData.obc) m.userData.obc=m.onBeforeCompile; m.copy(M.paint); m.map=null; m.normalMap=null; m.clearcoatNormalMap=null;
-    const base=m.userData.obc;
-    m.onBeforeCompile=!james?base:(sh,r)=>{ base.call(m,sh,r); sh.uniforms.uJInv=JAMES_INV;
-      sh.vertexShader='uniform mat4 uJInv; varying vec3 vJ;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vJ=(uJInv*modelMatrix*vec4(transformed,1.0)).xyz;');
-      sh.fragmentShader='varying vec3 vJ;\n'+sh.fragmentShader.replace('#include <lights_physical_fragment>','{ float h=vJ.y-.62-.11*sin(vJ.z*2.7); vec3 jc=mix(vec3(.10,.55,.16),vec3(.25,.68,.92),smoothstep(-.015,.015,h)); jc=mix(jc,vec3(.85,.97,1.0),1.0-smoothstep(.018,.034,abs(h-.02))); float h2=vJ.y-.42-.08*sin(vJ.z*3.4+2.0); jc=mix(jc,vec3(.45,.85,.25),1.0-smoothstep(.02,.045,abs(h2))); diffuseColor.rgb=jc; }\n#include <lights_physical_fragment>'); };
-    m.customProgramCacheKey=()=>'r34'+(james?'james':''); m.needsUpdate=true; }
+  for(const m of r34PaintMats){ const base=m._obc||(m._obc=m.onBeforeCompile);   // not in userData: copy() below replaces userData, which lost the hook and left the body undrawn
+    m.copy(M.paint); m.map=null; m.normalMap=null; m.clearcoatNormalMap=null;
+    if(james) jamesWave(m,base,JAMES_INV); else { m.onBeforeCompile=base; m.customProgramCacheKey=()=>'r34'; m.needsUpdate=true; } }
   r34Root.traverse(o=>{ if(o.isMesh) o.onBeforeRender=()=>JAMES_INV.value.copy(r34Root.matrixWorld).invert(); });
   CAR_STATS.r34=Object.assign(CAR_STATS.r34,james?{topSpeedMph:196,zeroTo60:3.4}:{topSpeedMph:162,zeroTo60:4.7}); }
 lazyCar('r34','nissan_skyline_r34_gt-r.glb',gltf=>{
@@ -7882,12 +7885,12 @@ const RIVAL_POOL=['nsx','viper','f360','c5','charger','xkr','m3','fulvia','dayto
 function fdRivalIds(R){ const lead=AERO_CARS[R.id], pool=RIVAL_POOL.filter(x=>x!==lead), o=(R.id.charCodeAt(R.id.length-1)||0)%pool.length, sub=pool.slice(o).concat(pool.slice(0,o)).slice(0,5);
   return [...Array(12)].map((_,i)=>i===0&&lead?lead:sub[i%sub.length]); }
 /* a rival is a clone of a real, drivable car model (the same models you pick in the garage), with its own paint */
-function fdRivalCar(id,col){ const t=cvMake(id); if(!t) return null; const g=t.g; scene.remove(g); FD.scene.add(g); g.visible=true; const P=M.paint;
-  g.traverse(o=>{ if(!o.isMesh) return; const src=Array.isArray(o.material)?o.material:[o.material], cl=src.map(m=>{ if(!m) return m; const c=m.clone(); if(m.color&&P&&m.color.equals(P.color)&&m.metalness===P.metalness&&!m.transparent){ c.color.set(col); c.map=null; } return c; }); o.material=Array.isArray(o.material)?cl:cl[0]; });
+function fdRivalCar(id,col,wave){ const t=cvMake(id); if(!t) return null; const g=t.g; scene.remove(g); FD.scene.add(g); g.visible=true; const P=M.paint;
+  g.traverse(o=>{ if(!o.isMesh) return; const src=Array.isArray(o.material)?o.material:[o.material], cl=src.map(m=>{ if(!m) return m; const c=m.clone(); if(m.color&&P&&m.color.equals(P.color)&&m.metalness===P.metalness&&!m.transparent){ c.color.set(col); c.map=null; if(wave){ const root=g.children[0], inv={value:new THREE.Matrix4()}; jamesWave(c,THREE.Material.prototype.onBeforeCompile,inv); o.onBeforeRender=()=>inv.value.copy(root.matrixWorld).invert(); } } return c; }); o.material=Array.isArray(o.material)?cl:cl[0]; });
   g.userData.cw=t.cw; return g; }
 function fdAeroTint(g,col){ g.traverse(o=>{ if(!o.isMesh) return; const ms=Array.isArray(o.material)?o.material:[o.material]; ms.forEach(m=>{ if(!m||!m.color||/tire|tyre|glass|window|rim|wheel|light|lamp|chrome|grille|plate/i.test(m.name||'')) return; const l=m.color.r*.3+m.color.g*.59+m.color.b*.11; if(l<.06||(m.transparent&&m.opacity<.9)) return; m.color.set(col); m.needsUpdate=true; }); }); }
 function fdRaceTraffic(){ fdClearNpcMeshes(); const r=FD.race, R=r&&r.R, aero=!!(R&&R.talk);
-  FD.traffic.list.forEach((n,i)=>{ let g=null; if(r&&r.up&&r.ids){ const boss=aero&&R.boss&&i===0; g=fdRivalCar(r.ids[i],boss?0x5fc8ee:(aero?AERO_LIV:RIV_COL)[i%12]); }
+  FD.traffic.list.forEach((n,i)=>{ let g=null; if(r&&r.up&&r.ids){ const boss=aero&&R.boss&&i===0; g=fdRivalCar(r.ids[i],boss?0x5fc8ee:(aero?AERO_LIV:RIV_COL)[i%12],boss&&r.ids[i]==='r34'); }
     if(!g){ g=fdMakeNpcMesh(n); if(aero) fdAeroTint(g,AERO_LIV[i%12]); } FD.npcMeshes.push(g); }); }
 /* ---------------- campaign part 1: the Aeros */
 const AERO_RACES=[
