@@ -7876,25 +7876,33 @@ function fdRacePath(R){ if(R.path) return R.path; let P, loop=R.laps>0;
 function fdAt(P,s){ const N=P.X.length; let q=P.loop?((s%P.len)+P.len)%P.len:s, lo=0, hi=N-1; while(lo<hi){ const m=(lo+hi+1)>>1; if(P.S[m]<=q) lo=m; else hi=m-1; }
   if(!P.loop) lo=Math.min(lo,N-2); const j=(lo+1)%N, dx=P.X[j]-P.X[lo], dz=P.Z[j]-P.Z[lo], l=Math.hypot(dx,dz)||1, t=(q-P.S[lo])/l; return {i:lo,x:P.X[lo]+dx*t,z:P.Z[lo]+dz*t,tx:dx/l,tz:dz/l}; }
 const AERO_LIV=[0x7fe3ff,0xf4fbff,0x6fd86a,0x3fb8ee,0xb8f0c8,0x9ad8ff,0xe8fff4,0x5fd0c0,0xcfeeff,0x8fe08a,0x66c8ff,0xdff9ff];
-function fdAeroTint(g,col,boss){ g.traverse(o=>{ if(!o.isMesh) return; const ms=Array.isArray(o.material)?o.material:[o.material]; ms.forEach(m=>{ if(!m||!m.color||/tire|tyre|glass|window|rim|wheel|light|lamp|chrome|grille|plate/i.test(m.name||'')) return;
-    const c=m.color, l=c.r*.3+c.g*.59+c.b*.11; if(l<.06||(m.transparent&&m.opacity<.9)) return;
-    c.set(col); if(c.convertSRGBToLinear&&!boss) c.convertSRGBToLinear(); m.metalness=.55; m.roughness=.18; m.emissive=new THREE.Color(col).multiplyScalar(boss?.12:.06); m.needsUpdate=true; }); }); }
-function fdRaceTraffic(){ fdClearNpcMeshes(); const aero=FD.race&&FD.race.R&&FD.race.R.talk;   // Aeros: glossy aqua, white and leaf-green liveries; James drives sky blue
-  FD.traffic.list.forEach((n,i)=>{ const g=fdMakeNpcMesh(n); if(aero) fdAeroTint(g,(FD.race.R.boss&&i===0)?0x5fc8ee:AERO_LIV[i%AERO_LIV.length],FD.race.R.boss&&i===0); FD.npcMeshes.push(g); }); }
+const RIV_COL=[0xc0392b,0x2c3e50,0xf1c40f,0xecf0f1,0xe67e22,0x8e44ad,0x16a085,0x95a5a6,0x2980b9,0x27ae60,0xd35400,0x34495e];
+const AERO_CARS={a1:'nsx',a2:'prius',a3:'c5',a4:'l037',a5:'accord',a6:'r34'};   // each crew member's own car
+const RIVAL_POOL=['nsx','viper','f360','c5','charger','xkr','m3','fulvia','daytona','dawn'];
+function fdRivalIds(R){ const lead=AERO_CARS[R.id], pool=RIVAL_POOL.filter(x=>x!==lead), o=(R.id.charCodeAt(R.id.length-1)||0)%pool.length, sub=pool.slice(o).concat(pool.slice(0,o)).slice(0,5);
+  return [...Array(12)].map((_,i)=>i===0&&lead?lead:sub[i%sub.length]); }
+/* a rival is a clone of a real, drivable car model (the same models you pick in the garage), with its own paint */
+function fdRivalCar(id,col){ const t=cvMake(id); if(!t) return null; const g=t.g; scene.remove(g); FD.scene.add(g); g.visible=true; const P=M.paint;
+  g.traverse(o=>{ if(!o.isMesh) return; const src=Array.isArray(o.material)?o.material:[o.material], cl=src.map(m=>{ if(!m) return m; const c=m.clone(); if(m.color&&P&&m.color.equals(P.color)&&m.metalness===P.metalness&&!m.transparent){ c.color.set(col); c.map=null; } return c; }); o.material=Array.isArray(o.material)?cl:cl[0]; });
+  g.userData.cw=t.cw; return g; }
+function fdAeroTint(g,col){ g.traverse(o=>{ if(!o.isMesh) return; const ms=Array.isArray(o.material)?o.material:[o.material]; ms.forEach(m=>{ if(!m||!m.color||/tire|tyre|glass|window|rim|wheel|light|lamp|chrome|grille|plate/i.test(m.name||'')) return; const l=m.color.r*.3+m.color.g*.59+m.color.b*.11; if(l<.06||(m.transparent&&m.opacity<.9)) return; m.color.set(col); m.needsUpdate=true; }); }); }
+function fdRaceTraffic(){ fdClearNpcMeshes(); const r=FD.race, R=r&&r.R, aero=!!(R&&R.talk);
+  FD.traffic.list.forEach((n,i)=>{ let g=null; if(r&&r.up&&r.ids){ const boss=aero&&R.boss&&i===0; g=fdRivalCar(r.ids[i],boss?0x5fc8ee:(aero?AERO_LIV:RIV_COL)[i%12]); }
+    if(!g){ g=fdMakeNpcMesh(n); if(aero) fdAeroTint(g,AERO_LIV[i%12]); } FD.npcMeshes.push(g); }); }
 /* ---------------- campaign part 1: the Aeros */
 const AERO_RACES=[
-  {id:'a1',name:'Bubble Sprint',laps:0,tod:11,fog:[300,1700],sky:'Blue sky morning',skill:.9,pts:[[-330,2170],[0,2170],[0,1515],[290,1515],[290,1825],[560,1825],[560,1500]],
+  {id:'a1',name:'Bubble Sprint',laps:0,tod:11,fog:[300,1700],sky:'Blue sky morning',skill:.9,pts:[[330,2170],[0,2170],[0,1515],[290,1515],[290,1825],[560,1825],[560,1500]],
     talk:[['Skye','Oh! A new friend! We’re the Aeros. We believe tomorrow is going to be SO clean.'],['Skye','And we’ve done the maths. Every race makes the future 4% shinier. Ready?']]},
-  {id:'a2',name:'Clear Skies Loop',laps:1,tod:14,fog:[300,1700],sky:'Cloudless afternoon',skill:.92,
+  {id:'a2',name:'Clear Skies Loop',laps:1,tod:14,fog:[300,1700],sky:'Cloudless afternoon',skill:.92,pts:[[560,1825],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,1825],[0,1825]],
     talk:[['Marin','I put a fish tank in my passenger seat. For morale.'],['Marin','If I win, the oceans get happier. I don’t know how. That’s James’ department.']]},
   {id:'a3',name:'Glass Speedway',laps:1,tod:16.5,fog:[300,1700],sky:'Golden hour',skill:.95,pts:[[-430,2170],[430,2170],[560,2030],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,2030]],
     talk:[['Fern','This lap is carbon neutral, because I’m going to think about a tree the whole time.'],['Fern','You should think about one too. It’s only fair.']]},
-  {id:'a4',name:'Fresh Air Run',laps:0,tod:8,fog:[140,1100],sky:'Misty sunrise',skill:.97,pts:[[-430,1230],[430,1230],[560,1370],[560,2005],[-115,2005],[-115,1375],[-390,1375]],
+  {id:'a4',name:'Fresh Air Run',laps:0,tod:8,fog:[140,1100],sky:'Misty sunrise',skill:.97,pts:[[460,2005],[-115,2005],[-115,1375],[-390,1375]],
     talk:[['Lumi','I glow when I’m hopeful. You can’t see it right now because it’s daytime.'],['Lumi','Beat me and I’ll have to be hopeful even harder.']]},
-  {id:'a5',name:'Green Horizon',laps:2,tod:19,fog:[300,1700],sky:'Aurora evening',skill:.99,
+  {id:'a5',name:'Green Horizon',laps:2,tod:19,fog:[300,1700],sky:'Aurora evening',skill:.99,pts:[[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,2030],[-430,2170],[430,2170],[560,2030]],
     talk:[['Cole','James says if we race enough, flying cars happen by themselves.'],['Cole','I’ve raced 900 times. Any day now.']]},
   {id:'a6',name:'The Brighter Future',laps:0,tod:21,fog:[300,1700],sky:'Luminous night',skill:1.02,boss:true,
-    pts:[[-330,2170],[0,2170],[0,1650],[-390,1650],[-390,1515],[290,1515],[290,1825],[560,1825],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,1825],[0,1825]],
+    pts:[[330,1230],[-430,1230],[-560,1370],[-560,1825],[0,1825],[0,1650],[-390,1650],[-390,1515],[290,1515],[290,1825],[560,1825],[560,1370],[430,1230]],
     talk:[['James','You beat all five. You understand what that means? The future is now slightly behind schedule.'],['James','My Skyline runs on optimism and a very large turbo.'],['James','Beat me and she’s yours. Lose, and you have to say something hopeful.']]}];
 const AERO_WIN={a1:'Skye: “That was so refreshing! I lost, but cleanly.”',a2:'Marin: “The fish and I are proud of you.”',a3:'Fern: “You didn’t think about a tree, did you?”',a4:'Lumi: “I’m glowing. In a losing way.”',a5:'Cole: “901. It’s got to be soon.”',a6:'James: “Maybe the future was the car we gave away along the way. Take her.”'};
 const AERO_CSS='font:600 15px/1.45 "Segoe UI",Frutiger,Myriad,system-ui,sans-serif;color:#063a52;background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(170,232,255,.95) 48%,rgba(150,226,150,.95));border:2px solid #fff;border-radius:22px;box-shadow:0 8px 30px rgba(0,90,160,.45),inset 0 14px 18px rgba(255,255,255,.8);pointer-events:auto';
@@ -7903,44 +7911,62 @@ function fdPanel(html){ let el=document.getElementById('fdAero'); if(!el){ el=do
     el.addEventListener('click',e=>{ const b=e.target.closest('[data-c]'); if(b) fdAeroAct(b.dataset.c); }); }
   el.style.display=html?'block':'none'; el.innerHTML=html; FD.talking=!!html; }
 const fdBtn=(c,t,off)=>'<button type="button" data-c="'+c+'" style="'+AERO_BTN+(off?';filter:grayscale(1);opacity:.55':'')+'"'+(off?' disabled':'')+'>'+t+'</button>';
-function fdAeroMenu(){ const open=JM.won.filter(i=>i!=='a6').length>=5;
-  fdPanel('<div style="font-size:22px;font-weight:800">🫧 Part 1 · The Aeros</div><div>'+(JM.car?'Crew defeated. James’ Skyline is in your garage.':'Win all five to challenge James.')+'</div>'+AERO_RACES.map((R,i)=>'<div>'+fdBtn('talk:'+R.id+':0',(JM.won.includes(R.id)?'✓ ':(R.boss&&!open?'🔒 ':''))+(i+1)+' · '+R.name,R.boss&&!open)+' <small>'+(R.laps?R.laps+' lap'+(R.laps>1?'s':''):'Sprint')+' · '+R.sky+'</small></div>').join('')+fdBtn('close','Close')); }
-function fdAeroAct(a){ const [k,id,n]=a.split(':'); if(k==='close') return fdPanel(''); if(k==='menu') return fdAeroMenu(); if(k==='go'){ fdPanel(''); return fdRaceStart(id); }
+const fdAeroOpen=()=>JM.won.filter(i=>i!=='a6').length>=5;
+function fdAeroTalk(id){ const R=AERO_RACES.find(r=>r.id===id); if(!R) return; if(R.boss&&!fdAeroOpen()){ fdPanel('<div style="font-size:20px;font-weight:800">🔒 James isn’t here yet</div><p>Beat the other five Aeros first ('+JM.won.filter(i=>i!=='a6').length+'/5). Their starting bubbles are on the map.</p>'+fdBtn('close','OK')); return; } fdAeroAct('talk:'+id+':0'); }
+function fdAeroAct(a){ const [k,id,n]=a.split(':'); if(k==='close') return fdPanel(''); if(k==='menu') return fdPanel(''); if(k==='go'){ fdPanel(''); return fdRaceStart(id); }
   const R=AERO_RACES.find(r=>r.id===id), i=+n, [who,line]=R.talk[i], more=i<R.talk.length-1;
-  fdPanel('<div style="display:flex;gap:12px;align-items:center"><div style="width:54px;height:54px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 8%,#8fe3ff 35%,#1f9ed8 70%,#3fbf5a);display:flex;align-items:center;justify-content:center;font:800 22px system-ui;color:#fff">'+who[0]+'</div><div style="font-size:19px;font-weight:800">'+who+' <small>· the Aeros</small></div></div><p>'+line+'</p>'+(more?fdBtn('talk:'+id+':'+(i+1),'Next'):fdBtn('go:'+id,'Race!'))+fdBtn('menu','Back')); }
+  fdPanel('<div style="display:flex;gap:12px;align-items:center"><div style="width:54px;height:54px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 8%,#8fe3ff 35%,#1f9ed8 70%,#3fbf5a);display:flex;align-items:center;justify-content:center;font:800 22px system-ui;color:#fff">'+who[0]+'</div><div style="font-size:19px;font-weight:800">'+who+' <small>· the Aeros</small></div></div><p>'+line+'</p>'+(more?fdBtn('talk:'+id+':'+(i+1),'Next'):fdBtn('go:'+id,'Race!'))+fdBtn('close','Not now')); }
 /* result of an Aeros race: races 1-5 need first place, the final only needs you ahead of James */
 function fdAeroResult(R,pos,time){ const boss=FD.traffic.list[0], won=R.boss?!(boss.done&&boss.done<time):pos===1;
   if(won&&!JM.won.includes(R.id)) JM.won.push(R.id);
   const unlock=won&&R.boss&&!JM.car; if(unlock) JM.car=true; saveJames();
-  fdPanel('<div style="font-size:22px;font-weight:800">'+(won?'You win!':'The Aeros take it')+'</div><p>'+(won?AERO_WIN[R.id]:'“Don’t worry. Losing is just winning that hasn’t been upgraded yet.”')+'</p>'+(unlock?'<p style="font-size:18px">🚗 <b>Unlocked: James’ Nissan Skyline GT-R</b>. Pick it in the summit garage.</p>':'')+fdBtn('menu','Campaign')+fdBtn('close','Drive')); }
-addEventListener('keydown',e=>{ if(!FD.on||FD.mapOpen||FD.race||e.repeat||(e.code!=='Digit5'&&e.code!=='Numpad5')) return; FD.talking?fdPanel(''):fdAeroMenu(); },true);
-function fdCampaignButton(){ let b=document.getElementById('fdCamp'); if(!b){ b=document.createElement('button'); b.id='fdCamp'; b.type='button'; b.textContent='🫧 Campaign (5)'; b.style.cssText=AERO_BTN+';position:absolute;left:50%;top:10px;transform:translateX(-50%);margin:0;pointer-events:auto'; b.onclick=()=>{ b.blur(); fdAeroMenu(); }; document.getElementById('fdRoot').appendChild(b); }
-  b.style.display=FD.race||FD.mapOpen?'none':''; }
+  fdPanel('<div style="font-size:22px;font-weight:800">'+(won?'You win!':'The Aeros take it')+'</div><p>'+(won?AERO_WIN[R.id]:'“Don’t worry. Losing is just winning that hasn’t been upgraded yet.”')+'</p>'+(unlock?'<p style="font-size:18px">🚗 <b>Unlocked: James’ Nissan Skyline GT-R</b>. Pick it in the summit garage.</p>':'')+fdBtn('close','Drive')); }
 function fdRaceStart(id){ const R=FD_RACES.find(r=>r.id===id)||AERO_RACES.find(r=>r.id===id), P=fdRacePath(R), c=FD.c, S=c.S, W=FD.W; fdRaceEnd(); fdMapClose(); fdRouteDrop();
   const put=(n,s,off)=>{ const a=fdAt(P,s), f=W.floorAt(a.x,a.z,n.y+2.5); n.x=a.x-a.tz*off; n.z=a.z+a.tx*off; n.yaw=Math.atan2(a.tx,a.tz); if(f) n.y=f.h; };
   const lat=S.mu*9.81*.95, V=[]; for(let i=0;i<P.X.length;i++){ const s=P.S[i], a=fdAt(P,s-10), b=fdAt(P,s+10), turn=Math.abs(Math.atan2(a.tx*b.tz-a.tz*b.tx,a.tx*b.tx+a.tz*b.tz)); V.push(Math.min(S.vcap*.95,Math.sqrt(lat*20/Math.max(turn,1e-3)))); }
-  for(let k=0;k<2;k++) for(let i=V.length-1;i>=0;i--){ const j=(i+1)%V.length; if(!P.loop&&j===0) continue; V[i]=Math.min(V[i],Math.sqrt(V[j]*V[j]+2*8*4)); }
+  for(let k=0;k<3;k++){ const W0=V.slice(); for(let i=0;i<V.length;i++){ const a=W0[(i+V.length-1)%V.length], b=W0[(i+1)%V.length]; V[i]=Math.min(W0[i],(a+2*W0[i]+b)/4+0*1); } }   // round off the corner speeds
+  for(let k=0;k<2;k++) for(let i=V.length-1;i>=0;i--){ const j=(i+1)%V.length; if(!P.loop&&j===0) continue; V[i]=Math.min(V[i],Math.sqrt(V[j]*V[j]+2*6.5*4)); }
   const T=FDC.makeTraffic(W,12), base=P.loop?0:96;   // room for the grid behind the line
-  T.list.forEach((n,i)=>{ n.s=base-8-((i/2)|0)*8; n.off=i%2?3.8:-3.8; n.v=0; n.y=-1.8; n.skill=R.boss&&i===0?1.04:(R.skill?R.skill-.05:.9)+((i*7)%12)*.0045*(R.skill?1:2.1); n.mode=0; n.done=0; put(n,n.s,n.off); });
+  T.list.forEach((n,i)=>{ n.s=base-8-((i/2)|0)*8; n.off=i%2?3.8:-3.8; n.v=0; n.y=-1.8; n.skill=R.boss&&i===0?1.04:(R.skill?R.skill-.05:.9)+((i*7)%12)*.0045*(R.skill?1:2.1); n.mode=0; n.done=0; n.vt=0; n.a=0; n.pitch=0; n.roll=0; n.ph=i*1.7; n.bias=((i*53)%7-3)*.45; n.react=.05+((i*37)%10)*.035; put(n,n.s,n.off); });
   const race=FD.race={R,P,base,count:3.99,time:0,cp:0,miss:0,step:P.total/Math.round(P.total/170),tod:FD.tod,fog:[FD.scene.fog.near,FD.scene.fog.far],put};
-  race.ncp=Math.round(P.total/170); FD.traffic=T;
-  T.update=function(dt){ if(race.count>0) return; for(const n of this.list){ if(n.mode){ n.mode=0; const a=fdAt(P,n.s); n.off=FDC.clamp(-(n.x-a.x)*a.tz+(n.z-a.z)*a.tx,-6,6); n.v*=.7; }
-      const a=fdAt(P,n.s), goal=n.done?0:V[a.i]*n.skill, acc=Math.min(S.Flaunch/S.m,S.P/(S.m*Math.max(n.v,4)))*n.skill-.6*S.cda*n.v*n.v/S.m;
-      let vt=goal, side=n.off;
+  race.ncp=Math.round(P.total/170); FD.traffic=T; race.V=V; race.pi=-1; race.ids=fdRivalIds(R); race.need=[...new Set(race.ids)]; race.up=0; race.wait=0; race.need.forEach(id=>{ try{ lazyEnsure(id); }catch(e){} });
+  const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)), crs=(s0,s1)=>{ const a=fdAt(P,s0), b=fdAt(P,s1); return a.tx*b.tz-a.tz*b.tx; };
+  T.update=function(dt){ if(race.count>0) return;
+    for(const n of this.list){ if(n.mode){ n.mode=0; const a0=fdAt(P,n.s); n.off=FDC.clamp(-(n.x-a0.x)*a0.tz+(n.z-a0.z)*a0.tx,-6,6); n.v*=.7; }
+      const a=fdAt(P,n.s), yaw0=n.yaw;
+      if(race.time<n.react){ n.vx=n.vz=0; continue; }   // each driver reacts to the lights a little differently
+      const vg=n.done?0:V[a.i]*n.skill*(1+.012*Math.sin(race.time*.37+n.ph)); n.vt+=(vg-n.vt)*Math.min(1,dt*3);   // the target speed eases, it never snaps
+      const acc=Math.min(S.Flaunch/S.m,S.P/(S.m*Math.max(n.v,4)))*n.skill-.6*S.cda*n.v*n.v/S.m;
+      let vt=n.vt, side=FDC.clamp(crs(n.s+10,n.s+36)*6,-3,3)+n.bias;   // take the inside of the corner, plus a personal lane
       for(const o of [...this.list,{s:race.prog,off:race.off,v:Math.abs(c.u),me:1}]){ const gap=o.s-n.s; if(o===n||gap<=0||gap>14||Math.abs(o.off-n.off)>2.4) continue; side=o.off>0?o.off-4:o.off+4; if(gap<8) vt=Math.min(vt,o.v+(gap-5)); }
-      n.off+=FDC.clamp(FDC.clamp(side,-6,6)-n.off,-3*dt,3*dt); n.v=Math.max(0,n.v+FDC.clamp(vt-n.v,-9*dt,acc*dt)); n.s+=n.v*dt; if(n.s-base>=P.total) n.done=n.done||race.time;
-      put(n,n.s,n.off); n.vx=Math.sin(n.yaw)*n.v; n.vz=Math.cos(n.yaw)*n.v; n.pitch=0; } };
+      n.off+=FDC.clamp((FDC.clamp(side,-6,6)-n.off)*Math.min(1,dt*1.7),-2.4*dt,2.4*dt);
+      const want=FDC.clamp(vt-n.v,-7.5*dt,acc*dt)/dt; n.a+=(want-n.a)*Math.min(1,dt*6); n.v=Math.max(0,n.v+n.a*dt); n.s+=n.v*dt; if(n.s-base>=P.total) n.done=n.done||race.time;
+      put(n,n.s,n.off); const tgt=n.yaw, dy=wrap(tgt-yaw0); n.yaw=yaw0+dy*Math.min(1,dt*9);   // the nose follows the road with a little lag, like a real car
+      const k=Math.min(1,dt*6); n.pitch+=(FDC.clamp(n.a*.0028,-.03,.03)-n.pitch)*k; n.roll+=(FDC.clamp(dy/dt*n.v*.0032,-.05,.05)-n.roll)*k;
+      n.vx=Math.sin(n.yaw)*n.v; n.vz=Math.cos(n.yaw)*n.v; } };
   fdRaceTraffic(); race.prog=base-8-6*8; race.off=0; race.grid=race.prog; fdRaceWarp(race.grid,0);
   const mat=o=>new THREE.MeshBasicMaterial({color:0x35e06a,transparent:true,opacity:o,side:THREE.DoubleSide,depthWrite:false});
   race.gates=[.45,.15].map(o=>{ const m=new THREE.Mesh(new THREE.CylinderGeometry(11,11,5,28,1,true),mat(o)); FD.scene.add(m); return m; });
+  { const NL=56, g=new THREE.BufferGeometry(), idx=[]; for(let k=0;k<NL;k++){ const a=2*k; idx.push(a,a+1,a+2,a+1,a+3,a+2); }   // the driving line: a ribbon on the road ahead, aqua where you can push, yellow then red where the corner needs braking
+    g.setAttribute('position',new THREE.BufferAttribute(new Float32Array((NL+1)*6),3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color',new THREE.BufferAttribute(new Float32Array((NL+1)*6),3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})); m.frustumCulled=false; m.renderOrder=6; m.userData.NL=NL; FD.scene.add(m); race.line=m; }
   if(R.rain){ const g=new THREE.BufferGeometry(), p=new Float32Array(1800*6); for(let i=0;i<1800;i++){ const x=Math.random()*70-35, y=Math.random()*28, z=Math.random()*70-35; p.set([x,y,z,x,y-.8,z],i*6); } g.setAttribute('position',new THREE.BufferAttribute(p,3));
     race.rain=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xaec4d8,transparent:true,opacity:.5})); race.rain.frustumCulled=false; FD.scene.add(race.rain); }
   fdMsg(R.name.toUpperCase()+' · '+R.sky.toUpperCase(),2); }
 function fdRaceWarp(s,off){ const c=FD.c, W=FD.W, a=fdAt(FD.race.P,s); c.x=a.x-a.tz*off; c.z=a.z+a.tx*off; c.yaw=Math.atan2(a.tx,a.tz); const f=W.floorAt(c.x,c.z,8); W.refY=f?f.h:-1.8; c.u=c.v=c.r=0; c.vy=0; c.air=false; c.dm=0; c.y=c.yVis=W.refY+c.S.hover; FD.was=null; FD.safe=[]; FD.camYInit=false; FD.race.last={x:c.x,z:c.z}; }
-function fdRaceEnd(){ const r=FD.race; if(!r) return; FD.race=null; for(const m of [...(r.gates||[]),r.rain]) if(m){ FD.scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
+function fdRaceEnd(){ const r=FD.race; if(!r) return; FD.race=null; for(const m of [...(r.gates||[]),r.rain,r.line]) if(m){ FD.scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
   FD.scene.fog.near=r.fog[0]; FD.scene.fog.far=r.fog[1]; FD.tod=r.tod; FD.clockKey=null; fdRaceHud('');
   FD.traffic=FDC.makeTraffic(FD.W,FD_DENSITY[gfxMode][1]); FD.traffic.init(FD.c.x,FD.c.z); fdRaceTraffic(); }
 function fdRaceHud(t){ let el=document.getElementById('fdRaceHud'); if(!el){ el=document.createElement('div'); el.id='fdRaceHud'; el.style.cssText='position:absolute;left:50%;top:8%;transform:translateX(-50%);color:#fff;font:800 22px system-ui,sans-serif;text-shadow:0 2px 6px #000;white-space:nowrap;text-align:center'; document.getElementById('fdRoot').appendChild(el); } el.textContent=t; }
+function fdRaceLine(r,c){ const P=r.P, N=P.X.length, m=r.line; if(!m) return; const NL=m.userData.NL, g=m.geometry, pa=g.attributes.position.array, ca=g.attributes.color.array, W=FD.W;
+  let best=r.pi, bd=1e12; if(best>=0) for(let d=-30;d<=70;d++){ let i=best+d; if(P.loop) i=((i%N)+N)%N; else if(i<0||i>=N) continue; const e=(P.X[i]-c.x)**2+(P.Z[i]-c.z)**2; if(e<bd){ bd=e; r.pj=i; } } else bd=1e12;
+  if(best<0||bd>2500){ bd=1e12; for(let i=0;i<N;i++){ const e=(P.X[i]-c.x)**2+(P.Z[i]-c.z)**2; if(e<bd){ bd=e; r.pj=i; } } } r.pi=r.pj;
+  const s0=P.S[r.pi]-6, sp=6, hw=1.5, V=r.V, u=Math.abs(c.u); let ly=c.y-c.S.hover;
+  for(let k=0;k<=NL;k++){ let s=s0+k*sp; if(!P.loop) s=Math.min(Math.max(s,0),P.S[N-1]); const a=fdAt(P,s), f=W.floorAt(a.x,a.z,ly+3); if(f) ly=f.h; const y=ly+.16, d=Math.max(0,u-V[a.i]), t=Math.min(1,d/20), q=t<.5?t*2:(t-.5)*2;
+    const R=t<.5?.25+.75*q:1, G=t<.5?.9+.05*q:.95-.75*q, B=t<.5?1-.8*q:.2-.1*q, o=k*6;
+    pa[o]=a.x-a.tz*hw; pa[o+1]=y; pa[o+2]=a.z+a.tx*hw; pa[o+3]=a.x+a.tz*hw; pa[o+4]=y; pa[o+5]=a.z-a.tx*hw;
+    ca[o]=ca[o+3]=R; ca[o+1]=ca[o+4]=G; ca[o+2]=ca[o+5]=B; }
+  g.attributes.position.needsUpdate=true; g.attributes.color.needsUpdate=true; m.visible=!r.end; }
 function fdRaceTick(dt){ const r=FD.race, c=FD.c; if(!r) return; const P=r.P;
   FD.tod=r.R.tod; FD.scene.fog.near=r.R.fog[0]; FD.scene.fog.far=r.R.fog[1];
   if(r.rain){ r.rain.position.set(c.x,c.y-2-((performance.now()*.025)%6),c.z); }
@@ -7948,6 +7974,8 @@ function fdRaceTick(dt){ const r=FD.race, c=FD.c; if(!r) return; const P=r.P;
   const gs=k=>r.base+Math.min(P.total,k*r.step), gate=k=>fdAt(P,gs(k)), dist=p=>Math.hypot(c.x-p.x,c.z-p.z), next=gate(r.cp+1), after=gate(r.cp+2);
   r.gates.forEach((m,i)=>{ const p=i?after:next; m.visible=r.cp+1+i<=r.ncp; m.position.set(p.x,c.y+1.5,p.z); });
   r.prog=gs(r.cp+1)-dist(next); { const a=fdAt(P,r.prog); r.off=-(c.x-a.x)*a.tz+(c.z-a.z)*a.tx; }
+  fdRaceLine(r,c);
+  if(!r.up){ r.wait+=dt; if(r.need.every(lazyReady)||r.wait>15){ r.up=1; fdRaceTraffic(); } else { fdRaceWarp(r.grid,0); fdRaceHud('LOADING RIVAL CARS…'); return; } }   // wait for the rivals' real car models
   if(r.count>0){ r.count-=dt; fdRaceWarp(r.grid,0); fdRaceHud(r.count>1?String(Math.floor(r.count)):'GO!'); return; }
   if(r.end){ r.end-=dt; if(r.end<=0) fdRaceEnd(); return; }
   r.time+=dt; const pos=1+FD.traffic.list.filter(n=>n.done||n.s>r.prog).length;
@@ -7956,14 +7984,21 @@ function fdRaceTick(dt){ const r=FD.race, c=FD.c; if(!r) return; const P=r.P;
   if(r.miss){ r.miss-=dt; if(r.miss<=0){ r.miss=0; fdRaceWarp(gs(r.cp),0); } }
   fdRaceHud(r.miss?'MISSED CHECKPOINT · RESET IN '+Math.ceil(r.miss):'POS '+pos+'/13 · '+(P.loop?'LAP '+Math.min(r.R.laps,1+Math.floor(r.cp*r.step/P.len))+'/'+r.R.laps+' · ':'')+'CP '+r.cp+'/'+r.ncp+' · '+r.time.toFixed(1)); }
 function fdFlag(g,x,y,r){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle='#1fae4f'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke(); g.fillStyle='#fff'; for(let i=0;i<4;i++) for(let j=0;j<3;j++) if((i+j)%2===0) g.fillRect(-6+i*3,-4.5+j*3,3,3); g.restore(); }
-function fdRaceMarks(){ return FD_RACES.map(R=>{ const P=fdRacePath(R), a=fdAt(P,P.loop?0:96); return {R,x:a.x,z:a.z}; }); }
-function fdRaceCard(id){ const R=FD_RACES.find(q=>q.id===id); return '<b>'+R.name+'</b><span>'+(R.laps?'Circuit · '+R.laps+' laps':'Point to point')+' · '+R.sky+' · 12 rivals</span><div><button data-a="race" data-id="'+id+'">Start race</button><button data-a="x" class="g">✕</button></div>'; }
+function fdAeroIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); const k=g.createRadialGradient(-4,-5,1,0,0,12); if(st===1){ k.addColorStop(0,'#fff'); k.addColorStop(1,'#9aa7ae'); } else { k.addColorStop(0,'#fff'); k.addColorStop(.35,'#8fe3ff'); k.addColorStop(.75,'#1f9ed8'); k.addColorStop(1,'#3fbf5a'); }
+  g.fillStyle=k; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke(); g.fillStyle='rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(-3.5,-5,4.5,2.4,-.5,0,7); g.fill();
+  g.fillStyle=st===1?'#566':'#075a7e'; g.font='800 11px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(st===1?'🔒':st===2?'✓':'A',0,1.5); g.restore(); }
+const fdAeroState=R=>R.boss&&!fdAeroOpen()?1:JM.won.includes(R.id)?2:0;
+function fdRaceMarks(){ return FD_RACES.concat(AERO_RACES).map(R=>{ const P=fdRacePath(R), a=fdAt(P,P.loop?0:96); return {R,x:a.x,z:a.z}; }); }
+const fdMarkIcon=(g,m,x,y,r)=>m.R.talk?fdAeroIcon(g,x,y,r,fdAeroState(m.R)):fdFlag(g,x,y,r);
+function fdRaceCard(id){ const R=FD_RACES.find(q=>q.id===id)||AERO_RACES.find(q=>q.id===id);
+  if(R.talk){ const st=fdAeroState(R); return '<b>🫧 '+R.name+(st===2?' ✓':'')+'</b><span>The Aeros · '+(R.laps?R.laps+' lap'+(R.laps>1?'s':''):'Sprint')+' · '+R.sky+' · '+(st===1?'Locked: beat the first five Aeros':'12 rivals'+(R.boss?' · James waits at the front':''))+'</span><div>'+(st===1?'':'<button data-a="race" data-id="'+id+'">Talk &amp; race</button>')+'<button data-a="x" class="g">✕</button></div>'; }
+  return '<b>'+R.name+'</b><span>'+(R.laps?'Circuit · '+R.laps+' laps':'Point to point')+' · '+R.sky+' · 12 rivals</span><div><button data-a="race" data-id="'+id+'">Start race</button><button data-a="x" class="g">✕</button></div>'; }
 addEventListener('keydown',e=>{ if(!FD.on||FD.mapOpen||e.repeat||(e.code!=='Digit4'&&e.code!=='Numpad4')) return; if(FD.race){ fdRaceEnd(); fdMsg('RACE ABANDONED',2); return; }
-  const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); if(m) fdRaceStart(m.R.id); },true);
+  const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); if(m){ if(m.R.talk) fdAeroTalk(m.R.id); else fdRaceStart(m.R.id); } },true);
 function fdFrame(rawDt){
   if(FD.on&&FD.c) fdGarageTick();
   if(FD.mapOpen){ fdPausedFrame(rawDt); return; }
-  if(FD.on&&FD.c&&FD.traffic){ fdCampaignButton(); if(FD.talking&&!FD.race){ FD.c.u*=.9; FD.c.v*=.9; } if(!FD.race){ fdDensityTick(rawDt); const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); fdRaceHud(m?'Press 4 to race · '+m.R.name:''); } fdRaceTick(Math.min(rawDt,.05)); fdTrapTick(Math.min(rawDt,.05)); fdDriftTick(Math.min(rawDt,.05)); }
+  if(FD.on&&FD.c&&FD.traffic){ if(FD.talking&&!FD.race){ FD.c.u*=.9; FD.c.v*=.9; } if(!FD.race){ fdDensityTick(rawDt); const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); fdRaceHud(m?'Press 4 to '+(m.R.talk?'talk · ':'race · ')+m.R.name:''); } fdRaceTick(Math.min(rawDt,.05)); fdTrapTick(Math.min(rawDt,.05)); fdDriftTick(Math.min(rawDt,.05)); }
   const dt=Math.min(rawDt,.05), c=FD.c, W=FD.W, S=c.S, k=FD.k; FD.t+=dt;
   const pad=fdPad();
   // --- input shaping
@@ -7996,7 +8031,7 @@ function fdFrame(rawDt){
   // engine audio from the highway engine model (silent when sound is off)
   try{ time+=dt; speed=Math.abs(c.u); thrS=FD.thr; engineTick(dt); }catch(e){} speed=c.u;
   // --- NPCs
-  { const L=FD.traffic.list; for(let i=0;i<L.length;i++){ const t=L[i], g=FD.npcMeshes[i]; g.visible=i<FD.traffic.active; if(!g.visible) continue; g.position.set(t.x,t.y,t.z); g.rotation.set(-t.pitch,t.yaw,0,'YXZ'); } }
+  { const L=FD.traffic.list; for(let i=0;i<L.length;i++){ const t=L[i], g=FD.npcMeshes[i]; g.visible=i<FD.traffic.active; if(!g.visible) continue; g.position.set(t.x,t.y,t.z); g.rotation.set(-t.pitch,t.yaw,t.roll||0,'YXZ'); const cw=g.userData.cw; if(cw){ const sp=t.v||0; for(let q=0;q<cw.length;q++){ const w=cw[q]; w.angle+=sp/w.r*dt; w.sp.rotation.x=w.angle; } } } }
   fdDayNight(dt); fdClockTick(); fdLightsTick(c,(FD.brk>.1&&Math.abs(c.u)>.5)?1:0);
   // --- shadows / sky follow
   { W.refY=c.y-S.hover; const gy=W.groundH(c.x,c.z); FD.blob.position.set(c.x,gy+.03,c.z); FD.blob.rotation.y=c.yaw; const air=Math.max(0,c.y-gy-S.hover), sz=1+air*.06; FD.blob.scale.set(S.wid*1.55*sz,1,S.len*1.35*sz); FD.blob.material.opacity=.6*Math.max(.15,1-air*.12); }
@@ -8036,7 +8071,7 @@ function fdMinimap(){
   const L=FD.traffic.list; g.fillStyle='#ffd24d'; for(let i=0;i<FD.traffic.active;i++){ const p=toS(L[i].x,L[i].z); g.beginPath(); g.arc(p[0],p[1],3.2,0,7); g.fill(); }
   for(const z of fdZones()){ const p=toS(z.pts[0][0],z.pts[0][1]); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdDriftIcon(g,p[0],p[1],8); }
   for(const J of fdJumps()){ const p=toS(J.x,J.z); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdSignIcon(g,p[0],p[1],8); }
-  for(const m of fdRaceMarks()){ const p=toS(m.x,m.z); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdFlag(g,p[0],p[1],9); }
+  for(const m of fdRaceMarks()){ const p=toS(m.x,m.z); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdMarkIcon(g,m,p[0],p[1],9); }
   for(const q of fdTraps()){ const p=toS(q.x,q.z); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdCamIcon(g,p[0],p[1],8); }
   { const t=FD.rt; if(t){ const r=t.r, i0=Math.max(0,t.i-10), i1=Math.min(r.n-1,t.i+140); g.lineJoin='round'; g.lineCap='round'; g.beginPath(); for(let i=i0;i<=i1;i++){ const p=toS(r.X[i],r.Z[i]); i===i0?g.moveTo(p[0],p[1]):g.lineTo(p[0],p[1]); }
       g.strokeStyle='rgba(6,14,28,.9)'; g.lineWidth=10; g.stroke(); g.strokeStyle=FD_BLUE; g.lineWidth=6; g.stroke();
@@ -8179,7 +8214,7 @@ function fdMapPickCard(){
   el.innerHTML=h; el.style.display='block'; fdMapPickPos();
 }
 function fdMapPickPos(){ const p=FD.pick, el=$('fdPick'), v=FD.mv; if(!p||el.style.display==='none') return; pl=p.place&&fdPlaces().find(q=>q.id===p.place), m=pl&&fdMarkPos(pl), sx=m?m.x:(p.x-v.x)*v.ppm+FD.mw/2, sy=m?m.y:(p.z-v.z)*v.ppm+FD.mh/2; el.style.left=FDC.clamp(sx-el.offsetWidth/2,8,FD.mw-el.offsetWidth-8)+'px'; el.style.top=FDC.clamp(sy-el.offsetHeight-22,8,FD.mh-el.offsetHeight-8)+'px'; }
-function fdMapAct(a){ if(a==='race'){ const id=FD.pick&&FD.pick.race; FD.pick=null; if(id) fdRaceStart(id); return; }
+function fdMapAct(a){ if(a==='race'){ const id=FD.pick&&FD.pick.race; FD.pick=null; if(id){ if(AERO_RACES.some(r=>r.id===id)){ fdMapClose(); fdAeroTalk(id); } else fdRaceStart(id); } return; }
   const p=FD.pick; if(a==='x'||!p){ FD.pick=null; fdMapPickCard(); return; }
   if(a==='travel'){ if(p.place) fdTravel(p.place); return; }
   if(a==='rm'){ const o=p.mark; if(o.dest){ FD.dest=FD.stops.pop()||null; } else FD.stops.splice(o.i,1); FD.pick=null; fdMapPickCard(); if(FD.dest) fdPlan(); else fdRouteClear(); return; }
@@ -8213,7 +8248,7 @@ function fdMapDraw(){
     else { g.fillStyle='#222'; g.font='800 13px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(m.l,x,y+1); } });
   fdPlacesDraw(g);
   for(const q of fdTraps()) fdCamIcon(g,X(q.x),Y(q.z),11);
-  for(const m of fdRaceMarks()) fdFlag(g,X(m.x),Y(m.z),13);
+  for(const m of fdRaceMarks()) fdMarkIcon(g,m,X(m.x),Y(m.z),13);
   for(const J of fdJumps()) fdSignIcon(g,X(J.x),Y(J.z),11);
   for(const z of fdZones()){ g.beginPath(); z.pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1]))); g.strokeStyle='rgba(139,61,255,.85)'; g.lineWidth=4; g.stroke(); fdDriftIcon(g,X(z.pts[0][0]),Y(z.pts[0][1]),11); }
   // pending pick
