@@ -7903,7 +7903,7 @@ const AERO_RACES=[
     talk:[['Cole','James says if we race enough, flying cars happen by themselves.'],['Cole','I’ve raced 900 times. Any day now.']]},
   {id:'a6',name:'The Brighter Future',laps:0,tod:21,fog:[300,1700],sky:'Luminous night',skill:1.02,boss:true,lock:()=>!fdAeroOpen(),lockText:()=>'Beat the other five Aeros first ('+JM.won.filter(i=>i!=='a6').length+'/5)',
     pts:[[330,1230],[-430,1230],[-560,1370],[-560,1825],[0,1825],[0,1650],[-390,1650],[-390,1515],[290,1515],[290,1825],[560,1825],[560,1370],[430,1230]],
-    talk:[['James','You beat all five. You understand what that means? The future is now slightly behind schedule.'],['James','My Skyline runs on optimism and a very large turbo.'],['James','Beat me and she’s yours. Lose, and you have to say something hopeful.']]}];
+    duel:true,talk:[['James','You beat all five. You understand what that means? The future is now slightly behind schedule.'],['James','My Skyline runs on optimism and a very large turbo.'],['James','Beat me and she’s yours. Lose, and you have to say something hopeful.']]}];
 /* Every campaign part registers here. Its races then get map icons, the generic lock check and the admin "unlock all races" automatically:
    a locked race just needs  lock:()=>true-while-locked  (and optionally  lockText:()=>'why')  on its entry. */
 const FD_CAMPAIGNS=[{id:'aeros',name:'Part 1 · The Aeros',races:AERO_RACES}];
@@ -7929,30 +7929,127 @@ function fdAeroResult(R,pos,time){ const boss=FD.traffic.list[0], won=R.boss?!(b
   if(won&&!JM.won.includes(R.id)) JM.won.push(R.id);
   const unlock=won&&R.boss&&!JM.car; if(unlock) JM.car=true; saveJames();
   fdPanel('<div style="font-size:22px;font-weight:800">'+(won?'You win!':'The Aeros take it')+'</div><p>'+(won?AERO_WIN[R.id]:'“Don’t worry. Losing is just winning that hasn’t been upgraded yet.”')+'</p>'+(unlock?'<p style="font-size:18px">🚗 <b>Unlocked: James’ Nissan Skyline GT-R</b>. Pick it in the summit garage.</p>':'')+fdBtn('close','Drive')); }
+/* ---------------- rival drivers. Every rival is a real car on the same physics as yours, "pressing" the same four controls
+   (gas, brake, steer, handbrake is never needed) - so they slide, grip, bump and recover the way you do. */
+/* racing line: for each route point, a sideways offset that straightens the corners without leaving the asphalt */
+function fdRacingLine(W,P,room){
+  const N=P.X.length, lo=new Float32Array(N), hi=new Float32Array(N), O=new Float32Array(N), nx=new Float32Array(N), nz=new Float32Array(N);
+  const f0=W.floorAt(P.X[0],P.Z[0],8); let ly=f0?f0.h:-1.8;
+  for(let i=0;i<N;i++){ const a=(P.loop||i>0)?(i+N-1)%N:0, b=(P.loop||i<N-1)?(i+1)%N:N-1, tx=P.X[b]-P.X[a], tz=P.Z[b]-P.Z[a], l=Math.hypot(tx,tz)||1; nx[i]=-tz/l; nz[i]=tx/l;
+    const f=W.floorAt(P.X[i],P.Z[i],ly+3); if(f) ly=f.h;
+    const free=sd=>{ let ok=0; for(let d=1;d<=room+1.3;d+=.7){ const x=P.X[i]+nx[i]*d*sd, z=P.Z[i]+nz[i]*d*sd, g=W.floorAt(x,z,ly+1.5); if(!g||g.k!==0||Math.abs(g.h-ly)>.6) break;
+        const L=W.wallsNear(x,z); let hit=false; if(L) for(const w of L){ if(w.y1<ly+.45||w.y0>ly+1.45) continue; const sx=w.x1-w.x0, sz=w.z1-w.z0, t=FDC.clamp(((x-w.x0)*sx+(z-w.z0)*sz)/(sx*sx+sz*sz||1),0,1); if(Math.hypot(x-w.x0-sx*t,z-w.z0-sz*t)<.5){ hit=true; break; } } if(hit) break; ok=d; } return Math.max(0,Math.min(room,ok-1.3)); };
+    hi[i]=free(1); lo[i]=-free(-1); }
+  const X=Float32Array.from(P.X), Z=Float32Array.from(P.Z);
+  for(const step of [8,4,2,1]) for(let it=0;it<120;it++) for(let i=0;i<N;i++){ let a=i-step, b=i+step; if(P.loop){ a=(a+N)%N; b%=N; } else if(a<0||b>=N) continue;
+    const o=FDC.clamp(((X[a]+X[b])/2-P.X[i])*nx[i]+((Z[a]+Z[b])/2-P.Z[i])*nz[i],lo[i],hi[i]); O[i]+=(o-O[i])*.7; X[i]=P.X[i]+nx[i]*O[i]; Z[i]=P.Z[i]+nz[i]*O[i]; }
+  return {O,lo,hi,X,Z};
+}
+/* how fast each point of the line can be taken with this much grip, braking early enough for what comes next */
+function fdSpeedProfile(P,line,S,lat,decel){
+  const N=P.X.length, V=new Float32Array(N), X=line.X, Z=line.Z, at=i=>P.loop?((i%N)+N)%N:Math.max(0,Math.min(N-1,i));
+  for(let i=0;i<N;i++){ const a=at(i-3), b=at(i+3), h0=Math.atan2(X[i]-X[a],Z[i]-Z[a]), h1=Math.atan2(X[b]-X[i],Z[b]-Z[i]), turn=(a===i||b===i)?0:Math.abs(Math.atan2(Math.sin(h1-h0),Math.cos(h1-h0))),
+      arc=(Math.hypot(X[i]-X[a],Z[i]-Z[a])+Math.hypot(X[b]-X[i],Z[b]-Z[i]))/2; V[i]=Math.min(S.vcap*.97,Math.sqrt(lat*arc/Math.max(turn,1e-4))); }
+  for(let k=0;k<2;k++) for(let i=N-1;i>=0;i--){ if(!P.loop&&i===N-1) continue; const j=(i+1)%N, d=Math.hypot(X[j]-X[i],Z[j]-Z[i]); V[i]=Math.min(V[i],Math.sqrt(V[j]*V[j]+2*decel*d)); }
+  return V;
+}
+/* nearest route point, searched just around where the car last was, so a route that crosses itself can't confuse it */
+function fdAiTrack(P,n){
+  const N=P.X.length, x=n.c.x, z=n.c.z; let best=n.i, bd=1e12;
+  for(let d=-6;d<=14;d++){ let i=n.i+d; if(P.loop) i=(i+N)%N; else if(i<0||i>=N) continue; const e=(P.X[i]-x)**2+(P.Z[i]-z)**2; if(e<bd){ bd=e; best=i; } }
+  if(P.loop){ if(n.i>N*.75&&best<N*.25) n.lap++; else if(n.i<N*.25&&best>N*.75) n.lap--; }
+  n.i=best; const a=fdAt(P,P.S[best]), along=(x-P.X[best])*a.tx+(z-P.Z[best])*a.tz;
+  n.s=(P.loop?n.lap*P.len:0)+P.S[best]+along; n.off=-(x-P.X[best])*a.tz+(z-P.Z[best])*a.tx;
+}
+function fdAiPlace(W,P,n,s,off){
+  const a=fdAt(P,s), x=a.x-a.tz*off, z=a.z+a.tx*off, f=W.floorAt(x,z,(n.y||0)+2.5)||W.floorAt(x,z,8), h=f?f.h:-1.8, c=FDC.newCar(n.spec,x,z,Math.atan2(a.tx,a.tz));
+  c.y=c.yVis=h+n.spec.hover; n.c=c; n.i=a.i; n.lap=P.loop?Math.floor(s/P.len):0; n.stuck=0; n.steer=n.thr=n.brk=0; n.s=s; n.off=off; fdAiPose(n); n.was=null;
+}
+function fdAiPose(n){ const c=n.c; n.x=c.x; n.z=c.z; n.y=c.yVis; n.yaw=c.yaw; n.pitch=c.pitch; n.roll=c.roll; n.v=c.u; const sy=Math.sin(c.yaw), cy=Math.cos(c.yaw); n.vx=c.u*sy+c.v*cy; n.vz=c.u*cy-c.v*sy; }
+/* the driver: decide gas, brake and steering for one step */
+function fdAiDrive(W,race,n,others,dt){
+  const P=race.P, L=race.line0, c=n.c, S=c.S, N=P.X.length, u=c.u, au=Math.abs(u);
+  if(race.time<n.react) return {thr:0,brk:1,steer:0,hb:0};
+  const look=5+au*(n.boss?.3:.34), aim=fdAt(P,n.s+look), j=aim.i;
+  // ---- racecraft: go round slower cars if there is room, otherwise lift; don't turn into a car alongside
+  let line=L.O[j], want=0, limit=1e9;
+  for(const o of others){ if(o===n) continue; const ds=o.s-n.s; if(ds<-5||ds>8+au*.7) continue;
+    if(ds<5){ const gap=n.off-o.off; if(Math.abs(gap)<2.8) want=FDC.clamp(n.off+(gap<0?-1.6:1.6)-line,-5,5); continue; }
+    if(o.v>u+1||Math.abs(o.off-(line+want))>2.4) continue;
+    const room=[o.off-2.9,o.off+2.9].filter(t=>t>=L.lo[j]-.3&&t<=L.hi[j]+.3).sort((a,b)=>Math.abs(a-n.off)-Math.abs(b-n.off))[0];
+    if(room!==undefined) want=room-line; else limit=Math.min(limit,o.v+(ds-7)*.7); }
+  n.side+=FDC.clamp(want-n.side,-3.5*dt,3.5*dt);
+  const off=FDC.clamp(line+n.side,Math.min(L.lo[j],line),Math.max(L.hi[j],line));
+  // ---- steering: aim at a point further up the line
+  const dx=aim.x-aim.tz*off-c.x, dz=aim.z+aim.tx*off-c.z, al=Math.atan2(Math.sin(Math.atan2(dx,dz)-c.yaw),Math.cos(Math.atan2(dx,dz)-c.yaw)),
+    delta=Math.atan(2*S.L*Math.sin(al)/Math.max(3,Math.hypot(dx,dz)))*(1+.0016*u*u), lock=.56/Math.pow(1+(au/17)*(au/17),.55);
+  n.steer+=FDC.clamp(FDC.clamp(delta/lock,-1,1)-n.steer,-(n.boss?11:8)*dt,(n.boss?11:8)*dt);
+  // ---- pedals
+  let vt=Math.min(n.V[fdAt(P,n.s+au*(n.boss?.12:.18)).i],limit);
+  if(!n.boss) vt*=1+.03*Math.sin(race.time*.37+n.ph)+.035*Math.sin(n.s*.011+n.ph*2.3);   // good and bad corners
+  if(n.done) vt=Math.min(vt,11);
+  if(Math.abs(al)>.5) vt=Math.min(vt,12);
+  const err=vt-u, gas=err>0?FDC.clamp(err*.5+.4,0,1):err>-1?.2:0, stop=err<-1.2?FDC.clamp((-err-1)/(n.boss?3.5:5),0,1):0;
+  n.thr+=(gas-n.thr)*(1-Math.exp(-10*dt)); n.brk+=(stop-n.brk)*(1-Math.exp(-14*dt));
+  return {thr:stop>0||u<-.5?(u<-.5?1:0):n.thr,brk:u<-.5?0:n.brk,steer:n.steer,hb:0};
+}
+/* car-to-car contact, the same for everyone */
+function fdBump(a,b){
+  if(Math.abs(a.x-b.x)>8||Math.abs(a.z-b.z)>8||Math.abs(a.y-b.y)>2.4) return 0;
+  let hit=0;
+  for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){
+    const A=a.S.len*.3*i, B=b.S.len*.3*j, ax=a.x+Math.sin(a.yaw)*A, az=a.z+Math.cos(a.yaw)*A, bx=b.x+Math.sin(b.yaw)*B, bz=b.z+Math.cos(b.yaw)*B, dx=ax-bx, dz=az-bz, rr=(a.S.wid+b.S.wid)*.48, d2=dx*dx+dz*dz;
+    if(d2>=rr*rr) continue;
+    const d=Math.sqrt(d2)||1e-3, nx=dx/d, nz=dz/d, pen=rr-d, ma=a.S.m, mb=b.S.m, wa=mb/(ma+mb);
+    a.x+=nx*pen*wa; a.z+=nz*pen*wa; b.x-=nx*pen*(1-wa); b.z-=nz*pen*(1-wa);
+    const vel=c=>{ const s=Math.sin(c.yaw), k=Math.cos(c.yaw); return [c.u*s+c.v*k,c.u*k-c.v*s]; }, set=(c,v)=>{ const s=Math.sin(c.yaw), k=Math.cos(c.yaw); c.u=v[0]*s+v[1]*k; c.v=v[0]*k-v[1]*s; };
+    const va=vel(a), vb=vel(b), vn=(va[0]-vb[0])*nx+(va[1]-vb[1])*nz;
+    if(vn<0){ const J=-1.15*vn/(1/ma+1/mb); va[0]+=J*nx/ma; va[1]+=J*nz/ma; vb[0]-=J*nx/mb; vb[1]-=J*nz/mb; set(a,va); set(b,vb);
+      const px=bx+nx*b.S.wid*.48, pz=bz+nz*b.S.wid*.48; a.r+=((pz-a.z)*nx-(px-a.x)*nz)*J/a.S.Iz*.15; b.r-=((pz-b.z)*nx-(px-b.x)*nz)*J/b.S.Iz*.15; hit=Math.max(hit,-vn); a.shake=Math.max(a.shake,Math.min(.6,-vn/14)); b.shake=Math.max(b.shake,Math.min(.6,-vn/14)); }
+  }
+  return hit;
+}
+/* rival cars for one race. Crew and street rivals get your car's performance, scaled by how good they are. A boss drives their own
+   car - James his Skyline - never slower than yours, with the grip, braking and line of an expert */
+function fdRaceField(W,R,race,mine,ids){
+  const count=R.boss?1:12, T=FDC.makeTraffic(W,count), P=race.P;
+  race.line0=fdRacingLine(W,P,4.5);
+  T.list.forEach((n,i)=>{
+    const boss=!!R.boss, k=boss?1.08:i===0&&R.talk?R.skill:(R.skill||.9)*(.88+.12*((i*7)%12)/11);
+    let spec;
+    if(boss){ spec=FDC.makeSpec(ids[0],CAR_STATS[ids[0]],4.6,1.9); spec.P*=1.35; spec.mu*=1.1; spec.Flaunch*=1.2; for(const q of ['P','mu','Flaunch','vcap']) spec[q]=Math.max(spec[q],mine[q]); }
+    else { spec=Object.assign({},mine,{hover:0}); spec.P*=k; spec.Flaunch*=k; }
+    n.spec=spec; n.boss=boss; n.len=spec.len; n.done=0; n.side=0; n.ph=i*1.7; n.react=boss?.08:.1+((i*37)%10)*.035;
+    n.V=fdSpeedProfile(P,race.line0,spec,spec.mu*9.81*(boss?1.9:1.12*k*k),boss?15:9*k);
+  });
+  T.collide=function(c){ let hit=0; const L=this.list;
+    for(let i=0;i<L.length;i++){ hit=Math.max(hit,fdBump(c,L[i].c)); for(let j=i+1;j<L.length;j++) fdBump(L[i].c,L[j].c); }
+    return hit; };
+  T.update=function(dt){
+    if(race.count>0) return;
+    const others=this.list.concat({s:race.prog,off:race.off,v:FD.c.u});
+    for(const n of this.list){
+      const c=n.c; n.was={x:c.x,z:c.z,yaw:c.yaw,y:c.yVis};
+      FDC.stepCar(c,fdAiDrive(W,race,n,others,dt),dt,W); fdAiTrack(P,n); fdAiPose(n);
+      // beached, spun out for good, or in the water: back onto the line, like pressing R
+      const g=W.floorAt(c.x,c.z,c.y+1.2); n.stuck=(race.time>3&&Math.abs(c.u)<2)||Math.abs(n.off)>16?n.stuck+dt:0;
+      if(n.stuck>2.2||(g&&g.k===3&&!c.air&&!n.spec.hover)){ const s=n.s; fdAiPlace(W,P,n,s,race.line0.O[fdAt(P,s).i]); n.c.u=8; }
+      if(!n.done&&n.s-race.base>=P.total) n.done=race.time;
+    }
+  };
+  return T;
+}
 function fdRaceStart(id){ const R=fdFindRace(id); if(!R) return; if(fdRaceLocked(R)){ fdMsg('RACE LOCKED',2); return; } const P=fdRacePath(R), c=FD.c, S=c.S, W=FD.W; fdRaceEnd(); fdMapClose(); fdRouteDrop();
   const put=(n,s,off)=>{ const a=fdAt(P,s), f=W.floorAt(a.x,a.z,n.y+2.5); n.x=a.x-a.tz*off; n.z=a.z+a.tx*off; n.yaw=Math.atan2(a.tx,a.tz); if(f) n.y=f.h; };
   const lat=S.mu*9.81*.95, V=[]; for(let i=0;i<P.X.length;i++){ const s=P.S[i], a=fdAt(P,s-10), b=fdAt(P,s+10), turn=Math.abs(Math.atan2(a.tx*b.tz-a.tz*b.tx,a.tx*b.tx+a.tz*b.tz)); V.push(Math.min(S.vcap*.95,Math.sqrt(lat*20/Math.max(turn,1e-3)))); }
   for(let k=0;k<3;k++){ const W0=V.slice(); for(let i=0;i<V.length;i++){ const a=W0[(i+V.length-1)%V.length], b=W0[(i+1)%V.length]; V[i]=Math.min(W0[i],(a+2*W0[i]+b)/4+0*1); } }   // round off the corner speeds
   for(let k=0;k<2;k++) for(let i=V.length-1;i>=0;i--){ const j=(i+1)%V.length; if(!P.loop&&j===0) continue; V[i]=Math.min(V[i],Math.sqrt(V[j]*V[j]+2*6.5*4)); }
-  const T=FDC.makeTraffic(W,12), base=P.loop?0:96;   // room for the grid behind the line
-  T.list.forEach((n,i)=>{ n.s=base-8-((i/2)|0)*8; n.off=i%2?3.8:-3.8; n.v=0; n.y=-1.8; n.skill=R.boss&&i===0?1.04:(i===0&&R.talk)?R.skill:(R.skill||.9)*(.87+.13*((i*7)%12)/11); n.mode=0; n.done=0; n.vt=0; n.a=0; n.ov=0; n.pitch=0; n.roll=0; n.ph=i*1.7; n.bias=((i*53)%7-3)*.7; n.react=.05+((i*37)%10)*.035; put(n,n.s,n.off); });
-  const race=FD.race={R,P,base,count:3.99,time:0,cp:0,miss:0,step:P.total/Math.round(P.total/170),tod:FD.tod,fog:[FD.scene.fog.near,FD.scene.fog.far],put};
-  race.ncp=Math.round(P.total/170); FD.traffic=T; race.V=V; race.pi=-1; race.ids=fdRivalIds(R); race.need=[...new Set(race.ids)]; race.up=0; race.wait=0; race.need.forEach(id=>{ try{ lazyEnsure(id); }catch(e){} });
-  const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)), crs=(s0,s1)=>{ const a=fdAt(P,s0), b=fdAt(P,s1); return a.tx*b.tz-a.tz*b.tx; };
-  T.update=function(dt){ if(race.count>0) return;
-    for(const n of this.list){ if(n.mode){ n.mode=0; const a0=fdAt(P,n.s); n.off=FDC.clamp(-(n.x-a0.x)*a0.tz+(n.z-a0.z)*a0.tx,-6,6); n.v*=.7; }
-      const a=fdAt(P,n.s), yaw0=n.yaw;
-      if(race.time<n.react){ n.vx=n.vz=0; continue; }   // each driver reacts to the lights a little differently
-      const vg=n.done?0:V[a.i]*n.skill*(1+.012*Math.sin(race.time*.37+n.ph)+.045*Math.sin(n.s*.011+n.ph*2.3));   // each driver is better in different corners, so the pack spreads out n.vt+=(vg-n.vt)*Math.min(1,dt*3);   // the target speed eases, it never snaps
-      const acc=Math.min(S.Flaunch/S.m,S.P/(S.m*Math.max(n.v,4)))*n.skill-.6*S.cda*n.v*n.v/S.m;
-      let vt=n.vt, side=FDC.clamp(crs(n.s+10,n.s+36)*6,-3,3)+n.bias;   // take the inside of the corner, plus a personal lane
-      for(const o of [...this.list,{s:race.prog,off:race.off,v:Math.abs(c.u),me:1}]){ const gap=o.s-n.s; if(o===n||gap<=0||gap>14||Math.abs(o.off-n.off)>2.4) continue; side=o.off>0?o.off-4:o.off+4; if(gap<8) vt=Math.min(vt,o.v+(gap-5)); }
-      n.ov+=((FDC.clamp(side,-6,6)-n.off)*5-n.ov*3.4)*dt; n.ov=FDC.clamp(n.ov,-3,3); n.off+=(n.ov+Math.sin(race.time*.8+n.ph*1.9)*.25)*dt;   // springy sideways motion with a little wander
-      const want=FDC.clamp(vt-n.v,-7.5*dt,acc*dt)/dt; n.a+=(want-n.a)*Math.min(1,dt*6); n.v=Math.max(0,n.v+n.a*dt); n.s+=n.v*dt; if(n.s-base>=P.total) n.done=n.done||race.time;
-      put(n,n.s,n.off); const tgt=n.yaw-Math.atan2(n.ov,Math.max(n.v,3)), dy=wrap(tgt-yaw0); n.yaw=yaw0+dy*Math.min(1,dt*6);   // the nose follows the road with a little lag, like a real car
-      const k=Math.min(1,dt*6); n.pitch+=(FDC.clamp(n.a*.0028,-.03,.03)-n.pitch)*k; n.roll+=(FDC.clamp(dy/dt*n.v*.0032,-.05,.05)-n.roll)*k;
-      n.vx=Math.sin(n.yaw)*n.v; n.vz=Math.cos(n.yaw)*n.v; } };
-  fdRaceTraffic(); race.prog=base-8-6*8; race.off=0; race.grid=race.prog; fdRaceWarp(race.grid,0);
+  const base=P.loop?0:96;   // room for the grid behind the line
+  const race=FD.race={R,P,base,count:3.99,time:0,cp:0,miss:0,step:P.total/Math.round(P.total/170),tod:FD.tod,fog:[FD.scene.fog.near,FD.scene.fog.far]};
+  race.ncp=Math.round(P.total/170); race.V=V; race.pi=-1; race.ids=R.boss?[AERO_CARS[R.id]]:fdRivalIds(R); race.need=[...new Set(race.ids)]; race.up=0; race.wait=0; race.need.forEach(id=>{ try{ lazyEnsure(id); }catch(e){} });
+  const T=fdRaceField(W,R,race,S,race.ids); FD.traffic=T;
+  T.list.forEach((n,i)=>{ n.y=-1.8; fdAiPlace(W,P,n,base-8-((i/2)|0)*8,i%2?3.8:-3.8); });
+  fdRaceTraffic(); race.grid=R.boss?base-8:base-8-6*8; race.gridOff=R.boss?3.8:0; race.prog=race.grid; race.off=race.gridOff; fdRaceWarp(race.grid,race.gridOff);
   const mat=o=>new THREE.MeshBasicMaterial({color:0x35e06a,transparent:true,opacity:o,side:THREE.DoubleSide,depthWrite:false});
   race.gates=[.45,.15].map(o=>{ const m=new THREE.Mesh(new THREE.CylinderGeometry(11,11,5,28,1,true),mat(o)); FD.scene.add(m); return m; });
   { const NL=56, g=new THREE.BufferGeometry(), idx=[]; for(let k=0;k<NL;k++){ const a=2*k; idx.push(a,a+1,a+2,a+1,a+3,a+2); }   // the driving line: a ribbon on the road ahead, aqua where you can push, yellow then red where the corner needs braking
@@ -7983,14 +8080,14 @@ function fdRaceTick(dt){ const r=FD.race, c=FD.c; if(!r) return; const P=r.P;
   r.gates.forEach((m,i)=>{ const p=i?after:next; m.visible=r.cp+1+i<=r.ncp; m.position.set(p.x,c.y+1.5,p.z); });
   r.prog=gs(r.cp+1)-dist(next); { const a=fdAt(P,r.prog); r.off=-(c.x-a.x)*a.tz+(c.z-a.z)*a.tx; }
   fdRaceLine(r,c);
-  if(!r.up){ r.wait+=dt; if(r.need.every(lazyReady)||r.wait>15){ r.up=1; fdRaceTraffic(); } else { fdRaceWarp(r.grid,0); fdRaceHud('LOADING RIVAL CARS…'); return; } }   // wait for the rivals' real car models
-  if(r.count>0){ r.count-=dt; fdRaceWarp(r.grid,0); fdRaceHud(r.count>1?String(Math.floor(r.count)):'GO!'); return; }
+  if(!r.up){ r.wait+=dt; if(r.need.every(lazyReady)||r.wait>15){ r.up=1; fdRaceTraffic(); } else { fdRaceWarp(r.grid,r.gridOff); fdRaceHud('LOADING RIVAL CARS…'); return; } }   // wait for the rivals' real car models
+  if(r.count>0){ r.count-=dt; fdRaceWarp(r.grid,r.gridOff); fdRaceHud(r.count>1?String(Math.floor(r.count)):'GO!'); return; }
   if(r.end){ r.end-=dt; if(r.end<=0) fdRaceEnd(); return; }
   r.time+=dt; const pos=1+FD.traffic.list.filter(n=>n.done||n.s>r.prog).length;
-  if(dist(next)<15){ r.cp++; r.miss=0; if(r.cp>=r.ncp){ r.end=r.R.talk?2.5:7; const t=r.time.toFixed(2); fdRaceHud('FINISHED '+pos+' / 13 · '+t+' s'); if(r.R.talk) fdAeroResult(r.R,pos,r.time); return; } }
+  if(dist(next)<15){ r.cp++; r.miss=0; if(r.cp>=r.ncp){ r.end=r.R.talk?2.5:7; const t=r.time.toFixed(2); fdRaceHud('FINISHED '+pos+' / '+(FD.traffic.list.length+1)+' · '+t+' s'); if(r.R.talk) fdAeroResult(r.R,pos,r.time); return; } }
   if(!r.miss&&((r.cp+2<=r.ncp&&dist(after)<22)||dist(next)>r.step+90)) r.miss=5;
   if(r.miss){ r.miss-=dt; if(r.miss<=0){ r.miss=0; fdRaceWarp(gs(r.cp),0); } }
-  fdRaceHud(r.miss?'MISSED CHECKPOINT · RESET IN '+Math.ceil(r.miss):'POS '+pos+'/13 · '+(P.loop?'LAP '+Math.min(r.R.laps,1+Math.floor(r.cp*r.step/P.len))+'/'+r.R.laps+' · ':'')+'C '+r.cp+'/'+r.ncp+' · '+r.time.toFixed(1)); }
+  fdRaceHud(r.miss?'MISSED CHECKPOINT · RESET IN '+Math.ceil(r.miss):'POS '+pos+'/'+(FD.traffic.list.length+1)+' · '+(P.loop?'LAP '+Math.min(r.R.laps,1+Math.floor(r.cp*r.step/P.len))+'/'+r.R.laps+' · ':'')+'C '+r.cp+'/'+r.ncp+' · '+r.time.toFixed(1)); }
 function fdFlag(g,x,y,r){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle='#1fae4f'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke(); g.fillStyle='#fff'; for(let i=0;i<4;i++) for(let j=0;j<3;j++) if((i+j)%2===0) g.fillRect(-6+i*3,-4.5+j*3,3,3); g.restore(); }
 function fdAeroIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); const k=g.createRadialGradient(-4,-5,1,0,0,12); if(st===1){ k.addColorStop(0,'#fff'); k.addColorStop(1,'#9aa7ae'); } else { k.addColorStop(0,'#fff'); k.addColorStop(.35,'#8fe3ff'); k.addColorStop(.75,'#1f9ed8'); k.addColorStop(1,'#3fbf5a'); }
   g.fillStyle=k; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke(); g.fillStyle='rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(-3.5,-5,4.5,2.4,-.5,0,7); g.fill();
@@ -8063,7 +8160,7 @@ function fdFrame(rawDt){
   // engine audio from the highway engine model (silent when sound is off)
   try{ time+=dt; speed=Math.abs(c.u); thrS=FD.thr; engineTick(dt); }catch(e){} speed=c.u;
   // --- NPCs
-  { const L=FD.traffic.list; for(let i=0;i<L.length;i++){ const t=L[i], g=FD.npcMeshes[i]; g.visible=i<FD.traffic.active; if(!g.visible) continue; g.position.set(t.x,t.y,t.z); g.rotation.set(-t.pitch,t.yaw,t.roll||0,'YXZ'); const cw=g.userData.cw; if(cw){ const sp=t.v||0; for(let q=0;q<cw.length;q++){ const w=cw[q]; w.angle+=sp/w.r*dt; w.sp.rotation.x=w.angle; } } } }
+  { const L=FD.traffic.list; for(let i=0;i<L.length;i++){ const t=L[i], g=FD.npcMeshes[i]; g.visible=i<FD.traffic.active; if(!g.visible) continue; const q0=t.was, al=q0&&Math.hypot(q0.x-t.x,q0.z-t.z)<3?FDC.clamp(FD.acc/FD_DT,0,1):1; if(al<1) g.position.set(FDC.lerp(q0.x,t.x,al),FDC.lerp(q0.y,t.y,al),FDC.lerp(q0.z,t.z,al)); else g.position.set(t.x,t.y,t.z); g.rotation.set(-t.pitch,al<1?q0.yaw+FDC.angDiff(t.yaw,q0.yaw)*al:t.yaw,t.roll||0,'YXZ'); const cw=g.userData.cw; if(cw){ const sp=t.v||0; for(let q=0;q<cw.length;q++){ const w=cw[q]; w.angle+=sp/w.r*dt; w.sp.rotation.x=w.angle; } } } }
   fdDayNight(dt); fdClockTick(); fdLightsTick(c,(FD.brk>.1&&Math.abs(c.u)>.5)?1:0);
   // --- shadows / sky follow
   { W.refY=c.y-S.hover; const gy=W.groundH(c.x,c.z); FD.blob.position.set(c.x,gy+.03,c.z); FD.blob.rotation.y=c.yaw; const air=Math.max(0,c.y-gy-S.hover), sz=1+air*.06; FD.blob.scale.set(S.wid*1.55*sz,1,S.len*1.35*sz); FD.blob.material.opacity=.6*Math.max(.15,1-air*.12); }
