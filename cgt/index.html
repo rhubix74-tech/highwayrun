@@ -7821,7 +7821,7 @@ function fdGarageTick(){ const el=fdGarageUI(), near=fdNearGarage(); if(!near) F
   el.firstChild.textContent=FD.garMenu?'Summit garage':'Press 3 to enter the garage'; el.querySelectorAll('button').forEach(b=>b.style.display=FD.garMenu?'':'none'); }
 addEventListener('keydown',e=>{ if(!FD.on) return; 
   if((e.code==='Digit3'||e.code==='Numpad3')&&!e.repeat&&fdNearGarage()){ FD.garMenu=!FD.garMenu; FD.k={}; e.preventDefault(); e.stopImmediatePropagation(); return; } if(e.ctrlKey||e.metaKey||e.altKey||/^F\d+$/.test(e.code)) return; e.stopImmediatePropagation(); if(FD_PREVENT[e.code]) e.preventDefault();
-  if(e.repeat) return; if(FD.mapOpen){ fdMapKey(e.code); return; } FD.k[e.code]=true; if(e.code==='KeyE'){ fdMapOpen(); return; }
+  if(e.repeat) return; if(FD.mapOpen){ fdMapKey(e.code); return; } FD.k[e.code]=true; if(e.code==='KeyE'){ fdMapOpen(); return; } if(e.code==='Digit4'||e.code==='Numpad4'){ fdRaceKey(); return; }
   if(e.code==='Escape'||e.code==='Backspace') fdExit(); else if(e.code==='KeyC') FD.view=(FD.view+1)%3; else if(e.code==='KeyR') fdReset(); else if(e.code==='KeyM') toggleEngine(); else if(e.code==='KeyT') toggleRadio(); else if(e.code==='KeyN') skipTrack(); else if(e.code==='KeyV') fdCycleDist(); else if(e.code==='KeyH') fdSkipTime(); else if(e.code==='KeyP') fdCycleWeather(); },true);
 addEventListener('keyup',e=>{ if(!FD.on) return; FD.k[e.code]=false; e.stopImmediatePropagation(); },true);
 addEventListener('blur',()=>{ FD.k={}; });
@@ -7879,7 +7879,7 @@ function fdDensityTick(rawDt){ const p=FD.perf; if(!p||rawDt>.25) return;   // l
 /* ---------------- speed traps: pass the camera, earn 1 cent per km/h, keep a top five for each */
 const FD_TRAPS=[['coast_n','North Shore',320,-238],['coast_s','South Shore',0,615],['main_ave','Downtown Drive',80,344],['west','West Loop',-890,-300],
   ['bridge_n','North Bridge',240,-500],['ring','North District Ring',430,-1425],['bridge_s','Glitz Bridge',0,900],['ave','Glitz Avenue',0,1900],
-  ['speed_w','West Speedway',-560,1700],['speed_s','South Speedway',150,2170],['diag','The Diagonal',215,1465],['ridge','Pine Ridge Pass',null,null]];
+  ['speed_w','West Speedway',-560,1700],['speed_s','South Speedway',150,2170],['monza','Monza Back Straight',450,-2247],['diag','The Diagonal',215,1465],['ridge','Pine Ridge Pass',null,null]];
 function fdTrapScores(){ try{ return JSON.parse(localStorage.getItem('cgt_traps'))||{}; }catch(e){ return {}; } }
 function fdCamIcon(g,x,y,r){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle='#ff9f1a'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke();
   g.fillStyle='#fff'; g.fillRect(-7,-3.5,14,9); g.fillRect(-3.5,-6,7,3); g.fillStyle='#222'; g.beginPath(); g.arc(0,1,3,0,7); g.fill(); g.restore(); }
@@ -7965,7 +7965,9 @@ function fdJumpCard(id){ const J=FDC.ISLE.JUMPS.find(q=>q.id===id), list=fdJumpS
   return '<b>'+J.name+' danger sign</b><span>'+J.stars.map((m,i)=>'★'.repeat(i+1)+' '+m+' m').join(' · ')+'<br>'+(list.length?list.map((e,i)=>(i+1)+'. '+e.pts+' PTS · '+e.m+' m · '+String(e.car).replace(/</g,'&lt;')+' · '+e.d).join('<br>'):'No jumps yet. Hit the ramp flat out.')+'</span><div><button data-a="dest">Set destination</button><button data-a="x" class="g">✕</button></div>'; }
 /* ---------------- campaign races: set sky, grid of 12 rivals, ordered checkpoints (miss one: 5 s to go back, then you are reset) */
 const FD_RACES=[{id:'ring',name:'North Ring Circuit',laps:2,tod:21.5,fog:[300,1700],rain:false,sky:'Clear night'},
-  {id:'cross',name:'Glitzside Crosstown',laps:0,tod:17.8,fog:[60,650],rain:true,sky:'Rainy dusk'}];
+  {id:'cross',name:'Glitzside Crosstown',laps:0,tod:17.8,fog:[60,650],rain:true,sky:'Rainy dusk'},
+  /* two laps of Monza's Grand Prix circuit (not part of the campaign): start straight, both chicanes, the Lesmos, Ascari, the Parabolica */
+  {id:'monza',name:'Monza Grand Prix',laps:2,tod:15,fog:[600,2600],rain:false,sky:'Italian afternoon',monza:true,pts:[[171,-1983],[40,-1981],[-60,-1980],[-120,-1979],[-180,-1977],[-288,-1977],[-300,-1979],[-324,-1978],[-366,-1980],[-485,-1990],[-496,-1986],[-509,-1973],[-515,-1971],[-596,-1989],[-608,-1987],[-626,-1972],[-637,-1966],[-787,-1966],[-816,-1971],[-840,-1970],[-864,-1973],[-910,-1984],[-950,-1998],[-992,-2022],[-1021,-2043],[-1052,-2071],[-1086,-2112],[-1108,-2148],[-1130,-2198],[-1198,-2545],[-1214,-2651],[-1216,-2656],[-1220,-2661],[-1226,-2663],[-1249,-2667],[-1254,-2670],[-1262,-2679],[-1372,-2919],[-1377,-2948],[-1375,-2966],[-1368,-2989],[-1356,-3010],[-1338,-3026],[-1318,-3038],[-1295,-3044],[-1142,-3074],[-1106,-3075],[-1082,-3071],[-1065,-3065],[-1050,-3056],[-1027,-3036],[-983,-2972],[-873,-2822],[-823,-2755],[-786,-2715],[-358,-2330],[-331,-2307],[-321,-2301],[-309,-2300],[-256,-2310],[-238,-2310],[-220,-2307],[-203,-2301],[-183,-2288],[-174,-2280],[-155,-2257],[-150,-2253],[-132,-2251],[-7,-2250],[11,-2247],[71,-2250],[845,-2244],[863,-2242],[880,-2238],[900,-2225],[912,-2211],[918,-2201],[923,-2190],[926,-2172],[925,-2149],[919,-2125],[913,-2109],[900,-2088],[879,-2067],[836,-2035],[809,-2022],[757,-2008],[737,-1996],[725,-1993],[665,-1991],[635,-1991],[624,-1993],[613,-1989],[421,-1983]]}];
 function fdRacePath(R){ if(R.path) return R.path; let P, loop=R.laps>0;
   if(loop&&!R.pts) P=FDC.DIST.ring;
   else { const C=R.pts||[[-330,2170],[0,2170],[0,1825],[560,1825],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,1650],[0,1650]]; P=loop?[]:[C[0]];
@@ -8367,7 +8369,7 @@ function fdRaceStart(id){ const R=fdFindRace(id); if(!R) return; if(fdRaceLocked
   race.ncp=Math.round(P.total/170); race.V=V; race.pi=-1; race.ids=R.boss?[AERO_CARS[R.id]||COW_CARS[R.id]||MAD_CARS[R.id]]:R.showcase?[]:fdRivalIds(R); race.need=[...new Set(race.ids)]; race.up=0; race.wait=0; race.need.forEach(id=>{ try{ lazyEnsure(id); }catch(e){} });
   const T=R.showcase?{list:[],active:0,update(){},collide(){ return 0; }}:fdRaceField(W,R,race,S,race.ids); FD.traffic=T;
   if(R.showcase){ race.show=fdShowStart(race,S); race.count=5.99; }
-  T.list.forEach((n,i)=>{ n.y=-1.8; fdAiPlace(W,P,n,base-8-((i/2)|0)*8,i%2?3.8:-3.8); });
+  { const a=fdAt(P,base), g=W.floorAt(a.x,a.z,8), gy=g?g.h:-1.8; T.list.forEach((n,i)=>{ n.y=gy; fdAiPlace(W,P,n,base-8-((i/2)|0)*8,i%2?3.8:-3.8); }); }
   fdRaceTraffic(); race.grid=R.showcase?base:R.boss?base-8:base-8-6*8; race.gridOff=R.boss?3.8:0; race.prog=race.grid; race.off=race.gridOff; fdRaceWarp(race.grid,race.gridOff);
   const mat=o=>new THREE.MeshBasicMaterial({color:0x35e06a,transparent:true,opacity:o,side:THREE.DoubleSide,depthWrite:false});
   race.gates=[.45,.15].map(o=>{ const m=new THREE.Mesh(new THREE.CylinderGeometry(11,11,5,28,1,true),mat(o)); FD.scene.add(m); return m; });
@@ -8376,7 +8378,9 @@ function fdRaceStart(id){ const R=fdFindRace(id); if(!R) return; if(fdRaceLocked
     const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:1,depthWrite:false,side:THREE.DoubleSide,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})); m.frustumCulled=false; m.renderOrder=6; m.userData.NL=NL; FD.scene.add(m); race.line=m; }
   FD_WX.k=FD_WX.drop=R.rain?.9:0; FD.todKey=null; if(R.rain) fdRainSoundInit();   // each race has its own weather
   fdMsg(R.name.toUpperCase()+' · '+R.sky.toUpperCase(),2); }
-function fdRaceWarp(s,off){ const c=FD.c, W=FD.W, a=fdAt(FD.race.P,s); c.x=a.x-a.tz*off; c.z=a.z+a.tx*off; c.yaw=Math.atan2(a.tx,a.tz); const f=W.floorAt(c.x,c.z,8); W.refY=f?f.h:-1.8; c.u=c.v=c.r=0; c.vy=0; c.air=false; c.dm=0; c.y=c.yVis=W.refY+c.S.hover; FD.was=null; FD.safe=[]; FD.camYInit=false; FD.race.last={x:c.x,z:c.z}; }
+/* Monza climbs above the height the city races search from, and dips under the old banking, so follow the road round to know its height at each point */
+function fdPathY(P,W){ if(P.YW!==W){ let y=(W.floorAt(P.X[0],P.Z[0],8)||{h:4}).h; P.Y=P.X.map((x,i)=>{ const f=W.floorAt(x,P.Z[i],y+1.5); if(f) y=f.h; return y; }); P.YW=W; } return P.Y; }
+function fdRaceWarp(s,off){ const c=FD.c, W=FD.W, a=fdAt(FD.race.P,s); c.x=a.x-a.tz*off; c.z=a.z+a.tx*off; c.yaw=Math.atan2(a.tx,a.tz); const f=W.floorAt(c.x,c.z,FD.race.R.monza?fdPathY(FD.race.P,W)[a.i]+1.5:8); W.refY=f?f.h:-1.8; c.u=c.v=c.r=0; c.vy=0; c.air=false; c.dm=0; c.y=c.yVis=W.refY+c.S.hover; FD.was=null; FD.safe=[]; FD.camYInit=false; FD.race.last={x:c.x,z:c.z}; }
 function fdRaceEnd(){ const r=FD.race; if(!r) return; FD.race=null; fdShowEnd(r); for(const m of [...(r.gates||[]),r.line]) if(m){ FD.scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
   FD.scene.fog.near=r.fog[0]; FD.scene.fog.far=r.fog[1]; FD.tod=r.tod; FD.clockKey=null; fdRaceHud('');
   FD.traffic=FDC.makeTraffic(FD.W,FD_DENSITY[gfxMode][1]); FD.traffic.init(FD.c.x,FD.c.z); fdRaceTraffic(); }
@@ -8413,17 +8417,19 @@ function fdAeroIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10);
   g.fillStyle=k; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke(); g.fillStyle='rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(-3.5,-5,4.5,2.4,-.5,0,7); g.fill();
   g.fillStyle=st===1?'#566':'#075a7e'; g.font='800 11px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(st===1?'🔒':st===2?'✓':'A',0,1.5); g.restore(); }
 const fdAeroState=R=>fdRaceLocked(R)?1:JM.won.includes(R.id)?2:0;
-function fdRaceMarks(){ return fdAllRaces().map(R=>{ const P=fdRacePath(R), a=fdAt(P,R.mark!==undefined?R.mark:P.loop?0:96); return {R,x:a.x,z:a.z}; }); }   // R.mark: metres along the route, to keep markers from stacking
+function fdRaceMarks(){ return fdAllRaces().filter(R=>!R.monza||MZ.root).map(R=>{ const P=fdRacePath(R), a=fdAt(P,R.mark!==undefined?R.mark:P.loop?0:96); return {R,x:a.x,z:a.z}; }); }   // R.mark: metres along the route, to keep markers from stacking
 function fdCowIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle=st===1?'#8d8580':'#8b1e1e'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke();
   g.fillStyle=st===1?'#ddd':'#f4d58a'; g.beginPath(); for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, q=i%2?3.4:8.2; i?g.lineTo(Math.cos(a)*q,Math.sin(a)*q):g.moveTo(Math.cos(a)*q,Math.sin(a)*q); } g.closePath(); g.fill();   // sheriff's star
   if(st===2){ g.fillStyle='#1fae4f'; g.beginPath(); g.arc(7,7,4.6,0,7); g.fill(); g.stroke(); g.fillStyle='#fff'; g.font='800 7px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('✓',7,7.3); } g.restore(); }
 const fdMarkIcon=(g,m,x,y,r)=>m.R.crew==='mad'?fdMadIcon(g,x,y,r,fdAeroState(m.R)):m.R.crew==='cow'?fdCowIcon(g,x,y,r,fdAeroState(m.R)):m.R.plane?fdCargoIcon(g,x,y,r,fdAeroState(m.R)):m.R.showcase?fdShowIcon(g,x,y,r,fdAeroState(m.R)):m.R.talk?fdAeroIcon(g,x,y,r,fdAeroState(m.R)):fdFlag(g,x,y,r);
+const fdRaceGo=locked=>(locked?'':'<span>Drive to the marker and press 4</span>')+'<div>'+(locked?'':'<button data-a="dest">Set route</button>')+'<button data-a="x" class="g">✕</button></div>';
 function fdRaceCard(id){ const R=fdFindRace(id);
-  if(R.showcase){ const st=fdAeroState(R); return '<b>'+(R.plane?'📦 ':'🇮🇹 ')+R.name+(st===2?' ✓':'')+'</b><span>Showcase · You vs '+(R.plane?'the Cargo Plane · North District':'the Frecce Tricolori')+' · '+R.sky+(st===1?' · '+R.lockText():'')+'</span><div>'+(st===1?'':'<button data-a="race" data-id="'+id+'">Start showcase</button>')+'<button data-a="x" class="g">✕</button></div>'; }
-  if(R.talk){ const st=fdAeroState(R); return '<b>'+fdCrew(R).icon+' '+R.name+(st===2?' ✓':'')+'</b><span>'+fdCrew(R).name+' · '+(R.laps?R.laps+' lap'+(R.laps>1?'s':''):'Sprint')+' · '+R.sky+' · '+(st===1?'Locked · '+(R.lockText?R.lockText():''):'12 rivals'+(R.boss?' · '+fdCrew(R).boss+' waits at the front':''))+'</span><div>'+(st===1?'':'<button data-a="race" data-id="'+id+'">Talk &amp; race</button>')+'<button data-a="x" class="g">✕</button></div>'; }
-  return '<b>'+R.name+'</b><span>'+(R.laps?'Circuit · '+R.laps+' laps':'Point to point')+' · '+R.sky+' · 12 rivals</span><div><button data-a="race" data-id="'+id+'">Start race</button><button data-a="x" class="g">✕</button></div>'; }
-addEventListener('keydown',e=>{ if(!FD.on||FD.mapOpen||e.repeat||(e.code!=='Digit4'&&e.code!=='Numpad4')) return; if(FD.race){ fdRaceEnd(); fdMsg('RACE ABANDONED',2); return; }
-  const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); if(m){ if(m.R.talk) fdAeroTalk(m.R.id); else fdRaceStart(m.R.id); } },true);
+  if(R.showcase){ const st=fdAeroState(R); return '<b>'+(R.plane?'📦 ':'🇮🇹 ')+R.name+(st===2?' ✓':'')+'</b><span>Showcase · You vs '+(R.plane?'the Cargo Plane · North District':'the Frecce Tricolori')+' · '+R.sky+(st===1?' · '+R.lockText():'')+'</span>'+fdRaceGo(st===1); }
+  if(R.talk){ const st=fdAeroState(R); return '<b>'+fdCrew(R).icon+' '+R.name+(st===2?' ✓':'')+'</b><span>'+fdCrew(R).name+' · '+(R.laps?R.laps+' lap'+(R.laps>1?'s':''):'Sprint')+' · '+R.sky+' · '+(st===1?'Locked · '+(R.lockText?R.lockText():''):'12 rivals'+(R.boss?' · '+fdCrew(R).boss+' waits at the front':''))+'</span>'+fdRaceGo(st===1); }
+  return '<b>'+R.name+'</b><span>'+(R.laps?'Circuit · '+R.laps+' laps':'Point to point')+' · '+R.sky+' · 12 rivals</span>'+fdRaceGo(false); }
+/* races only start by driving up to the marker and pressing 4 (called from the free drive key handler, which keeps the key to itself) */
+function fdRaceKey(){ if(FD.race){ fdRaceEnd(); fdMsg('RACE ABANDONED',2); return; }
+  const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); if(m){ if(m.R.talk) fdAeroTalk(m.R.id); else fdRaceStart(m.R.id); } }
 /* ---------------- free drive admin panel (only while in free drive, only in admin mode) */
 const ADM_BTN='margin:4px 4px 0 0;padding:7px 12px;border:1px solid rgba(255,255,255,.3);border-radius:10px;cursor:pointer;font:700 12px system-ui;color:#fff;background:rgba(255,255,255,.12)';
 const admB=(a,t)=>'<button type="button" data-adm="'+a+'" style="'+ADM_BTN+'">'+t+'</button>';
@@ -8669,7 +8675,7 @@ function fdMapPickCard(){
   el.innerHTML=h; el.style.display='block'; fdMapPickPos();
 }
 function fdMapPickPos(){ const p=FD.pick, el=$('fdPick'), v=FD.mv; if(!p||el.style.display==='none') return; pl=p.place&&fdPlaces().find(q=>q.id===p.place), m=pl&&fdMarkPos(pl), sx=m?m.x:(p.x-v.x)*v.ppm+FD.mw/2, sy=m?m.y:(p.z-v.z)*v.ppm+FD.mh/2; el.style.left=FDC.clamp(sx-el.offsetWidth/2,8,FD.mw-el.offsetWidth-8)+'px'; el.style.top=FDC.clamp(sy-el.offsetHeight-22,8,FD.mh-el.offsetHeight-8)+'px'; }
-function fdMapAct(a){ if(a==='race'){ const id=FD.pick&&FD.pick.race; FD.pick=null; if(id){ if((fdFindRace(id)||{}).talk){ fdMapClose(); fdAeroTalk(id); } else fdRaceStart(id); } return; }
+function fdMapAct(a){
   const p=FD.pick; if(a==='x'||!p){ FD.pick=null; fdMapPickCard(); return; }
   if(a==='travel'){ if(p.place) fdTravel(p.place); return; }
   if(a==='rm'){ const o=p.mark; if(o.dest){ FD.dest=FD.stops.pop()||null; } else FD.stops.splice(o.i,1); FD.pick=null; fdMapPickCard(); if(FD.dest) fdPlan(); else fdRouteClear(); return; }
