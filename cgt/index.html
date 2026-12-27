@@ -9595,7 +9595,7 @@ function lbSubmit(){ clearTimeout(_subT); _subT=setTimeout(async()=>{
   await lbApi('/submit',{id:prof.id,token:prof.token,earned:stats.earned,miles:+stats.miles.toFixed(3),best:stats.best,bestCar:stats.bestCar||'gt'});
 },800); }
 // hooks: every cash gain adds to the lifetime total; every finished run adds miles and updates the best score
-{ const _ac=addCash; addCash=function(c){ if(isBetaCar()) return; _ac(c); if(c>0&&!ADMIN){ stats.earned+=c; saveStats(); lbSubmit(); } };
+{ const _ac=addCash; addCash=function(c){ if(isBetaCar()) return 0; const r=_ac(c); if(r>0&&!ADMIN){ stats.earned+=r; saveStats(); lbSubmit(); } return r; };   // pass the paid amount back (280Z multiplies it) so the exit screen doesn't show +NaN
   const _rr=recordRun; recordRun=function(){ if(isBetaCar()) return []; const nb=_rr(); if(!ADMIN){ stats.miles+=Math.max(0,miles); if(Math.floor(score)>stats.best){ stats.best=Math.floor(score); stats.bestCar=CS.sel; } saveStats(); lbSubmit(); } return nb; }; }
 // --- username prompt (first launch / new save) and first-run tutorial
 const lbShowName=on=>{ $('lbName').classList.toggle('show',on); window.__lbModal=on?'name':($('lb').classList.contains('show')?'lb':undefined); if(on) setTimeout(()=>$('lbIn').focus(),50); };
