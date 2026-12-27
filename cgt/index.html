@@ -6382,6 +6382,14 @@ function stepCar(c,inp,dt,W,dyn){
     if(wLow>0){ const rk=u*Math.tan(delta)/S.L; r+=(rk-r)*wLow*(1-Math.exp(-14*dt)); v*=Math.exp(-wLow*9*dt); }
     if(Math.abs(u)<.04&&drive===0&&Math.abs(Math.sin(c.pitchT))<.02&&brk>0) u=0; }
   else r*=Math.exp(-.15*dt);
+  /* drift mode: flick in with the handbrake, steer to set the angle and line, throttle holds it. Lift off or counter-steer to catch it */
+  { const st=inp.steer;
+    if(inp.hb>.5&&u>10&&Math.abs(st)>.2&&!c.air){ if(!c.dm) c.dv=Math.hypot(u,v)+2; c.dm=Math.sign(st); c.dOff=0; }
+    if(c.dm){ const dm=c.dm; let V=Math.hypot(u,v); c.dOff=(inp.thr<.1||st*dm<-.8)?c.dOff+dt:0;
+      if(c.dOff>.45||V<8||u<=0||c.air||inp.brk>.6) c.dm=0;
+      else { const beta=Math.atan2(v,u), bT=-dm*(.48+.28*st*dm), nb=beta+(bT-beta)*(1-Math.exp(-4*dt)), wp=(st*.55+dm*.28)*Math.min(1,22/V);
+        V=Math.hypot(c.u,c.v)+((inp.thr*4-2.6-inp.brk*9-(inp.hb>.5?3:0))*dt); V=clamp(V,0,c.dv);
+        u=V*Math.cos(nb); v=V*Math.sin(nb); r=wp-(nb-beta)/dt; c.delta=clamp(nb*.9,-.55,.55); c.hbT=.8; } } }
   if(!(isFinite(u)&&isFinite(v)&&isFinite(r))){ u=v=r=0; }
   c.axs+=(FX/S.m-c.axs)*(1-Math.exp(-9*dt)); c.ays+=((FY/S.m)-c.ays)*(1-Math.exp(-9*dt));
   c.drift=Math.abs(c.beta)>.2&&au>8?1:0; c.slip=clamp(Math.max(Math.abs(c.alF),Math.abs(c.alR))/.2,0,1)*(au>3?1:0)*(c.air?0:1);
@@ -6456,11 +6464,15 @@ function makeTraffic(W,count){
     n.mode=0; n.t=0; n.off=LANE; n.v=n.cruise*.6; n.w=0; n.idle=0; n.wait=0; n.ghost=0; pose(n); };
   const pose=n=>{ n.route.at(n.s,tmp2); const fx=tmp2.tx*n.dir, fz=tmp2.tz*n.dir;
     n.x=tmp2.x-fz*n.off; n.z=tmp2.z+fx*n.off; n.yaw=Math.atan2(fx,fz); n.y=tmp2.h+.05; n.pitch=Math.atan(tmp2.slope*n.dir); n.vx=fx*n.v; n.vz=fz*n.v; n.w=0; };
-  const API={list,
-    init(px,pz){ list.forEach(n=>{ n.x=1e9; }); list.forEach((n,i)=>place(n,px,pz,28,i<10?130:320)); },
+  const API={list, active:count,
+    init(px,pz){ list.forEach(n=>{ n.x=1e9; }); list.forEach((n,i)=>{ if(i<this.active) place(n,px,pz,28,i<10?130:320); }); },
+    /* grow or shrink one car at a time, never where the player can see it happen up close */
+    setActive(k,px,pz){ k=Math.max(0,Math.min(list.length,k));
+      while(this.active<k){ const n=list[this.active++]; place(n,px,pz,150,320); }
+      while(this.active>k){ const n=list[this.active-1]; if(Math.hypot(n.x-px,n.z-pz)<120) break; n.x=1e9; this.active--; } },
     respawn(n,px,pz){ place(n,px,pz,150,320); },
     update(dt,pl){
-      for(let i=0;i<list.length;i++){ const n=list[i];
+      for(let i=0;i<this.active;i++){ const n=list[i];
         if(n.mode===0){
           n.route.at(n.s,tmp); const h0=Math.atan2(tmp.tx*n.dir,tmp.tz*n.dir); n.route.at(n.s+n.dir*14,tmp); const bend=Math.abs(angDiff(Math.atan2(tmp.tx*n.dir,tmp.tz*n.dir),h0));
           let vt=Math.min(n.cruise,Math.max(5,n.cruise*(1-bend*.9)));
@@ -6471,7 +6483,7 @@ function makeTraffic(W,count){
               n.want=(inLane&&!inPass&&pl.u<n.cruise*.6)?PASS:LANE;
               if(Math.abs(left)<2.3&&ahead>0){ gap=ahead; vlead=Math.max(0,pl.u); } }
             else n.want=LANE; }
-          if(n.ghost>0) n.ghost-=dt; else for(let j=0;j<list.length;j++){ const o=list[j]; if(o===n||Math.abs(o.x-n.x)>40||Math.abs(o.z-n.z)>40||Math.abs(o.y-n.y)>3) continue;
+          if(n.ghost>0) n.ghost-=dt; else for(let j=0;j<this.active;j++){ const o=list[j]; if(o===n||Math.abs(o.x-n.x)>40||Math.abs(o.z-n.z)>40||Math.abs(o.y-n.y)>3) continue;
             const dx=o.x-n.x, dz=o.z-n.z, ahead=dx*fx+dz*fz, left=dx*fz-dz*fx, same=Math.cos(o.yaw-n.yaw);
             if(ahead<=0||Math.abs(left)>2.3) continue; if(same<.3&&!(o.mode===1||(o.id<n.id&&ahead<14))) continue;   // oncoming cars are in their own lane; at crossings the higher number gives way
             if(ahead<gap){ gap=ahead; vlead=same>.3?o.v:0; } }
@@ -6489,7 +6501,7 @@ function makeTraffic(W,count){
         if(pl){ const dx=n.x-pl.x, dz=n.z-pl.z; if(dx*dx+dz*dz>360*360) API.respawn(n,pl.x,pl.z); } } },
     /* player vs NPC contacts (3-circle bodies, impulse resolution) */
     collide(c){ const S=c.S; carCircles(c,_cc); let any=0;
-      for(let i=0;i<list.length;i++){ const n=list[i]; if(Math.abs(n.x-c.x)>9||Math.abs(n.z-c.z)>9) continue; if(Math.abs((n.y)-(c.y))>2.4) continue;
+      for(let i=0;i<this.active;i++){ const n=list[i]; if(Math.abs(n.x-c.x)>9||Math.abs(n.z-c.z)>9) continue; if(Math.abs((n.y)-(c.y))>2.4) continue;
         const sy=Math.sin(n.yaw), cy=Math.cos(n.yaw);
         for(let a=0;a<3;a++) for(let b=0;b<3;b++){ const ax=_cc[a*3], az=_cc[a*3+1], ar=_cc[a*3+2], o=CIRC[b]*n.len, bx=n.x+sy*o, bz=n.z+cy*o, br=n.rr, dx=ax-bx, dz=az-bz, rr=ar+br, d2=dx*dx+dz*dz;
           if(d2<rr*rr){ const d=Math.sqrt(d2)||1e-3, nx=dx/d, nz=dz/d, pen=rr-d, px=bx+nx*br, pz=bz+nz*br;
@@ -7405,7 +7417,7 @@ function fdStart(){
   const sp=window.__fdBack||FD.W.spawn(); window.__fdBack=null; FD.c=FDC.newCar(S,sp.x,sp.z,sp.yaw); FD.W.refY=sp.y; FD.c.y=FD.c.yVis=FD.W.groundH(sp.x,sp.z)+S.hover; FD.safe=[]; FD.safeT=0; FD.camYInit=false;
   FD.camYaw=sp.yaw; FD.camY=1.4; FD.was=null; FD.drag=null; FD.onIsle=false; FD.helpT=12; FD.steerIn=0; FD.thr=0; FD.brk=0; FD.acc=0; FD.k={}; FD.view=0; FD.t=0; FD.msg=''; FD.fov=60;
   fdMapClose(); fdRouteDrop(); fdMapPanel();
-  FD.traffic=FDC.makeTraffic(FD.W,42); FD.traffic.init(sp.x,sp.z); fdClearNpcMeshes(); FD.traffic.list.forEach(n=>FD.npcMeshes.push(fdMakeNpcMesh(n)));
+  FD.traffic=FDC.makeTraffic(FD.W,FD_DENSITY[gfxMode][1]); FD.perf={t:0,n:0,hold:0}; FD.traffic.init(sp.x,sp.z); fdClearNpcMeshes(); FD.traffic.list.forEach(n=>FD.npcMeshes.push(fdMakeNpcMesh(n)));
   FD.scene.add(car); car.visible=true;
   // daylight car: lamps off (the highway frame() restores night lighting when we leave)
   carLights.spots.forEach(s=>s.intensity=0); carLights.tails.forEach(p=>p.intensity=0); carLights.beams.forEach(b=>{ b.material.uniforms.uOn.value=0; });
@@ -7673,7 +7685,7 @@ function fdInTheWay(data,cityN){
 }
 /* stop the car at a spot in the current world */
 function fdPlace(x,y,z,yaw){
-  const c=FD.c, W=FD.W; fdMapClose(); fdRouteDrop(); fdMapPanel();
+  const c=FD.c, W=FD.W; fdMapClose(); fdRouteDrop(); fdMapPanel(); c.dm=0; FD.dz=null;
   c.x=x; c.z=z; c.yaw=yaw; c.u=c.v=c.r=0; c.vy=0; c.air=false; c.delta=0; c.alF=c.alR=0; c.pitch=c.roll=c.pitchV=c.rollV=0;
   W.refY=y; c.y=c.yVis=W.groundH(x,z)+c.S.hover;
   FD.was=null; FD.k={}; FD.safe=[]; FD.safeT=0; FD.stuckT=0; FD.lostT=0; FD.steerIn=0; FD.thr=0; FD.brk=0; FD.acc=0; FD.drag=null; FD.look=0; FD.camYInit=false; FD.camY=1.4; FD.garMenu=false;
@@ -7732,9 +7744,81 @@ function fdPuff(x,y,z,kind,vx,vz,sz){ const s=FD.puffs[FD.puffI++%FD.puffs.lengt
 function fdPuffsTick(dt){ for(const s of FD.puffs){ if(!s.visible) continue; const u=s.userData; u.life+=dt; if(u.life>=u.max){ s.visible=false; continue; } const k=u.life/u.max; s.position.x+=u.vx*dt; s.position.y+=u.vy*dt*(1-k); s.position.z+=u.vz*dt; s.scale.setScalar(u.s0*(1+k*2.6)); s.material.opacity=u.a0*(1-k)*(1-k); } }
 
 /* ---------- per-frame ---------- */
+/* adaptive traffic: [fewest, most] cars for each graphics mode, steered by the measured frame rate */
+const FD_DENSITY={low:[8,20],medium:[12,32],high:[16,42],ultra:[20,56]};
+function fdDensityTick(rawDt){ const p=FD.perf; if(!p||rawDt>.25) return;   // long stalls (tab switches, loading) don't count
+  p.t+=rawDt; p.n++; if(p.t<3) return; const fps=p.n/p.t, T=FD.traffic, [lo,hi]=FD_DENSITY[gfxMode]; p.t=0; p.n=0;
+  if(p.hold>0) p.hold--;
+  if(fps<42&&T.active>lo){ T.setActive(Math.max(lo,T.active-4),FD.c.x,FD.c.z); p.hold=6; }
+  else if(fps>55&&T.active<hi&&!p.hold) T.setActive(Math.min(hi,T.active+2),FD.c.x,FD.c.z); }
+/* ---------------- speed traps: pass the camera, earn 1 cent per km/h, keep a top five for each */
+const FD_TRAPS=[['coast_n','North Shore',320,-238],['coast_s','South Shore',0,615],['main_ave','Downtown Drive',80,344],['west','West Loop',-890,-300],
+  ['bridge_n','North Bridge',240,-500],['ring','North District Ring',430,-1425],['bridge_s','Glitz Bridge',0,900],['ave','Glitz Avenue',0,1900],
+  ['speed_w','West Speedway',-560,1700],['speed_s','South Speedway',150,2170],['diag','The Diagonal',215,1465],['ridge','Pine Ridge Pass',null,null]];
+function fdTrapScores(){ try{ return JSON.parse(localStorage.getItem('cgt_traps'))||{}; }catch(e){ return {}; } }
+function fdCamIcon(g,x,y,r){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle='#ff9f1a'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke();
+  g.fillStyle='#fff'; g.fillRect(-7,-3.5,14,9); g.fillRect(-3.5,-6,7,3); g.fillStyle='#222'; g.beginPath(); g.arc(0,1,3,0,7); g.fill(); g.restore(); }
+/* put each trap on the nearest real road, once per loaded world, with a floating camera over it */
+function fdTraps(){ const W=FD.W; if(FD.trapW===W) return FD.traps; FD.trapW=W; FD.traps=[];
+  const cv=document.createElement('canvas'); cv.width=cv.height=64; fdCamIcon(cv.getContext('2d'),32,32,28);
+  const mat=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),fog:false});
+  for(const [id,name,x,z] of FD_TRAPS){ let at=null;
+    if(x===null) at=W.extraRoads.find(p=>p.x>1000&&p.y>18);
+    else for(let r=0;r<=60&&!at;r+=3) for(let i=0;i<16&&!at;i++){ const px=x+r*Math.cos(i*Math.PI/8), pz=z+r*Math.sin(i*Math.PI/8), f=W.floorAt(px,pz,14); if(f&&f.k===0) at={x:px,y:f.h,z:pz}; }
+    if(!at) continue; const t={id,name,x:at.x,y:at.y,z:at.z,last:1e9,done:false,wait:0}; FD.traps.push(t);
+    const sp=new THREE.Sprite(mat); sp.position.set(t.x,t.y+7,t.z); sp.scale.set(2.6,2.6,1); FD.scene.add(sp); }
+  return FD.traps; }
+function fdTrapTick(dt){ const c=FD.c;
+  for(const t of fdTraps()){ t.wait-=dt; const d=Math.hypot(c.x-t.x,c.z-t.z);
+    if(d>22||Math.abs(c.y-t.y)>5){ t.done=false; t.last=1e9; continue; }
+    if(!t.done&&t.wait<=0&&d>t.last){ const kph=Math.round(Math.abs(c.u)*3.6);   // just passed the closest point
+      if(kph>=30){ t.done=true; t.wait=20; addCash(kph);
+        const all=fdTrapScores(), list=all[t.id]||[], best=!list.length||kph>list[0].kph, car=(CARS.find(v=>v.id===CS.sel)||{}).name||CS.sel;
+        list.push({kph,car,d:new Date().toLocaleDateString()}); list.sort((a,b)=>b.kph-a.kph); all[t.id]=list.slice(0,5); try{ store.set('cgt_traps',JSON.stringify(all)); }catch(e){}
+        fdMsg(t.name.toUpperCase()+' · '+kph+' KPH · +$'+(kph/100).toFixed(2)+(best?' · NEW BEST':''),3); } }
+    t.last=d; } }
+function fdTrapCard(id){ const t=FD.traps.find(q=>q.id===id), list=fdTrapScores()[id]||[];
+  return '<b>'+t.name+' speed trap</b><span>'+(list.length?list.map((e,i)=>(i+1)+'. '+e.kph+' KPH · '+String(e.car).replace(/</g,'&lt;')+' · '+e.d).join('<br>'):'No runs yet. Drive past at speed.')+'</span><div><button data-a="dest">Set destination</button><button data-a="x" class="g">✕</button></div>'; }
+/* ---------------- drift zones: enter at either end, follow the road to the other. 1 cent per 10 points */
+function fdZoneList(W){ const line=(id,name,P)=>{ const pts=[]; for(let i=0;i<P.length-1;i++){ const a=P[i], b=P[i+1], n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/6)||1; for(let j=0;j<n;j++) pts.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]); } pts.push(P[P.length-1]); return {id,name,pts,len:pts.length*6}; };
+  const ring=a=>{ const k=.87*(1+.07*Math.sin(3*a+.4)+.05*Math.sin(5*a+2))/Math.hypot(Math.cos(a)/470,Math.sin(a)/390); return [430+k*Math.cos(a),-1100+k*Math.sin(a)]; };
+  const Z=[line('east','East Ring Sweep',[...Array(25)].map((_,i)=>ring(-.7+i*.07))),
+    line('circus','Circus Spin',[...Array(25)].map((_,i)=>{ const a=i/24*4.7; return [300+55*Math.cos(a),-1180+55*Math.sin(a)]; })),
+    line('glitz_se','Neon Corner',[[220,2170],[430,2170],[500,2135],[545,2085],[560,2030],[560,1860]]),
+    line('glitz_nw','Uptown Hook',[[-560,1500],[-560,1370],[-545,1315],[-500,1265],[-430,1230],[-240,1230]])];
+  const hill=W.extraRoads.filter(p=>p.x>1000&&p.y>6&&p.y<30); if(hill.length>10) Z.push(line('ridge','Ridge Run',hill.map(p=>[p.x,p.z])));
+  return Z; }
+function fdDriftIcon(g,x,y,r){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle='#8b3dff'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke();
+  for(const o of [-3,3]){ g.beginPath(); g.moveTo(o-3,7); g.bezierCurveTo(o+6,3,o-6,-2,o+3,-7); g.stroke(); } g.restore(); }
+function fdZones(){ const W=FD.W; if(FD.zoneW===W) return FD.zones; FD.zoneW=W; FD.zones=fdZoneList(W); FD.dz=null;
+  const cv=document.createElement('canvas'); cv.width=cv.height=64; fdDriftIcon(cv.getContext('2d'),32,32,28); const mat=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),fog:false});
+  for(const z of FD.zones) for(const p of [z.pts[0],z.pts[z.pts.length-1]]){ const f=W.floorAt(p[0],p[1],z.id==='ridge'?45:14), sp=new THREE.Sprite(mat); sp.position.set(p[0],(f?f.h:0)+6,p[1]); sp.scale.set(2.6,2.6,1); FD.scene.add(sp); }
+  return FD.zones; }
+function fdDriftScores(){ try{ return JSON.parse(localStorage.getItem('cgt_drift'))||{}; }catch(e){ return {}; } }
+const fdStars=(z,p)=>[8,18,30].filter(k=>p>=z.len*k).length;
+function fdDriftHud(t){ let el=document.getElementById('fdDriftHud'); if(!el){ el=document.createElement('div'); el.id='fdDriftHud'; el.style.cssText='position:absolute;left:50%;top:16%;transform:translateX(-50%);color:#fff;font:800 22px system-ui,sans-serif;text-shadow:0 2px 6px #000;white-space:nowrap;text-align:center'; document.getElementById('fdRoot').appendChild(el); }
+  el.textContent=t||''; }
+function fdDriftTick(dt){ const c=FD.c, Z=fdZones(), near=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]), at=[c.x,c.z], V=Math.hypot(c.u,c.v); let d=FD.dz; FD.dzWait=(FD.dzWait||0)-dt;
+  if(!d){ if(FD.dzWait>0||V<8) return; for(const z of Z){ const a=z.pts[0], b=z.pts[z.pts.length-1], end=near(at,a)<14?0:near(at,b)<14?1:-1; if(end<0) continue;
+      const P=end?z.pts.slice().reverse():z.pts, vx=c.u*Math.sin(c.yaw)+c.v*Math.cos(c.yaw), vz=c.u*Math.cos(c.yaw)-c.v*Math.sin(c.yaw); if(vx*(P[3][0]-P[0][0])+vz*(P[3][1]-P[0][1])<=0) continue;
+      FD.dz={z,P,i:0,pts:0,time:0,V}; fdMsg('DRIFT ZONE · '+z.name.toUpperCase(),2); break; } return; }
+  let best=d.i, bd=1e9; for(let i=Math.max(0,d.i-6);i<Math.min(d.P.length,d.i+10);i++){ const e=near(at,d.P[i]); if(e<bd){ bd=e; best=i; } } d.i=best;
+  if(bd>24){ FD.dz=null; FD.dzWait=2; fdDriftHud(''); fdMsg('LEFT THE DRIFT ZONE',2); return; }
+  const beta=Math.abs(Math.atan2(c.v,Math.max(.1,c.u))), crash=V<d.V-3; d.V=V; if(crash) d.time=0;
+  const on=beta>.17&&V>8&&c.u>0&&!c.air; d.time=on?d.time+dt:Math.max(0,d.time-dt*3); const mult=1+Math.min(4,Math.floor(d.time/2))*.25;
+  if(on) d.pts+=Math.min(60,beta*57.3)*V*dt*mult;
+  fdDriftHud(Math.round(d.pts).toLocaleString()+' PTS  ×'+mult+'  '+'★'.repeat(fdStars(d.z,d.pts)));
+  if(d.i<d.P.length-2) return;
+  const pts=Math.round(d.pts), cents=Math.floor(pts/10), z=d.z; FD.dz=null; FD.dzWait=4; fdDriftHud(''); addCash(cents);
+  const all=fdDriftScores(), list=all[z.id]||[], best1=pts>0&&(!list.length||pts>list[0].pts);
+  if(pts>0){ list.push({pts,car:(CARS.find(v=>v.id===CS.sel)||{}).name||CS.sel,d:new Date().toLocaleDateString()}); list.sort((a,b)=>b.pts-a.pts); all[z.id]=list.slice(0,5); try{ store.set('cgt_drift',JSON.stringify(all)); }catch(e){} }
+  fdMsg(z.name.toUpperCase()+' · '+pts.toLocaleString()+' PTS '+'★'.repeat(fdStars(z,pts))+' · +$'+(cents/100).toFixed(2)+(best1?' · NEW BEST':''),3.5); }
+function fdZoneCard(id){ const z=FD.zones.find(q=>q.id===id), list=fdDriftScores()[id]||[];
+  return '<b>'+z.name+' drift zone</b><span>'+[1,2,3].map((n,i)=>'★'.repeat(n)+' '+(z.len*[8,18,30][i]).toLocaleString()).join(' · ')+'<br>'+(list.length?list.map((e,i)=>(i+1)+'. '+e.pts.toLocaleString()+' PTS · '+String(e.car).replace(/</g,'&lt;')+' · '+e.d).join('<br>'):'No runs yet. Flick in with the handbrake.')+'</span><div><button data-a="dest">Set destination</button><button data-a="x" class="g">✕</button></div>'; }
 function fdFrame(rawDt){
   if(FD.on&&FD.c) fdGarageTick();
   if(FD.mapOpen){ fdPausedFrame(rawDt); return; }
+  if(FD.on&&FD.c&&FD.traffic){ fdDensityTick(rawDt); fdTrapTick(Math.min(rawDt,.05)); fdDriftTick(Math.min(rawDt,.05)); }
   const dt=Math.min(rawDt,.05), c=FD.c, W=FD.W, S=c.S, k=FD.k; FD.t+=dt;
   const pad=fdPad();
   // --- input shaping
@@ -7767,7 +7851,7 @@ function fdFrame(rawDt){
   // engine audio from the highway engine model (silent when sound is off)
   try{ time+=dt; speed=Math.abs(c.u); thrS=FD.thr; engineTick(dt); }catch(e){} speed=c.u;
   // --- NPCs
-  { const L=FD.traffic.list; for(let i=0;i<L.length;i++){ const t=L[i], g=FD.npcMeshes[i]; g.position.set(t.x,t.y,t.z); g.rotation.set(-t.pitch,t.yaw,0,'YXZ'); } }
+  { const L=FD.traffic.list; for(let i=0;i<L.length;i++){ const t=L[i], g=FD.npcMeshes[i]; g.visible=i<FD.traffic.active; if(!g.visible) continue; g.position.set(t.x,t.y,t.z); g.rotation.set(-t.pitch,t.yaw,0,'YXZ'); } }
   fdDayNight(dt); fdClockTick(); fdLightsTick(c,(FD.brk>.1&&Math.abs(c.u)>.5)?1:0);
   // --- shadows / sky follow
   { W.refY=c.y-S.hover; const gy=W.groundH(c.x,c.z); FD.blob.position.set(c.x,gy+.03,c.z); FD.blob.rotation.y=c.yaw; const air=Math.max(0,c.y-gy-S.hover), sz=1+air*.06; FD.blob.scale.set(S.wid*1.55*sz,1,S.len*1.35*sz); FD.blob.material.opacity=.6*Math.max(.15,1-air*.12); }
@@ -7804,7 +7888,9 @@ function fdMinimap(){
   const ix=-sc*ca*mpp, iy=-sa*sc*mpp, jx=sc*sa*mpp, jy=-sc*ca*mpp, e=cx+sc*ca*(c.x+W.HALF)-sc*sa*(c.z+W.HALF), f=cy+sc*sa*(c.x+W.HALF)+sc*ca*(c.z+W.HALF);
   g.setTransform(ix,iy,jx,jy,e,f); g.imageSmoothingEnabled=true; g.drawImage(FD.mapBg,0,0); g.setTransform(1,0,0,1,0,0);
   const toS=(x,z)=>{ const dx=x-c.x, dz=z-c.z; return [cx-sc*(dx*ca-dz*sa)*1, cy-sc*(dx*sa+dz*ca)*1]; };
-  const L=FD.traffic.list; g.fillStyle='#ffd24d'; for(let i=0;i<L.length;i++){ const p=toS(L[i].x,L[i].z); g.beginPath(); g.arc(p[0],p[1],3.2,0,7); g.fill(); }
+  const L=FD.traffic.list; g.fillStyle='#ffd24d'; for(let i=0;i<FD.traffic.active;i++){ const p=toS(L[i].x,L[i].z); g.beginPath(); g.arc(p[0],p[1],3.2,0,7); g.fill(); }
+  for(const z of fdZones()){ const p=toS(z.pts[0][0],z.pts[0][1]); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdDriftIcon(g,p[0],p[1],8); }
+  for(const q of fdTraps()){ const p=toS(q.x,q.z); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdCamIcon(g,p[0],p[1],8); }
   { const t=FD.rt; if(t){ const r=t.r, i0=Math.max(0,t.i-10), i1=Math.min(r.n-1,t.i+140); g.lineJoin='round'; g.lineCap='round'; g.beginPath(); for(let i=i0;i<=i1;i++){ const p=toS(r.X[i],r.Z[i]); i===i0?g.moveTo(p[0],p[1]):g.lineTo(p[0],p[1]); }
       g.strokeStyle='rgba(6,14,28,.9)'; g.lineWidth=10; g.stroke(); g.strokeStyle=FD_BLUE; g.lineWidth=6; g.stroke();
       const R=S/2-16; r.stops.forEach((sp,k)=>{ let p=toS(sp.x,sp.z), dx=p[0]-cx, dy=p[1]-cy, d=Math.hypot(dx,dy), far=d>R; if(far){ p=[cx+dx/d*R,cy+dy/d*R]; } g.fillStyle=k===r.stops.length-1?'#ff4a3a':'#ffd24d'; g.strokeStyle='#fff'; g.lineWidth=3; g.beginPath(); g.arc(p[0],p[1],far?9:11,0,7); g.fill(); g.stroke(); }); } }
@@ -7921,6 +8007,8 @@ function fdMapClick(px,py){
   // clicking an existing stop / destination offers to remove it
   const all=[...FD.stops.map((p,i)=>({p,i,dest:false})),...(FD.dest?[{p:FD.dest,i:FD.stops.length,dest:true}]:[])];
   for(const o of all){ if(Math.hypot((o.p.x-wx)*v.ppm,(o.p.z-wz)*v.ppm)<16){ FD.pick={x:o.p.x,z:o.p.z,mark:o}; fdMapPickCard(); return; } }
+  for(const q of fdTraps()){ if(Math.hypot((q.x-wx)*v.ppm,(q.z-wz)*v.ppm)<16){ FD.pick={x:q.x,z:q.z,trap:q.id}; fdMapPickCard(); return; } }
+  for(const z of fdZones()){ const p=z.pts[0]; if(Math.hypot((p[0]-wx)*v.ppm,(p[1]-wz)*v.ppm)<16){ FD.pick={x:p[0],z:p[1],zone:z.id}; fdMapPickCard(); return; } }
   for(const pl of fdPlaces()){ const m=fdMarkPos(pl); if(Math.hypot(px-m.x,py-m.y)<20){ FD.pick={x:pl.p.x,z:pl.p.z,place:pl.id}; fdMapPickCard(); return; } }
   if(!N||!N.ready){ fdMapNote('Still reading the roads - try again in a second',true); return; }
   const n=N.snap(wx,wz,null,FD.carNode>=0?N.comp[FD.carNode]:N.bigComp,70);
@@ -7931,7 +8019,9 @@ function fdMapPickCard(){
   const p=FD.pick, el=$('fdPick'), c=FD.c, v=FD.mv; if(!p){ el.style.display='none'; return; }
   const crow=Math.hypot(p.x-c.x,p.z-c.z); let h;
   const pl=p.place&&fdPlaces().find(q=>q.id===p.place);
-  if(pl) h='<b>'+pl.title+'</b><span>'+pl.area+' · '+fdDist(crow)+' away</span><div><button data-a="travel">Fast travel</button><button data-a="x" class="g">✕</button></div>';
+  if(p.trap) h=fdTrapCard(p.trap);
+  else if(p.zone) h=fdZoneCard(p.zone);
+  else if(pl) h='<b>'+pl.title+'</b><span>'+pl.area+' · '+fdDist(crow)+' away</span><div><button data-a="travel">Fast travel</button><button data-a="x" class="g">✕</button></div>';
   else if(p.mark){ const o=p.mark; h='<b>'+(o.dest?'Destination':'Stop '+(o.i+1))+'</b><span>'+fdDist(crow)+' away</span><div><button data-a="rm">Remove</button><button data-a="x" class="g">Close</button></div>'; }
   else if(p.bad) h='<b>No road here</b><span>Pick a spot on or near a road</span><div><button data-a="x" class="g">Close</button></div>';
   else h='<b>Road spot</b><span>'+fdDist(crow)+' away (straight line)</span><div><button data-a="dest">Set destination</button>'+(FD.dest?'<button data-a="stop" class="g">Add stop</button>':'')+'<button data-a="x" class="g">✕</button></div>';
@@ -7971,8 +8061,10 @@ function fdMapDraw(){
     if(m.d){ g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.moveTo(x-3,y+6); g.lineTo(x-3,y-6); g.stroke(); g.fillStyle='#fff'; g.beginPath(); g.moveTo(x-3,y-6); g.lineTo(x+6,y-3); g.lineTo(x-3,y); g.closePath(); g.fill(); }
     else { g.fillStyle='#222'; g.font='800 13px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(m.l,x,y+1); } });
   fdPlacesDraw(g);
+  for(const q of fdTraps()) fdCamIcon(g,X(q.x),Y(q.z),11);
+  for(const z of fdZones()){ g.beginPath(); z.pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1]))); g.strokeStyle='rgba(139,61,255,.85)'; g.lineWidth=4; g.stroke(); fdDriftIcon(g,X(z.pts[0][0]),Y(z.pts[0][1]),11); }
   // pending pick
-  if(FD.pick&&!FD.pick.mark&&!FD.pick.place){ const x=X(FD.pick.x), y=Y(FD.pick.z), k=(Math.sin(performance.now()/260)+1)/2; g.strokeStyle=FD.pick.bad?'#ff6a5a':'#fff'; g.lineWidth=2.5; g.beginPath(); g.arc(x,y,9+k*5,0,7); g.stroke(); g.beginPath(); g.moveTo(x-17,y); g.lineTo(x-5,y); g.moveTo(x+5,y); g.lineTo(x+17,y); g.moveTo(x,y-17); g.lineTo(x,y-5); g.moveTo(x,y+5); g.lineTo(x,y+17); g.stroke(); }
+  if(FD.pick&&!FD.pick.mark&&!FD.pick.place&&!FD.pick.trap&&!FD.pick.zone){ const x=X(FD.pick.x), y=Y(FD.pick.z), k=(Math.sin(performance.now()/260)+1)/2; g.strokeStyle=FD.pick.bad?'#ff6a5a':'#fff'; g.lineWidth=2.5; g.beginPath(); g.arc(x,y,9+k*5,0,7); g.stroke(); g.beginPath(); g.moveTo(x-17,y); g.lineTo(x-5,y); g.moveTo(x+5,y); g.lineTo(x+17,y); g.moveTo(x,y-17); g.lineTo(x,y-5); g.moveTo(x,y+5); g.lineTo(x,y+17); g.stroke(); }
   // car
   { const x=X(c.x), y=Y(c.z); g.save(); g.translate(x,y); g.rotate(Math.PI-c.yaw); g.fillStyle='#fff'; g.strokeStyle='#e5322d'; g.lineWidth=3; g.beginPath(); g.moveTo(0,-13); g.lineTo(9,11); g.lineTo(0,6); g.lineTo(-9,11); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   // compass + scale bar
