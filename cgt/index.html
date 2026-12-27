@@ -8414,6 +8414,66 @@ const CREWS={six:{name:SIX,who:SIX,icon:'6',boss:'Darius',liv:SIX_LIV,bossCol:0x
   cow:{name:'Red Cowboys',who:'Red Cowboys',icon:'🤠',boss:'Harvey',liv:COW_LIV,bossCol:0x07070a,lose:'The Cowboys ride off',loseLine:'“Better luck next sundown, partner.”'},
   mad:{name:'Mad Theatrics',who:'Mad Theatrics',icon:'🎭',boss:'Maddie',liv:MAD_LIV,bossCol:0x3a040c,lose:'The Theatrics take a bow',loseLine:'“Weep not! Or do. Do, actually. Weeping suits you, and we have SUCH a lovely spotlight for it.”'}};
 const FD_CAMPAIGNS=[{id:'aeros',name:'Part 1 · The Aeros',races:AERO_RACES},{id:'euro',name:'Showcases',races:SHOW_RACES},{id:'cow',name:'Part 2 · Red Cowboys',races:COW_RACES},{id:'mad',name:'Part 3 · Mad Theatrics',races:MAD_RACES},{id:'graf',name:'Part 4 · Graffiti Gang',races:GRAF_RACES},{id:'sil',name:'Part 5 · Silver Bullets',races:SIL_RACES},{id:'six',name:'Part 6 · Finale',races:SIX_RACES}];
+let fdRoadPath=null;
+/* ---------------- 5 free routes, stitched from road points the other races already follow */
+(function(){ const N=[], grid=new Map(), key=(x,z)=>Math.floor(x/14)+','+Math.floor(z/14);
+  const near=(x,z)=>{ const o=[]; for(let i=-1;i<2;i++) for(let j=-1;j<2;j++) for(const k of grid.get(key(x+i*14,z+j*14))||[]) if(Math.hypot(N[k].x-x,N[k].z-z)<14) o.push(k); return o; };
+  const add=(x,z)=>{ const k=N.length, n={x,z,e:near(x,z)}; for(const q of n.e) N[q].e.push(k); N.push(n); const c=key(x,z); (grid.get(c)||grid.set(c,[]).get(c)).push(k); return k; };
+  for(const R of [FD_RACES,COW_RACES,MAD_RACES,GRAF_RACES,SIL_RACES].flat()) if(R.pts&&!R.monza){ let prev=-1; const P=R.pts;
+    for(let i=0;i<P.length-1;i++){ const a=P[i], b=P[i+1], m=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/10)||1; for(let j=0;j<=m;j++){ const k=add(a[0]+(b[0]-a[0])*j/m,a[1]+(b[1]-a[1])*j/m); if(prev>=0){ N[k].e.push(prev); N[prev].e.push(k); } prev=k; } } }
+  const snap=([x,z])=>N.reduce((b,n,k)=>Math.hypot(n.x-x,n.z-z)<Math.hypot(N[b].x-x,N[b].z-z)?k:b,0);
+  const path=(from,to)=>{ const a=snap(from), b=snap(to), D=new Array(N.length).fill(1e9), prev=[], open=new Set([a]); D[a]=0;
+    while(open.size){ let u=-1; for(const k of open) if(u<0||D[k]<D[u]) u=k; open.delete(u); if(u===b) break;
+      for(const v of N[u].e){ const d=D[u]+Math.hypot(N[u].x-N[v].x,N[u].z-N[v].z); if(d<D[v]){ D[v]=d; prev[v]=u; open.add(v); } } }
+    if(D[b]>=1e9) return null; const o=[]; for(let k=b;k!==undefined;k=prev[k]) o.unshift([N[k].x,N[k].z]); return o; };
+  fdRoadPath=path;
+  for(const [id,name,from,to,tod,sky] of [
+    ['r1','Coast to Coast',[-840,-520],[1186,207],8,'Fresh morning'],
+    ['r2','Southern Sweep',[-430,1230],[560,1825],12,'High noon'],
+    ['r3','Glitz Getaway',[0,2170],[-453,88],21,'City night'],
+    ['r4','Eastern Return',[1224,120],[216,1229],17,'Golden hour'],
+    ['r5','The Long Haul',[-294,1375],[1186,207],5.8,'Daybreak']]){
+    const pts=path(from,to); if(pts) FD_RACES.push({id,name,mark:{r1:106,r2:106,r3:286,r4:256,r5:146}[id],laps:0,skill:.88,tod,sky,fog:[300,1700],rain:false,pts}); }
+})();
+/* ---------------- The Titan: city, then Monza island, then Pine Ridge, finishing on the summit */
+/* plotted by the game's GPS once it has read the loaded world's roads */
+function fdTitanPts(){ const N=typeof FD!=='undefined'&&FD.nav; if(!N||!N.ready||!MZ.root) return null;
+  const M=fdFindRace('monza').pts, G=Math.hypot, k=0;   // join the lap on open straight, clear of the access road's cutting
+  /* one GPS leg through a list of points */
+  const leg=(a,via)=>{ const res=N.plan(a[0],a[1],FD.W.floorAt(a[0],a[1],8)?.h??-1.9,via.map(([x,z])=>({x,z})));
+    if(!res.route){ console.warn('[titan]',res.error,res.stop); return null; }
+    const r=res.route; return Array.from({length:r.n},(_,i)=>[r.X[i],r.Z[i]]); };
+  const out=leg([216,1229],[[-840,-520],[-826,-601],M[k]]), back=leg(M[k],[[1656,303],[1423,267]]);
+  if(!out||!back) return null;
+  /* repeated points at the joins would break the corner rounding */
+  const o=[], D=[];
+  /* cut out-and-back spurs and repeated points: rivals jam on a hairpin */
+  for(const [x,z] of out.concat(M.slice(k+1),M.slice(0,k+1),back)){
+    for(let j=o.length-1;j>=0&&D[D.length-1]-D[j]<500;j--) if(D[D.length-1]-D[j]>25&&G(o[j][0]-x,o[j][1]-z)<9){ o.length=D.length=j+1; break; }
+    const q=o[o.length-1], d=q?G(x-q[0],z-q[1]):0; if(q&&d<=.5) continue; D.push(q?D[D.length-1]+d:0); o.push([x,z]); }
+  return o; }
+FD_RACES.push({id:'titan',name:'The Titan',mark:100,laps:0,skill:.95,tod:16.5,sky:'Titan’s evening',fog:[300,1700],rain:false,monza:true,
+  waiting(){ return !this.pts; }, get pts(){ if(!this.P&&this.W!==(typeof FD!=='undefined'&&FD.nav)){ const q=fdTitanPts(); if(q) this.P=q; else if(FD.nav&&FD.nav.ready) this.W=FD.nav; } return this.P; }});
+/* ---------------- speed zones: average speed between two gates, 1 to 3 stars (MPH targets) */
+const FD_SPEEDS=[['s1','Coast Run','r1',[80,110,140]],['s2','South Blast','r2',[90,120,150]],['s3','Eastern Flyer','r4',[90,125,160]]];
+function fdSpeedZones(){ if(FD.speeds) return FD.speeds;
+  return FD.speeds=FD_SPEEDS.filter(z=>fdFindRace(z[2])).map(([id,name,rid,mph])=>{ const P=fdRacePath(fdFindRace(rid)), L=Math.min(400,P.len*.5); let best=200, bs=1e9;
+    for(let s=150;s+L<P.len-100;s+=25){ const a=fdAt(P,s), b=fdAt(P,s+L), bend=L-Math.hypot(a.x-b.x,a.z-b.z); if(bend<bs){ bs=bend; best=s; } }
+    const pts=[]; for(let d=0;d<=L;d+=5){ const a=fdAt(P,best+d); pts.push([a.x,a.z]); } return {id,name,mph,pts,len:L}; }); }
+function fdSpeedBest(){ try{ return JSON.parse(localStorage.getItem('cgt_zones'))||{}; }catch(e){ return {}; } }
+function fdZoneMsg(t){ let el=$('fdSpeed'); if(!el){ el=document.createElement('div'); el.id='fdSpeed'; el.style.cssText='position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;pointer-events:none;background:#000b;color:#fff;font:700 18px system-ui;padding:8px 16px;border-radius:8px'; document.body.appendChild(el); }
+  el.textContent=t; el.style.display=t?'':'none'; clearTimeout(el.t); el.t=setTimeout(()=>el.style.display='none',3000); }
+function fdSpeedTick(dt){ const c=FD.c, d=p=>Math.hypot(c.x-p[0],c.z-p[1]); let r=FD.sz;
+  if(!r){ for(const z of fdSpeedZones()) for(const dir of [1,-1]){ const P=dir>0?z.pts:z.pts.slice().reverse(); if(d(P[0])<14){ FD.sz={z,P,i:0,t:0}; return; } } return; }
+  r.t+=dt; let m=1e9, at=r.i; for(let i=Math.max(0,r.i-3);i<Math.min(r.P.length,r.i+25);i++){ const q=d(r.P[i]); if(q<m){ m=q; at=i; } } r.i=Math.max(r.i,at); if(!r.i) r.t=0;
+  const mph=r.i*5/Math.max(r.t,.1)*2.23694;
+  if(m>25||r.t>40){ FD.sz=null; fdZoneMsg(r.i>8?'Speed zone failed: left the road or too slow':''); return; }
+  if(r.i<r.P.length-2){ if(r.i>2) fdZoneMsg(r.z.name+' · '+Math.round(mph)+' MPH average'); return; }
+  FD.sz=null; const stars=r.z.mph.filter(v=>mph>=v).length, B=fdSpeedBest(), old=B[r.z.id]||0, was=r.z.mph.filter(v=>old>=v).length;
+  if(mph>old){ B[r.z.id]=mph; try{ localStorage.setItem('cgt_zones',JSON.stringify(B)); }catch(e){} } if(stars>was) addCash(50000*(stars-was));
+  fdZoneMsg(r.z.name+': '+Math.round(mph)+' MPH '+'★'.repeat(stars)+'☆'.repeat(3-stars)+(mph>old?' · New best!':'')); }
+function fdSpeedMap(g,at){ for(const z of fdSpeedZones()){ g.strokeStyle='#22d3ee'; g.lineWidth=4; g.beginPath(); z.pts.forEach((p,i)=>{ const q=at(p); i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]); }); g.stroke();
+    for(const p of [z.pts[0],z.pts[z.pts.length-1]]){ const q=at(p); g.fillStyle='#22d3ee'; g.beginPath(); g.arc(q[0],q[1],6,0,7); g.fill(); } } }
 const fdCrew=R=>CREWS[R.crew||'aero'];
 /* Every campaign part registers here. Its races then get map icons, the generic lock check and the admin "unlock all races" automatically:
    a locked race just needs  lock:()=>true-while-locked  (and optionally  lockText:()=>'why')  on its entry. */
@@ -8639,7 +8699,7 @@ function fdAeroIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10);
   g.fillStyle=k; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke(); g.fillStyle='rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(-3.5,-5,4.5,2.4,-.5,0,7); g.fill();
   g.fillStyle=st===1?'#566':'#075a7e'; g.font='800 11px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(st===1?'🔒':st===2?'✓':'A',0,1.5); g.restore(); }
 const fdAeroState=R=>fdRaceLocked(R)?1:JM.won.includes(R.id)?2:0;
-function fdRaceMarks(){ return fdAllRaces().filter(R=>(!R.monza||MZ.root)&&!(R.hidden&&R.hidden()&&!FD_ADMIN.unlockAll)).map(R=>{ const P=fdRacePath(R), a=fdAt(P,R.mark!==undefined?R.mark:P.loop?0:96); return {R,x:a.x,z:a.z}; }); }   // R.mark: metres along the route, to keep markers from stacking
+function fdRaceMarks(){ return fdAllRaces().filter(R=>(!R.monza||MZ.root)&&!(R.waiting&&R.waiting())&&!(R.hidden&&R.hidden()&&!FD_ADMIN.unlockAll)).map(R=>{ const P=fdRacePath(R), a=fdAt(P,R.mark!==undefined?R.mark:P.loop?0:96); return {R,x:a.x,z:a.z}; }); }   // R.mark: metres along the route, to keep markers from stacking
 function fdCowIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle=st===1?'#8d8580':'#8b1e1e'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke();
   g.fillStyle=st===1?'#ddd':'#f4d58a'; g.beginPath(); for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, q=i%2?3.4:8.2; i?g.lineTo(Math.cos(a)*q,Math.sin(a)*q):g.moveTo(Math.cos(a)*q,Math.sin(a)*q); } g.closePath(); g.fill();   // sheriff's star
   if(st===2){ g.fillStyle='#1fae4f'; g.beginPath(); g.arc(7,7,4.6,0,7); g.fill(); g.stroke(); g.fillStyle='#fff'; g.font='800 7px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('✓',7,7.3); } g.restore(); }
@@ -8691,7 +8751,7 @@ addEventListener('keydown',e=>{ if(!FD.on||!ADMIN) return; if(e.code==='Backquot
 function fdFrame(rawDt){
   if(FD.on&&FD.c) fdGarageTick();
   if(FD.mapOpen){ fdPausedFrame(rawDt); return; }
-  if(FD.on&&FD.c&&FD.traffic){ fdAdminButton(); if(FD.talking&&!FD.race){ FD.c.u*=.9; FD.c.v*=.9; } if(!FD.race){ fdDensityTick(rawDt); const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); fdRaceHud(m?'Press 4 to '+(m.R.talk?'talk · ':'race · ')+m.R.name:''); } fdRaceTick(Math.min(rawDt,.05)); fdTrapTick(Math.min(rawDt,.05)); fdDriftTick(Math.min(rawDt,.05)); }
+  if(FD.on&&FD.c&&FD.traffic){ fdAdminButton(); if(FD.talking&&!FD.race){ FD.c.u*=.9; FD.c.v*=.9; } if(!FD.race){ fdDensityTick(rawDt); const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); fdRaceHud(m?'Press 4 to '+(m.R.talk?'talk · ':'race · ')+m.R.name:''); } fdRaceTick(Math.min(rawDt,.05)); fdTrapTick(Math.min(rawDt,.05)); fdDriftTick(Math.min(rawDt,.05)); fdSpeedTick(Math.min(rawDt,.05)); }
   const dt=Math.min(rawDt,.05), c=FD.c, W=FD.W, S=c.S, k=FD.k; FD.t+=dt;
   const pad=fdPad();
   // --- input shaping
@@ -8767,7 +8827,7 @@ function fdMinimap(){
   for(const z of fdZones()){ const p=toS(z.pts[0][0],z.pts[0][1]); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdDriftIcon(g,p[0],p[1],8); }
   for(const J of fdJumps()){ const p=toS(J.x,J.z); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdSignIcon(g,p[0],p[1],8); }
   for(const m of fdRaceMarks()){ const p=toS(m.x,m.z); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdMarkIcon(g,m,p[0],p[1],9); }
-  for(const q of fdTraps()){ const p=toS(q.x,q.z); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdCamIcon(g,p[0],p[1],8); }
+  fdSpeedMap(g,p=>toS(p[0],p[1])); for(const q of fdTraps()){ const p=toS(q.x,q.z); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdCamIcon(g,p[0],p[1],8); }
   { const t=FD.rt; if(t){ const r=t.r, i0=Math.max(0,t.i-10), i1=Math.min(r.n-1,t.i+140); g.lineJoin='round'; g.lineCap='round'; g.beginPath(); for(let i=i0;i<=i1;i++){ const p=toS(r.X[i],r.Z[i]); i===i0?g.moveTo(p[0],p[1]):g.lineTo(p[0],p[1]); }
       g.strokeStyle='rgba(6,14,28,.9)'; g.lineWidth=10; g.stroke(); g.strokeStyle=FD_BLUE; g.lineWidth=6; g.stroke();
       const R=S/2-16; r.stops.forEach((sp,k)=>{ let p=toS(sp.x,sp.z), dx=p[0]-cx, dy=p[1]-cy, d=Math.hypot(dx,dy), far=d>R; if(far){ p=[cx+dx/d*R,cy+dy/d*R]; } g.fillStyle=k===r.stops.length-1?'#ff4a3a':'#ffd24d'; g.strokeStyle='#fff'; g.lineWidth=3; g.beginPath(); g.arc(p[0],p[1],far?9:11,0,7); g.fill(); g.stroke(); }); } }
@@ -8942,7 +9002,7 @@ function fdMapDraw(){
     if(m.d){ g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.moveTo(x-3,y+6); g.lineTo(x-3,y-6); g.stroke(); g.fillStyle='#fff'; g.beginPath(); g.moveTo(x-3,y-6); g.lineTo(x+6,y-3); g.lineTo(x-3,y); g.closePath(); g.fill(); }
     else { g.fillStyle='#222'; g.font='800 13px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(m.l,x,y+1); } });
   fdPlacesDraw(g);
-  for(const q of fdTraps()) fdCamIcon(g,X(q.x),Y(q.z),11);
+  fdSpeedMap(g,p=>[X(p[0]),Y(p[1])]); for(const q of fdTraps()) fdCamIcon(g,X(q.x),Y(q.z),11);
   for(const m of fdRaceMarks()) fdMarkIcon(g,m,X(m.x),Y(m.z),13);
   for(const J of fdJumps()) fdSignIcon(g,X(J.x),Y(J.z),11);
   for(const z of fdZones()){ g.beginPath(); z.pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1]))); g.strokeStyle='rgba(139,61,255,.85)'; g.lineWidth=4; g.stroke(); fdDriftIcon(g,X(z.pts[0][0]),Y(z.pts[0][1]),11); }
