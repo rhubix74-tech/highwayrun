@@ -3102,7 +3102,7 @@ function amyPaint(m,base,inv){
 function amyStance(model,wheelObjs,on){ if(!model.children.some(c=>c.name!=='amyWing')) return;   // not loaded yet
   let w=model.getObjectByName('amyWing'); if(!w&&on){ w=new THREE.Group(); w.name='amyWing'; const mat=c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.25,roughness:.35});
     const add=(sx,sy,sz,x,y,z,c)=>{ const q=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(c)); q.position.set(x,y,z); w.add(q); };
-    add(1.5,.05,.3,0,1.16,-1.95,0xff007f); add(1.5,.055,.05,0,1.165,-2.11,0x39ff14); for(const x of [-.55,.55]) add(.06,.24,.14,x,1.03,-1.93,0x111118); model.add(w); }
+    add(1.5,.05,.3,0,1.0,-1.95,0xff007f); add(1.5,.055,.05,0,1.005,-2.11,0x39ff14); for(const x of [-.55,.55]) add(.06,.26,.14,x,.86,-1.93,0x111118); model.add(w); }
   if(w) w.visible=on;
   const root=model.children.find(c=>c.name!=='amyWing'); const u=root.userData; if(u.y0===undefined) u.y0=root.position.y; root.position.y=u.y0-(on?.07:0);
   for(const o of wheelObjs){ if(!o) continue; if(o.userData.y0===undefined) o.userData.y0=o.position.y; let k=1; for(let p=o.parent;p&&p!==model;p=p.parent) k*=p.scale.y; o.position.y=o.userData.y0+(on?.07/(k||1):0); } }
