@@ -5096,7 +5096,7 @@ function engineTick(dt){
    Default songs: audio1-15.mp3 in the same folder as index.html. Add more by appending to RADIO (or use the + button). */
 /* g = loudness correction in dB so every song plays as loud as Liberate (measured: integrated LUFS, Liberate = -9.1).
    Songs you add with + are measured in the browser and corrected the same way. */
-const STATIONS=[{n:'Action Max'},{n:'Melodic Groove'},{n:"Groove 'n' Snark"}];   // s on a song = its station; songs without s (the ones you add with +) play on every station
+const STATIONS=[{n:'Action Max'},{n:'Melodic Groove'},{n:"Groove 'n' Snark"},{n:'GamerVision'}];   // s on a song = its station; songs without s (the ones you add with +) play on every station
 const RADIO=[
  /* Station 1 · Action Max */
  {f:'audio13.mp3',t:'Hydra',a:'Fred V & Grafix',d:246,g:2.3,s:0},
@@ -5120,7 +5120,16 @@ const RADIO=[
  {f:'doitbetter.mp3',t:'Do It Better',a:'The Blah Blah Blahs',d:153,g:7.3,s:2},
  {f:'macintosh.mp3',t:'Macintosh',a:'Leslie Wai',d:249,g:2.2,s:2},
  {f:'showmeasign.mp3',t:'Show Me a Sign',a:'Modestep',d:271,g:.1,s:2},
- {f:'runaway.mp3',t:'Runaway (U & I)',a:'Galantis',d:227,g:.6,s:2}];
+ {f:'runaway.mp3',t:'Runaway (U & I)',a:'Galantis',d:227,g:.6,s:2},
+ /* Station 4 · GamerVision (video game music) */
+ {f:'beepblockskyway.mp3',t:'Beep Block Skyway',a:'Super Mario 3D World',d:181,g:8.2,s:3},
+ {f:'casinonoguarantino.mp3',t:'Casino (No Guarantino)',a:'Astro Bot',d:296,g:5.3,s:3},
+ {f:'doctorwilycastle.mp3',t:'Dr. Wily Stage 1',a:'Mega Man 2',d:233,g:3.9,s:3},
+ {f:'gottomove.ogg',t:'Got to Move',a:'Um Jammer Lammy',d:219,g:3.1,s:3},
+ {f:'incisivebattle.mp3',t:'Incisive Battle',a:'Hollow Knight: Silksong',d:80,g:5.0,s:3},
+ {f:'punchoutwiiminorcircuit.mp3',t:'Minor Circuit',a:'Punch-Out!!',d:144,g:4.3,s:3},
+ {f:'reproductionofdarkness.mp3',t:'Reproduction of Darkness',a:'Kirby: Planet Robobot',d:138,g:5.9,s:3},
+ {f:'trickytreasure.mp3',t:'The Tricky Treasure',a:'Rayman Origins',d:56,g:14.9,s:3}];
 const radio={a:new Audio(),on:false,cur:null,hist:[],st:0}, npEl=$('np'), radBtn=$('rad'), stnBtn=$('stn');
 try{ radio.st=Math.max(0,Math.min(STATIONS.length-1,parseInt(localStorage.getItem('cgt_station'))||0)); }catch(e){}
 const RADIO_VOL=.7, REF_RMS_DB=-9.35;   // REF_RMS_DB: Liberate measured with measureDb() below (used for songs you add)
@@ -5163,7 +5172,8 @@ function nextTrack(){
 const ST_LOGO=[
  {bg:'linear-gradient(135deg,#ff3d1f,#ffb300)',ic:'<path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="#fff"/>'},                                              // Action Max: bolt
  {bg:'linear-gradient(135deg,#00b8a9,#7b4dff)',ic:'<path d="M2 12c2.5-6 4.5-6 6 0s3.5 6 6 0 3.5-6 6 0" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>'},   // Melodic Groove: wave
- {bg:'linear-gradient(135deg,#ff4fa3,#ffc400)',ic:'<path d="M4 4h16a2 2 0 012 2v9a2 2 0 01-2 2h-8l-5 4v-4H4a2 2 0 01-2-2V6a2 2 0 012-2z" fill="#fff"/><circle cx="8" cy="10.5" r="1.3" fill="#e0287f"/><circle cx="12" cy="10.5" r="1.3" fill="#e0287f"/><circle cx="16" cy="10.5" r="1.3" fill="#e0287f"/>'}];   // Groove 'n' Snark: speech bubble
+ {bg:'linear-gradient(135deg,#ff4fa3,#ffc400)',ic:'<path d="M4 4h16a2 2 0 012 2v9a2 2 0 01-2 2h-8l-5 4v-4H4a2 2 0 01-2-2V6a2 2 0 012-2z" fill="#fff"/><circle cx="8" cy="10.5" r="1.3" fill="#e0287f"/><circle cx="12" cy="10.5" r="1.3" fill="#e0287f"/><circle cx="16" cy="10.5" r="1.3" fill="#e0287f"/>'},
+ {bg:'linear-gradient(135deg,#19c25a,#1e6bff)',ic:'<path d="M7 6h10a5 5 0 015 5v3a3 3 0 01-5.4 1.8L15 14H9l-1.600 1.800A3 3 0 012 14v-3a5 5 0 015-5z" fill="#fff"/><path d="M7 9v4M5 11h4" stroke="#1e6bff" stroke-width="1.6" stroke-linecap="round"/><circle cx="16" cy="10" r="1.1" fill="#19c25a"/><circle cx="18" cy="12" r="1.1" fill="#19c25a"/>'}];   // Groove 'n' Snark: speech bubble
 let stCardT=0;
 function stShow(t){   // station logo / song title / artist, fades out after a few seconds
   const c=$('stCard'); if(!c||titleOn||!t) return;
