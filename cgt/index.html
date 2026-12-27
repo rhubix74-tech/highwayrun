@@ -7907,9 +7907,98 @@ const AERO_RACES=[
   {id:'a6',name:'The Brighter Future',laps:0,tod:21,fog:[300,1700],sky:'Luminous night',skill:1.02,boss:true,lock:()=>!fdAeroOpen(),lockText:()=>'Beat the other five Aeros first ('+JM.won.filter(i=>i!=='a6').length+'/5)',
     pts:[[330,1230],[-430,1230],[-560,1370],[-560,1825],[0,1825],[0,1650],[-390,1650],[-390,1515],[290,1515],[290,1825],[560,1825],[560,1370],[430,1230]],
     duel:true,talk:[['James','You beat all five. You understand what that means? The future is now slightly behind schedule.'],['James','My Skyline runs on optimism and a very large turbo.'],['James','Beat me and she’s yours. Lose, and you have to say something hopeful.']]}];
+/* ---------------- showcase: European Action. A Horizon-style showcase: you against the Frecce Tricolori. The jets fly a set
+   display over the route to a fixed time (no rubber-banding), and you are first whenever you're ahead of their clock. */
+const SHOW_RACES=[{id:'s1',name:'European Action',showcase:true,laps:0,tod:17.2,fog:[300,1700],sky:'Festival afternoon',song:'Pyramid',
+  lock:()=>!JM.won.includes('a6'),lockText:()=>'Finish Part 1 first: beat James',
+  pts:[[-330,2170],[430,2170],[560,2030],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,1825],[0,1825],[0,1515],[290,1515],[290,1825],[560,1825],[560,1500]]}];
+/* the jets' clock: how long a tidy drive of this route takes in your car, so every garage car gets a fair fight. Their pace is
+   part steady (jets), part your own rhythm, so the lead swaps between the straights and the corners */
+function fdShowClock(W,P,S,base){
+  const line=fdRacingLine(W,P,4.5), V=fdSpeedProfile(P,line,S,S.mu*9.81*1.12,9), at=[[base,0]]; let v=0, t=0;
+  for(let i=1;i<P.X.length;i++){ if(P.S[i]<=base) continue; const ds=Math.min(P.S[i]-P.S[i-1],P.S[i]-base); if(P.S[i-1]-base>=P.total) break;
+    const acc=Math.max(1,Math.min(S.Flaunch/S.m,S.P/(S.m*Math.max(v,4)))-.5*1.2*S.cda*v*v/S.m), nv=Math.max(3,Math.min(V[i],Math.sqrt(v*v+2*acc*ds))); t+=ds/((v+nv)/2); v=nv; at.push([P.S[i],t]); }
+  const T=t*1.05, G=[], L=P.total; let j=0;
+  for(let q=0;q<=T+.05;q+=.1){ const tq=q/1.05; while(j<at.length-2&&at[j+1][1]<tq) j++; const a=at[j], b=at[j+1], sr=a[0]-base+(b[0]-a[0])*FDC.clamp((tq-a[1])/(b[1]-a[1]||1),0,1); G.push(Math.min(L,sr*.4+L*Math.min(1,q/T)*.6)); }
+  G[G.length-1]=L;
+  return {T,G,s:q=>{ if(q>=T) return L+(q-T)*L/T; const k=Math.max(0,q)*10, i=Math.min(G.length-2,k|0); return G[i]+(G[i+1]-G[i])*(k-i); },
+    time:s=>{ let lo=0, hi=G.length-1; while(lo<hi){ const m=(lo+hi)>>1; if(G[m]<s) lo=m+1; else hi=m; } return lo*.1; } };
+}
+/* the display: a smoothed version of the route (jets don't turn like cars), climbing where it cuts across buildings */
+function fdShowPath(P,base){
+  const X=[], Z=[], H=[], N=P.X.length, total=P.total, step=8;
+  const raw=s=>{ const q=base+s, end=P.S[N-1]; if(q<0||q>end){ const a=fdAt(P,q<0?0:end-.1), d=q<0?q:q-end, x=q<0?P.X[0]:P.X[N-1], z=q<0?P.Z[0]:P.Z[N-1]; return [x+a.tx*d,z+a.tz*d]; } const a=fdAt(P,q); return [a.x,a.z]; };
+  for(let s=-400;s<=total+900;s+=step){ let x=0,z=0,w=0; for(let d=-120;d<=120;d+=8){ const k=1-Math.abs(d)/128, p=raw(s+d); x+=p[0]*k; z+=p[1]*k; w+=k; } const c=raw(s); X.push(x/w); Z.push(z/w); H.push(22+Math.min(55,Math.hypot(x/w-c[0],z/w-c[1])*2.6)); }
+  const Hs=H.map((h,i)=>{ let m=h; for(let d=-10;d<=10;d++){ const q=H[i+d]; if(q!==undefined) m=Math.max(m,q-Math.abs(d)*2.5); } return m; });
+  return {at(s){ const k=FDC.clamp((s+400)/step,0,X.length-1.001), i=k|0, f=k-i, dx=X[i+1]-X[i], dz=Z[i+1]-Z[i], l=Math.hypot(dx,dz)||1; return {x:X[i]+dx*f,z:Z[i]+dz*f,y:Hs[i]+(Hs[i+1]-Hs[i])*f,tx:dx/l,tz:dz/l}; }};
+}
+/* six jets in an arrow. Where jet i is when the display is s metres along: [x,y,z] plus how far it has rolled and looped */
+const SHOW_SLOTS=[[0,0],[-6,-7],[6,-7],[-12,-14],[12,-14],[0,-14]];
+function fdShowJet(path,total,i,s,ground){
+  const f=s/total, win=(a,b)=>f>a&&f<b?(f-a)/(b-a):-1, ease=k=>k*k*(3-2*k);
+  let x=SHOW_SLOTS[i][0], back=SHOW_SLOTS[i][1], up=0, roll=0, loop=0, along=0, low=0, k;
+  if((k=win(.13,.20))>=0){ const a=ease(k)*Math.PI*2, c=Math.cos(a), sn=Math.sin(a); roll=a; up=x*sn+9*(1-c); x=x*c; }                         // formation barrel roll
+  if((k=win(.27,.40))>=0){ const b=Math.sin(Math.PI*k), a=i*Math.PI/3+.5; x+=Math.cos(a)*48*b; up+=(Math.sin(a)*.6+.7)*38*b; roll=(Math.cos(a)>0?-1:1)*b*1.1; }   // bomb burst, then rejoin
+  { const L=230, s0=total*.47; if(s>s0&&s<s0+L){ k=(s-s0)/L; loop=k*Math.PI*2; along=50*Math.sin(loop); up+=50*(1-Math.cos(loop)); } }              // formation loop
+  if((k=win(.62,.73))>=0){ const b=ease(Math.min(1,Math.min(k,1-k)*3)); low=b; x*=1+b*.9; }                                                       // wide low pass down the straight
+  if((k=win(.77,.87))>=0){ const b=Math.min(1,Math.min(k,1-k)*5), a=k*Math.PI*4; up+=(i%3)*4*b; roll=-Math.sin(a)*Math.sign(x)*.9*b; x=x*(1-b)+x*Math.cos(a)*b*1.6; }   // weave: the wings swap sides
+  const p=path.at(s+back+along), y=ground+p.y+up-low*Math.min(11,p.y-13);
+  return {x:p.x-p.tz*x,y,z:p.z+p.tx*x,roll,loop,tx:p.tx,tz:p.tz};
+}
+const SHOW_SMOKE=[[0,.62,.3],[0,.62,.3],[1,1,1],[1,1,1],[.86,.16,.22],[.86,.16,.22]];
+function fdShowSmoke(){
+  const n=3200, g=new THREE.BufferGeometry(), dyn=(k)=>new THREE.BufferAttribute(new Float32Array(n*k),k).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('position',dyn(3)); g.setAttribute('aColor',dyn(3)); g.setAttribute('aSize',dyn(1)); g.setAttribute('aAlpha',dyn(1));
+  const m=new THREE.ShaderMaterial({uniforms:{uScale:{value:600}},transparent:true,depthWrite:false,fog:false,
+    vertexShader:'attribute vec3 aColor; attribute float aSize; attribute float aAlpha; uniform float uScale; varying vec3 vC; varying float vA;\nvoid main(){ vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; float d=max(.1,-mv.z); gl_PointSize=min(360.,aSize*uScale/d); vC=aColor; vA=aAlpha*smoothstep(2.,14.,d); }',
+    fragmentShader:'varying vec3 vC; varying float vA;\nvoid main(){ float r=length(gl_PointCoord-.5)*2.; float a=1.-smoothstep(.12,1.,r); a*=a*vA; if(a<.004) discard; gl_FragColor=vec4(vC,a); }'});
+  const pts=new THREE.Points(g,m); pts.frustumCulled=false; pts.renderOrder=5;
+  return {pts,n,i:0,age:new Float32Array(n).fill(99)};
+}
+function fdShowStart(race,S){
+  const P=race.P, st={clock:fdShowClock(FD.W,P,S,race.base),path:fdShowPath(P,race.base),jets:[],prev:[],smoke:fdShowSmoke(),ready:false,dead:false,extra:0,ground:(()=>{ const f=FD.W.floorAt(P.X[0],P.Z[0],8); return f?f.h:-1.8; })()};
+  FD.scene.add(st.smoke.pts);
+  frecceModel(proto=>{ if(st.dead) return;
+    for(let i=0;i<6;i++){ const g=new THREE.Group(), m=proto.clone(true); m.rotation.y=Math.PI; m.scale.setScalar(1.25);   // nose along +Z
+      m.traverse(o=>{ if(!o.isMesh) return; const a=o.material; o.frustumCulled=false; if(!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material=new THREE.MeshStandardMaterial({map:a.map,color:a.color.clone(),metalness:a.metalness,roughness:a.roughness,side:a.side,transparent:a.transparent,opacity:a.opacity,emissive:new THREE.Color(a.map?0xffffff:0x223040),emissiveMap:a.map,emissiveIntensity:a.map?.22:1}); });   // without the highway's road-bend shader
+      g.add(m); FD.scene.add(g); st.jets.push(g); }
+    st.ready=true; });
+  try{ const sg=RADIO.find(t=>t.t===race.R.song); evPlayTheme(sg,true); }catch(e){}
+  return st;
+}
+const _shM=new THREE.Matrix4(), _shF=new THREE.Vector3(), _shU=new THREE.Vector3(), _shR=new THREE.Vector3();
+function fdShowTick(race,dt){
+  const st=race.show, total=race.P.total, t=race.count>0?-race.count:race.time+(race.end?(st.extra+=dt):0);
+  const s=t<0?t*60:st.clock.s(t);   // they arrive from behind you during the countdown
+  const sm=st.smoke, g=sm.pts.geometry, pa=g.attributes.position, ca=g.attributes.aColor, sa=g.attributes.aSize, aa=g.attributes.aAlpha;
+  st.jets.forEach((j,i)=>{
+    const a=fdShowJet(st.path,total,i,s,st.ground), b=fdShowJet(st.path,total,i,s+2,st.ground);
+    _shF.set(b.x-a.x,b.y-a.y,b.z-a.z); if(_shF.lengthSq()<1e-6) _shF.set(a.tx,0,a.tz); _shF.normalize();
+    _shU.set(-Math.sin(a.loop)*a.tx,Math.cos(a.loop),-Math.sin(a.loop)*a.tz); _shU.addScaledVector(_shF,-_shU.dot(_shF)).normalize().applyAxisAngle(_shF,-a.roll); _shR.crossVectors(_shU,_shF);
+    j.position.set(a.x,a.y,a.z); j.quaternion.setFromRotationMatrix(_shM.makeBasis(_shR,_shU,_shF));
+    // smoke: a puff every few metres along the path just flown
+    const tail=[a.x-_shF.x*7,a.y-_shF.y*7,a.z-_shF.z*7], q=st.prev[i];
+    if(q){ const d=Math.hypot(tail[0]-q[0],tail[1]-q[1],tail[2]-q[2]); if(d<2) return;
+      if(d<80) for(let k=1;k<=Math.floor(d/2);k++){ const u=k*2/d, n=sm.i; sm.i=(n+1)%sm.n; sm.age[n]=0; pa.setXYZ(n,q[0]+(tail[0]-q[0])*u,q[1]+(tail[1]-q[1])*u,q[2]+(tail[2]-q[2])*u); ca.setXYZ(n,...SHOW_SMOKE[i]); } }
+    st.prev[i]=tail; });
+  for(let n=0;n<sm.n;n++){ if(sm.age[n]>7){ aa.setX(n,0); sa.setX(n,0); continue; } sm.age[n]+=dt; const u=Math.min(1,sm.age[n]/7); sa.setX(n,4.6+u*10); aa.setX(n,.55*(1-u)*(1-u)); }
+  pa.needsUpdate=ca.needsUpdate=sa.needsUpdate=aa.needsUpdate=true;
+  sm.pts.material.uniforms.uScale.value=renderer.domElement.height*FD.cam.projectionMatrix.elements[5]*.5;
+  st.at=st.path.at(s);
+}
+function fdShowEnd(race){ const st=race.show; if(!st) return; st.dead=true; for(const j of st.jets){ FD.scene.remove(j); j.traverse(o=>{ if(o.isMesh) o.material.dispose(); }); } FD.scene.remove(st.smoke.pts); st.smoke.pts.geometry.dispose(); st.smoke.pts.material.dispose(); try{ evRestoreTheme(); }catch(e){} }
+function fdShowResult(R,time,T){ const won=time<T; if(won&&!JM.won.includes(R.id)){ JM.won.push(R.id); saveJames(); }
+  fdPanel('<div style="font-size:22px;font-weight:800">🇮🇹 '+(won?'You beat the Frecce!':'The Frecce take it')+'</div><p>You: <b>'+time.toFixed(2)+' s</b><br>Frecce Tricolori: <b>'+T.toFixed(2)+' s</b><br>'+Math.abs(T-time).toFixed(2)+' s '+(won?'ahead':'behind')+'</p>'+fdBtn('go:'+R.id,'Again')+fdBtn('close','Drive')); }
+function fdShowIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.beginPath(); g.arc(0,0,11,0,7); g.save(); g.clip(); ['#009246','#ffffff','#ce2b37'].forEach((c,i)=>{ g.fillStyle=st===1?['#7d878d','#aab2b7','#7d878d'][i]:c; g.fillRect(-11+i*7.34,-11,7.4,22); }); g.restore(); g.strokeStyle='#fff'; g.lineWidth=2; g.stroke();
+  // a jet seen from above, nose up: pointed nose, straight tapered wings with tip tanks, tailplane (the MB-339's shape)
+  g.fillStyle=st===1?'#2f3a42':'#0b1a33'; g.strokeStyle='#fff'; g.lineWidth=.9; g.lineJoin='round';
+  const half=[[0,-9.4],[1,-7.4],[1.35,-3.6],[1.5,-1.2],[7.2,.4],[7.2,-.9],[8.6,-.9],[8.6,3.4],[7.2,3.4],[7.2,2.4],[1.5,2.6],[1,5.4],[4,7.1],[4,8.5],[.9,7.9],[0,9]];
+  g.beginPath(); half.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])); for(let i=half.length-2;i>0;i--) g.lineTo(-half[i][0],half[i][1]); g.closePath(); g.stroke(); g.fill();
+  if(st===2){ g.fillStyle='#1fae4f'; g.beginPath(); g.arc(7,7,4.6,0,7); g.fill(); g.stroke(); g.fillStyle='#fff'; g.font='800 7px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('✓',7,7.3); }
+  g.restore(); }
 /* Every campaign part registers here. Its races then get map icons, the generic lock check and the admin "unlock all races" automatically:
    a locked race just needs  lock:()=>true-while-locked  (and optionally  lockText:()=>'why')  on its entry. */
-const FD_CAMPAIGNS=[{id:'aeros',name:'Part 1 · The Aeros',races:AERO_RACES}];
+const FD_CAMPAIGNS=[{id:'aeros',name:'Part 1 · The Aeros',races:AERO_RACES},{id:'euro',name:'Showcase · European Action',races:SHOW_RACES}];
 const FD_ADMIN={unlockAll:false};   // free drive admin switches: this session only, never saved
 const fdAllRaces=()=>FD_RACES.concat(...FD_CAMPAIGNS.map(c=>c.races));
 const fdFindRace=id=>fdAllRaces().find(r=>r.id===id);
@@ -7931,7 +8020,7 @@ function fdAeroAct(a){ const [k,id,n]=a.split(':'); if(k==='close') return fdPan
 function fdAeroResult(R,pos,time){ const boss=FD.traffic.list[0], won=R.boss?!(boss.done&&boss.done<time):pos===1;
   if(won&&!JM.won.includes(R.id)) JM.won.push(R.id);
   const unlock=won&&R.boss&&!JM.car; if(unlock) JM.car=true; saveJames();
-  fdPanel('<div style="font-size:22px;font-weight:800">'+(won?'You win!':'The Aeros take it')+'</div><p>'+(won?AERO_WIN[R.id]:'“Don’t worry. Losing is just winning that hasn’t been upgraded yet.”')+'</p>'+(unlock?'<p style="font-size:18px">🚗 <b>Unlocked: James’ Nissan Skyline GT-R</b>. Pick it in the summit garage.</p>':'')+fdBtn('close','Drive')); }
+  fdPanel('<div style="font-size:22px;font-weight:800">'+(won?'You win!':'The Aeros take it')+'</div><p>'+(won?AERO_WIN[R.id]:'“Don’t worry. Losing is just winning that hasn’t been upgraded yet.”')+'</p>'+(unlock?'<p style="font-size:18px">🚗 <b>Unlocked: James’ Nissan Skyline GT-R</b>. Pick it in the summit garage.</p><p>✈ The <b>European Action</b> showcase is now open on your map.</p>':'')+fdBtn('close','Drive')); }
 /* ---------------- rival drivers. Every rival is a real car on the same physics as yours, "pressing" the same four controls
    (gas, brake, steer, handbrake is never needed) - so they slide, grip, bump and recover the way you do. */
 /* racing line: for each route point, a sideways offset that straightens the corners without leaving the asphalt */
@@ -8042,17 +8131,18 @@ function fdRaceField(W,R,race,mine,ids){
   };
   return T;
 }
-function fdRaceStart(id){ const R=fdFindRace(id); if(!R) return; if(fdRaceLocked(R)){ fdMsg('RACE LOCKED',2); return; } const P=fdRacePath(R), c=FD.c, S=c.S, W=FD.W; fdRaceEnd(); fdMapClose(); fdRouteDrop();
+function fdRaceStart(id){ const R=fdFindRace(id); if(!R) return; if(fdRaceLocked(R)){ fdMsg(R.lockText?R.lockText().toUpperCase():'RACE LOCKED',2.4); return; } fdPanel(''); const P=fdRacePath(R), c=FD.c, S=c.S, W=FD.W; fdRaceEnd(); fdMapClose(); fdRouteDrop();
   const put=(n,s,off)=>{ const a=fdAt(P,s), f=W.floorAt(a.x,a.z,n.y+2.5); n.x=a.x-a.tz*off; n.z=a.z+a.tx*off; n.yaw=Math.atan2(a.tx,a.tz); if(f) n.y=f.h; };
   const lat=S.mu*9.81*.95, V=[]; for(let i=0;i<P.X.length;i++){ const s=P.S[i], a=fdAt(P,s-10), b=fdAt(P,s+10), turn=Math.abs(Math.atan2(a.tx*b.tz-a.tz*b.tx,a.tx*b.tx+a.tz*b.tz)); V.push(Math.min(S.vcap*.95,Math.sqrt(lat*20/Math.max(turn,1e-3)))); }
   for(let k=0;k<3;k++){ const W0=V.slice(); for(let i=0;i<V.length;i++){ const a=W0[(i+V.length-1)%V.length], b=W0[(i+1)%V.length]; V[i]=Math.min(W0[i],(a+2*W0[i]+b)/4+0*1); } }   // round off the corner speeds
   for(let k=0;k<2;k++) for(let i=V.length-1;i>=0;i--){ const j=(i+1)%V.length; if(!P.loop&&j===0) continue; V[i]=Math.min(V[i],Math.sqrt(V[j]*V[j]+2*6.5*4)); }
   const base=P.loop?0:96;   // room for the grid behind the line
   const race=FD.race={R,P,base,count:3.99,time:0,cp:0,miss:0,step:P.total/Math.round(P.total/170),tod:FD.tod,fog:[FD.scene.fog.near,FD.scene.fog.far]};
-  race.ncp=Math.round(P.total/170); race.V=V; race.pi=-1; race.ids=R.boss?[AERO_CARS[R.id]]:fdRivalIds(R); race.need=[...new Set(race.ids)]; race.up=0; race.wait=0; race.need.forEach(id=>{ try{ lazyEnsure(id); }catch(e){} });
-  const T=fdRaceField(W,R,race,S,race.ids); FD.traffic=T;
+  race.ncp=Math.round(P.total/170); race.V=V; race.pi=-1; race.ids=R.boss?[AERO_CARS[R.id]]:R.showcase?[]:fdRivalIds(R); race.need=[...new Set(race.ids)]; race.up=0; race.wait=0; race.need.forEach(id=>{ try{ lazyEnsure(id); }catch(e){} });
+  const T=R.showcase?{list:[],active:0,update(){},collide(){ return 0; }}:fdRaceField(W,R,race,S,race.ids); FD.traffic=T;
+  if(R.showcase){ race.show=fdShowStart(race,S); race.count=5.99; }
   T.list.forEach((n,i)=>{ n.y=-1.8; fdAiPlace(W,P,n,base-8-((i/2)|0)*8,i%2?3.8:-3.8); });
-  fdRaceTraffic(); race.grid=R.boss?base-8:base-8-6*8; race.gridOff=R.boss?3.8:0; race.prog=race.grid; race.off=race.gridOff; fdRaceWarp(race.grid,race.gridOff);
+  fdRaceTraffic(); race.grid=R.showcase?base:R.boss?base-8:base-8-6*8; race.gridOff=R.boss?3.8:0; race.prog=race.grid; race.off=race.gridOff; fdRaceWarp(race.grid,race.gridOff);
   const mat=o=>new THREE.MeshBasicMaterial({color:0x35e06a,transparent:true,opacity:o,side:THREE.DoubleSide,depthWrite:false});
   race.gates=[.45,.15].map(o=>{ const m=new THREE.Mesh(new THREE.CylinderGeometry(11,11,5,28,1,true),mat(o)); FD.scene.add(m); return m; });
   { const NL=56, g=new THREE.BufferGeometry(), idx=[]; for(let k=0;k<NL;k++){ const a=2*k; idx.push(a,a+1,a+2,a+1,a+3,a+2); }   // the driving line: a ribbon on the road ahead, aqua where you can push, yellow then red where the corner needs braking
@@ -8062,7 +8152,7 @@ function fdRaceStart(id){ const R=fdFindRace(id); if(!R) return; if(fdRaceLocked
     race.rain=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xaec4d8,transparent:true,opacity:.5})); race.rain.frustumCulled=false; FD.scene.add(race.rain); }
   fdMsg(R.name.toUpperCase()+' · '+R.sky.toUpperCase(),2); }
 function fdRaceWarp(s,off){ const c=FD.c, W=FD.W, a=fdAt(FD.race.P,s); c.x=a.x-a.tz*off; c.z=a.z+a.tx*off; c.yaw=Math.atan2(a.tx,a.tz); const f=W.floorAt(c.x,c.z,8); W.refY=f?f.h:-1.8; c.u=c.v=c.r=0; c.vy=0; c.air=false; c.dm=0; c.y=c.yVis=W.refY+c.S.hover; FD.was=null; FD.safe=[]; FD.camYInit=false; FD.race.last={x:c.x,z:c.z}; }
-function fdRaceEnd(){ const r=FD.race; if(!r) return; FD.race=null; for(const m of [...(r.gates||[]),r.rain,r.line]) if(m){ FD.scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
+function fdRaceEnd(){ const r=FD.race; if(!r) return; FD.race=null; fdShowEnd(r); for(const m of [...(r.gates||[]),r.rain,r.line]) if(m){ FD.scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
   FD.scene.fog.near=r.fog[0]; FD.scene.fog.far=r.fog[1]; FD.tod=r.tod; FD.clockKey=null; fdRaceHud('');
   FD.traffic=FDC.makeTraffic(FD.W,FD_DENSITY[gfxMode][1]); FD.traffic.init(FD.c.x,FD.c.z); fdRaceTraffic(); }
 function fdRaceHud(t){ let el=document.getElementById('fdRaceHud'); if(!el){ el=document.createElement('div'); el.id='fdRaceHud'; el.style.cssText='position:absolute;left:50%;top:8%;transform:translateX(-50%);color:#fff;font:800 22px system-ui,sans-serif;text-shadow:0 2px 6px #000;white-space:nowrap;text-align:center'; document.getElementById('fdRoot').appendChild(el); } el.textContent=t; }
@@ -8083,13 +8173,16 @@ function fdRaceTick(dt){ const r=FD.race, c=FD.c; if(!r) return; const P=r.P;
   r.gates.forEach((m,i)=>{ const p=i?after:next; m.visible=r.cp+1+i<=r.ncp; m.position.set(p.x,c.y+1.5,p.z); });
   r.prog=gs(r.cp+1)-dist(next); { const a=fdAt(P,r.prog); r.off=-(c.x-a.x)*a.tz+(c.z-a.z)*a.tx; }
   fdRaceLine(r,c);
+  if(r.show){ fdShowTick(r,dt); if(!r.up){ r.wait+=dt; if(r.show.ready||r.wait>20) r.up=1; else { fdRaceWarp(r.grid,0); fdRaceHud('CALLING THE FRECCE…'); return; } } }
   if(!r.up){ r.wait+=dt; if(r.need.every(lazyReady)||r.wait>15){ r.up=1; fdRaceTraffic(); } else { fdRaceWarp(r.grid,r.gridOff); fdRaceHud('LOADING RIVAL CARS…'); return; } }   // wait for the rivals' real car models
   if(r.count>0){ r.count-=dt; fdRaceWarp(r.grid,r.gridOff); fdRaceHud(r.count>1?String(Math.floor(r.count)):'GO!'); return; }
   if(r.end){ r.end-=dt; if(r.end<=0) fdRaceEnd(); return; }
   r.time+=dt; const pos=1+FD.traffic.list.filter(n=>n.done||n.s>r.prog).length;
-  if(dist(next)<15){ r.cp++; r.miss=0; if(r.cp>=r.ncp){ r.end=r.R.talk?2.5:7; const t=r.time.toFixed(2); fdRaceHud('FINISHED '+pos+' / '+(FD.traffic.list.length+1)+' · '+t+' s'); if(r.R.talk) fdAeroResult(r.R,pos,r.time); return; } }
+  const gap=r.show?r.show.clock.time(FDC.clamp(r.prog-r.base,0,P.total))-r.time:0;   // seconds you are up on the jets
+  if(dist(next)<15){ r.cp++; r.miss=0; if(r.cp>=r.ncp){ if(r.show){ r.end=9; r.done=r.time; fdRaceHud((r.time<r.show.clock.T?'1ST':'2ND')+' · '+r.time.toFixed(2)+' s'); fdShowResult(r.R,r.time,r.show.clock.T); return; } r.end=r.R.talk?2.5:7; const t=r.time.toFixed(2); fdRaceHud('FINISHED '+pos+' / '+(FD.traffic.list.length+1)+' · '+t+' s'); if(r.R.talk) fdAeroResult(r.R,pos,r.time); return; } }
   if(!r.miss&&((r.cp+2<=r.ncp&&dist(after)<22)||dist(next)>r.step+90)) r.miss=5;
   if(r.miss){ r.miss-=dt; if(r.miss<=0){ r.miss=0; fdRaceWarp(gs(r.cp),0); } }
+  if(r.show&&!r.miss){ fdRaceHud((gap>=0?'1ST · '+gap.toFixed(1)+' s AHEAD':'2ND · '+(-gap).toFixed(1)+' s BEHIND')+' · C '+r.cp+'/'+r.ncp+' · '+r.time.toFixed(1)); return; }
   fdRaceHud(r.miss?'MISSED CHECKPOINT · RESET IN '+Math.ceil(r.miss):'POS '+pos+'/'+(FD.traffic.list.length+1)+' · '+(P.loop?'LAP '+Math.min(r.R.laps,1+Math.floor(r.cp*r.step/P.len))+'/'+r.R.laps+' · ':'')+'C '+r.cp+'/'+r.ncp+' · '+r.time.toFixed(1)); }
 function fdFlag(g,x,y,r){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle='#1fae4f'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke(); g.fillStyle='#fff'; for(let i=0;i<4;i++) for(let j=0;j<3;j++) if((i+j)%2===0) g.fillRect(-6+i*3,-4.5+j*3,3,3); g.restore(); }
 function fdAeroIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); const k=g.createRadialGradient(-4,-5,1,0,0,12); if(st===1){ k.addColorStop(0,'#fff'); k.addColorStop(1,'#9aa7ae'); } else { k.addColorStop(0,'#fff'); k.addColorStop(.35,'#8fe3ff'); k.addColorStop(.75,'#1f9ed8'); k.addColorStop(1,'#3fbf5a'); }
@@ -8097,8 +8190,9 @@ function fdAeroIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10);
   g.fillStyle=st===1?'#566':'#075a7e'; g.font='800 11px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(st===1?'🔒':st===2?'✓':'A',0,1.5); g.restore(); }
 const fdAeroState=R=>fdRaceLocked(R)?1:JM.won.includes(R.id)?2:0;
 function fdRaceMarks(){ return fdAllRaces().map(R=>{ const P=fdRacePath(R), a=fdAt(P,P.loop?0:96); return {R,x:a.x,z:a.z}; }); }
-const fdMarkIcon=(g,m,x,y,r)=>m.R.talk?fdAeroIcon(g,x,y,r,fdAeroState(m.R)):fdFlag(g,x,y,r);
+const fdMarkIcon=(g,m,x,y,r)=>m.R.showcase?fdShowIcon(g,x,y,r,fdAeroState(m.R)):m.R.talk?fdAeroIcon(g,x,y,r,fdAeroState(m.R)):fdFlag(g,x,y,r);
 function fdRaceCard(id){ const R=fdFindRace(id);
+  if(R.showcase){ const st=fdAeroState(R); return '<b>🇮🇹 '+R.name+(st===2?' ✓':'')+'</b><span>Showcase · You vs the Frecce Tricolori · '+R.sky+(st===1?' · '+R.lockText():'')+'</span><div>'+(st===1?'':'<button data-a="race" data-id="'+id+'">Start showcase</button>')+'<button data-a="x" class="g">✕</button></div>'; }
   if(R.talk){ const st=fdAeroState(R); return '<b>🫧 '+R.name+(st===2?' ✓':'')+'</b><span>The Aeros · '+(R.laps?R.laps+' lap'+(R.laps>1?'s':''):'Sprint')+' · '+R.sky+' · '+(st===1?'Locked · '+(R.lockText?R.lockText():''):'12 rivals'+(R.boss?' · James waits at the front':''))+'</span><div>'+(st===1?'':'<button data-a="race" data-id="'+id+'">Talk &amp; race</button>')+'<button data-a="x" class="g">✕</button></div>'; }
   return '<b>'+R.name+'</b><span>'+(R.laps?'Circuit · '+R.laps+' laps':'Point to point')+' · '+R.sky+' · 12 rivals</span><div><button data-a="race" data-id="'+id+'">Start race</button><button data-a="x" class="g">✕</button></div>'; }
 addEventListener('keydown',e=>{ if(!FD.on||FD.mapOpen||e.repeat||(e.code!=='Digit4'&&e.code!=='Numpad4')) return; if(FD.race){ fdRaceEnd(); fdMsg('RACE ABANDONED',2); return; }
@@ -8200,6 +8294,7 @@ function fdMinimap(){
   const ix=-sc*ca*mpp, iy=-sa*sc*mpp, jx=sc*sa*mpp, jy=-sc*ca*mpp, e=cx+sc*ca*(c.x+W.HALF)-sc*sa*(c.z+W.HALF), f=cy+sc*sa*(c.x+W.HALF)+sc*ca*(c.z+W.HALF);
   g.setTransform(ix,iy,jx,jy,e,f); g.imageSmoothingEnabled=true; g.drawImage(FD.mapBg,0,0); g.setTransform(1,0,0,1,0,0);
   const toS=(x,z)=>{ const dx=x-c.x, dz=z-c.z; return [cx-sc*(dx*ca-dz*sa)*1, cy-sc*(dx*sa+dz*ca)*1]; };
+  if(FD.race&&FD.race.show&&FD.race.show.at){ const a=FD.race.show.at, p=toS(a.x,a.z); fdShowIcon(g,FDC.clamp(p[0],9,S-9),FDC.clamp(p[1],9,S-9),9,0); }
   const L=FD.traffic.list; g.fillStyle='#ffd24d'; for(let i=0;i<FD.traffic.active;i++){ const p=toS(L[i].x,L[i].z); g.beginPath(); g.arc(p[0],p[1],3.2,0,7); g.fill(); }
   for(const z of fdZones()){ const p=toS(z.pts[0][0],z.pts[0][1]); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdDriftIcon(g,p[0],p[1],8); }
   for(const J of fdJumps()){ const p=toS(J.x,J.z); if(p[0]>0&&p[1]>0&&p[0]<S&&p[1]<S) fdSignIcon(g,p[0],p[1],8); }
