@@ -8349,21 +8349,21 @@ const SIL_CARS={v1:'xkr',v2:'f360',v3:'nsx',v4:'viper',v5:'chiron',v6:'p72'};
 const SIL_LIV=[0x4a4f57,0x2e3238,0x6b7079,0x3a3d42,0x565b63,0x23262b,0x7a8088,0x444950,0x34383f,0x60656d,0x1c1f23,0x50545c];
 const silLock=()=>!JM.won.includes('g6'), silLockText=()=>'Finish Part 4 first: beat Amy';
 const fdSilOpen=()=>JM.won.filter(i=>/^v[1-5]$/.test(i)).length>=5;
-const rev=a=>a.slice().reverse(), sil={crew:'sil',fog:[260,1600],lock:silLock,lockText:silLockText};   // routes reuse proven roads, run the other way, all over the map
+const rev=a=>a.slice(), sil={crew:'sil',fog:[260,1600],lock:silLock,lockText:silLockText};   // proven routes in their original direction: new or reversed ones must be checked against road heights first
 const SIL_RACES=[
-  {...sil,id:'v1',name:'Cold Start',laps:0,tod:6.8,sky:'Steel dawn',skill:1.31,pts:rev(FD_RACES.find(r=>r.id==='west').pts),
+  {...sil,id:'v1',mark:80,name:'Cold Start',laps:0,tod:6.8,sky:'Steel dawn',skill:1.31,pts:rev(FD_RACES.find(r=>r.id==='west').pts),
     talk:[['Sable','You beat the painters. They were loud. We are not.'],['Sable','I have already timed this road. Show me where I’m wrong.']]},
-  {...sil,id:'v2',name:'Dead Reckoning',laps:0,tod:17,sky:'Overcast evening',skill:1.32,pts:rev(FD_RACES.find(r=>r.id==='east').pts),
+  {...sil,id:'v2',mark:80,name:'Dead Reckoning',laps:0,tod:17,sky:'Overcast evening',skill:1.32,pts:rev(FD_RACES.find(r=>r.id==='east').pts),
     talk:[['Mercer','Every driver has a habit. Yours is in the second corner.'],['Mercer','I won’t tell you which habit. Drive.']]},
-  {...sil,id:'v3',name:'Long Range',mark:80,laps:0,tod:19.2,sky:'Iron dusk',skill:1.34,pts:rev(COW_RACES[5].pts),
+  {...sil,id:'v3',mark:490,name:'Long Range',laps:0,tod:19.2,sky:'Iron dusk',skill:1.34,pts:rev(COW_RACES[5].pts),
     talk:[['Vance','Patience wins more races than power. I happen to have both.'],['Vance','Lead early, if you like. I prefer to know where you are.']]},
-  {...sil,id:'v4',name:'Measured Distance',laps:0,tod:21.5,sky:'Moonlit night',skill:1.35,pts:rev(MAD_RACES[3].pts),
+  {...sil,id:'v4',mark:80,name:'Measured Distance',laps:0,tod:21.5,sky:'Moonlit night',skill:1.35,pts:rev(MAD_RACES[3].pts),
     talk:[['Ilsa','Tyler asked me what you were worth. I said I would measure it.'],['Ilsa','Don’t take it personally. It’s only arithmetic.']]},
-  {...sil,id:'v5',name:'Zero Margin',mark:80,laps:0,tod:1.5,sky:'Dead of night',skill:1.37,pts:rev(GRAF_RACES[2].pts),
+  {...sil,id:'v5',mark:80,name:'Zero Margin',laps:0,tod:1.5,sky:'Dead of night',skill:1.37,pts:rev(GRAF_RACES[2].pts),
     talk:[['Knox','I am the last thing between you and him.'],['Knox','He has not had to race anyone in a year. I intend to keep it that way.']]},
-  {...sil,id:'v6',name:'Last Round',mark:90,laps:0,tod:5.4,sky:'First light',skill:1.4,boss:true,duel:true,lock:()=>!JM.won.includes('g6')||!fdSilOpen(),
+  {...sil,id:'v6',mark:90,name:'Last Round',laps:0,tod:5.4,sky:'First light',skill:1.4,boss:true,duel:true,lock:()=>!JM.won.includes('g6')||!fdSilOpen(),
     lockText:()=>!JM.won.includes('g6')?silLockText():'Beat the other five Silver Bullets first ('+JM.won.filter(i=>/^v[1-5]$/.test(i)).length+'/5)',
-    pts:FD_RACES.find(r=>r.id==='main').pts.concat([[231,-55],[219,-70],[219,-88],[201,-106],[181,-114],[156,-128],[96,-134],[74,-123],[48,-116],[32,-132],[26,-270],[12,-284],[-6,-284],[-66,-262],[-102,-230]]),
+    pts:FD_RACES.find(r=>r.id==='main').pts,
     talk:[['Tyler','Sit down. You’ve beaten five of mine, and none of them made excuses. I appreciate that.'],['Tyler','I don’t hate you, and I’m not going to mock you. I have simply planned for you.'],['Tyler','From the south district to the island. Win, and the car is yours. There is someone after me, and you will need it.']]}];
 const SIL_WIN={v1:'Sable: “Noted. I’ll revise the time.”',v2:'Mercer: “You changed the habit. Good.”',v3:'Vance: “I waited too long. That won’t happen twice.”',v4:'Ilsa: “More than I calculated. He should hear that.”',v5:'Knox: “Go. He’s expecting you.”',v6:'Tyler: “Clean. Take the car. Whatever comes next won’t be as polite as I was.”'};
 const SIL_CSS='font:500 15px/1.55 "Segoe UI",system-ui,sans-serif;letter-spacing:.02em;color:#e6e9ee;background:linear-gradient(160deg,#4b5058,#24272c 35%,#15171a 70%,#33373d);border:1px solid #9aa0a8;border-top:3px solid #c8a24a;border-radius:4px;box-shadow:0 12px 36px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.18);pointer-events:auto';
