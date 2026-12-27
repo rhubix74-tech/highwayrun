@@ -8107,9 +8107,15 @@ function fdShowTick(race,dt){
   st.at=st.path.at(s);
 }
 function fdShowEnd(race){ const st=race.show; if(!st) return; st.dead=true; fdCargoEnd(st); for(const j of st.jets){ FD.scene.remove(j); j.traverse(o=>{ if(o.isMesh) o.material.dispose(); }); } FD.scene.remove(st.smoke.pts); st.smoke.pts.geometry.dispose(); st.smoke.pts.material.dispose(); try{ evRestoreTheme(); }catch(e){} }
+/* race prize money, paid on every qualifying finish: $25 for a podium (top 3; in a showcase you have to beat the clock), $100 for beating a boss.
+   Black Market cars are unranked and earn nothing, as everywhere else */
+const FD_PRIZE={podium:2500,boss:10000};
+function fdPay(c){ if(!c||isBetaCar()) return ''; addCash(c); return '+'+money(c); }
+const fdPayLine=t=>t?'<p style="font-size:18px">💵 <b>'+t+'</b> added to your wallet</p>':'';
 function fdShowResult(R,time,T){ const won=time<T; if(won&&!JM.won.includes(R.id)){ JM.won.push(R.id); saveJames(); }
+  const paid=fdPayLine(won?fdPay(FD_PRIZE.podium):'');
   const head=R.plane?'📦 '+(won?'You went big!':'Cargo broke'):'🇮🇹 '+(won?'You beat the Frecce!':'The Frecce take it');
-  fdPanel('<div style="font-size:22px;font-weight:800">'+head+'</div><p>You: <b>'+time.toFixed(2)+' s</b><br>'+(R.plane?'Cargo Plane':'Frecce Tricolori')+': <b>'+T.toFixed(2)+' s</b><br>'+Math.abs(T-time).toFixed(2)+' s '+(won?'ahead':'behind')+'</p>'+fdBtn('go:'+R.id,'Again')+fdBtn('close','Drive')); }
+  fdPanel('<div style="font-size:22px;font-weight:800">'+head+'</div><p>You: <b>'+time.toFixed(2)+' s</b><br>'+(R.plane?'Cargo Plane':'Frecce Tricolori')+': <b>'+T.toFixed(2)+' s</b><br>'+Math.abs(T-time).toFixed(2)+' s '+(won?'ahead':'behind')+'</p>'+paid+fdBtn('go:'+R.id,'Again')+fdBtn('close','Drive')); }
 function fdShowIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.beginPath(); g.arc(0,0,11,0,7); g.save(); g.clip(); ['#009246','#ffffff','#ce2b37'].forEach((c,i)=>{ g.fillStyle=st===1?['#7d878d','#aab2b7','#7d878d'][i]:c; g.fillRect(-11+i*7.34,-11,7.4,22); }); g.restore(); g.strokeStyle='#fff'; g.lineWidth=2; g.stroke();
   // a jet seen from above, nose up: pointed nose, straight tapered wings with tip tanks, tailplane (the MB-339's shape)
   g.fillStyle=st===1?'#2f3a42':'#0b1a33'; g.strokeStyle='#fff'; g.lineWidth=.9; g.lineJoin='round';
@@ -8178,8 +8184,9 @@ function fdAeroAct(a){ const [k,id,n]=a.split(':'); if(k==='close') return fdPan
 function fdAeroResult(R,pos,time){ const boss=FD.traffic.list[0], won=R.boss?!(boss.done&&boss.done<time):pos===1, cow=R.crew==='cow', C=fdCrew(R);
   if(won&&!JM.won.includes(R.id)) JM.won.push(R.id);
   const key=cow?'harv':'car', unlock=won&&R.boss&&!JM[key]; if(unlock) JM[key]=true; saveJames();
+  const paid=fdPayLine(fdPay(R.boss?(won?FD_PRIZE.boss:0):pos<=3?FD_PRIZE.podium:0));
   const prize=!unlock?'':cow?'<p style="font-size:18px">🛻 <b>Unlocked: Harv’s Ford F-150 Raptor</b>. Pick it in the summit garage.</p><p>📦 The <b>Cargo Big or Cargo Broke</b> showcase is now open on your map.</p>':'<p style="font-size:18px">🚗 <b>Unlocked: James’ Nissan Skyline GT-R</b>. Pick it in the summit garage.</p><p>✈ The <b>European Action</b> showcase is now open on your map.</p><p>🤠 The <b>Red Cowboys</b> have ridden into the North District.</p>';
-  fdPanel('<div style="font-size:22px;font-weight:800">'+(won?'You win!':C.lose)+'</div><p>'+(won?(cow?COW_WIN:AERO_WIN)[R.id]:C.loseLine)+'</p>'+prize+fdBtn('close','Drive',false,cow?COW_BTN:AERO_BTN),cow?COW_CSS:AERO_CSS); }
+  fdPanel('<div style="font-size:22px;font-weight:800">'+(won?'You win!':C.lose)+'</div><p>'+(won?(cow?COW_WIN:AERO_WIN)[R.id]:C.loseLine)+'</p>'+paid+prize+fdBtn('close','Drive',false,cow?COW_BTN:AERO_BTN),cow?COW_CSS:AERO_CSS); }
 /* ---------------- rival drivers. Every rival is a real car on the same physics as yours, "pressing" the same four controls
    (gas, brake, steer, handbrake is never needed) - so they slide, grip, bump and recover the way you do. */
 /* racing line: for each route point, a sideways offset that straightens the corners without leaving the asphalt */
@@ -8345,7 +8352,7 @@ function fdRaceTick(dt){ const r=FD.race, c=FD.c; if(!r) return; const P=r.P;
   if(r.end){ r.end-=dt; if(r.end<=0) fdRaceEnd(); return; }
   r.time+=dt; const pos=1+FD.traffic.list.filter(n=>n.done||n.s>r.prog).length;
   const gap=r.show?r.show.clock.time(FDC.clamp(r.prog-r.base,0,P.total))-r.time:0;   // seconds you are up on the jets
-  if(dist(next)<15){ r.cp++; r.miss=0; if(r.cp>=r.ncp){ if(r.show){ r.end=9; r.done=r.time; fdRaceHud((r.time<r.show.clock.T?'1ST':'2ND')+' · '+r.time.toFixed(2)+' s'); fdShowResult(r.R,r.time,r.show.clock.T); return; } r.end=r.R.talk?2.5:7; const t=r.time.toFixed(2); fdRaceHud('FINISHED '+pos+' / '+(FD.traffic.list.length+1)+' · '+t+' s'); if(r.R.talk) fdAeroResult(r.R,pos,r.time); return; } }
+  if(dist(next)<15){ r.cp++; r.miss=0; if(r.cp>=r.ncp){ if(r.show){ r.end=9; r.done=r.time; fdRaceHud((r.time<r.show.clock.T?'1ST':'2ND')+' · '+r.time.toFixed(2)+' s'); fdShowResult(r.R,r.time,r.show.clock.T); return; } r.end=r.R.talk?2.5:7; const t=r.time.toFixed(2); const pay=!r.R.talk&&pos<=3?fdPay(FD_PRIZE.podium):''; fdRaceHud('FINISHED '+pos+' / '+(FD.traffic.list.length+1)+' · '+t+' s'+(pay?' · '+pay:'')); if(r.R.talk) fdAeroResult(r.R,pos,r.time); return; } }
   if(!r.miss&&((r.cp+2<=r.ncp&&dist(after)<22)||dist(next)>r.step+90)) r.miss=5;
   if(r.miss){ r.miss-=dt; if(r.miss<=0){ r.miss=0; fdRaceWarp(gs(r.cp),0); } }
   if(r.show&&!r.miss){ fdRaceHud((gap>=0?'1ST · '+gap.toFixed(1)+' s AHEAD':'2ND · '+(-gap).toFixed(1)+' s BEHIND')+' · C '+r.cp+'/'+r.ncp+' · '+r.time.toFixed(1)); return; }
