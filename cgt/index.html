@@ -1976,11 +1976,11 @@ function renderCarShop(){
 }
 $('carShopRows').addEventListener('click',e=>{const b=e.target.closest('[data-buy-car]');if(!b)return;const id=b.dataset.buyCar,c=FUTURE_CAR_SPECS[id];if(!c||!c.available||CS.owned.includes(id))return;if(!spend(c.price)){popup('NOT ENOUGH CASH','bad');return;}CS.owned.push(id);saveCars();renderCarShop();renderWallet();popup(c.name+' added to your garage','good');});
 
-let JM={won:[],car:false,sel:false,harv:false,selH:false}; try{ Object.assign(JM,JSON.parse(localStorage.getItem('cgt_james'))||{}); }catch(e){} delete JM.booted;
+let JM={won:[],car:false,sel:false,harv:false,selH:false,madd:false,selM:false}; try{ Object.assign(JM,JSON.parse(localStorage.getItem('cgt_james'))||{}); }catch(e){} delete JM.booted;
 function saveJames(){ try{ const o=Object.assign({},JM); delete o.booted; localStorage.setItem('cgt_james',JSON.stringify(o)); }catch(e){} }   // straight to localStorage: store.set skips saving in admin mode, where free drive lives
 function saveCars(){ try{store.set('cgt_cars',JSON.stringify(CS))}catch(e){} }
 var LAZY={}, _lzEvT=null;   // declared before applyCar: it runs once right below, before the lazy loaders are registered
-function applyCar(){ if(JM.sel&&!JM.booted) CS.sel='r34'; if(JM.selH&&!JM.booted) CS.sel='raptor'; JM.booted=true; CARS.forEach(c=>{ c.root.visible=c.id===CS.sel; }); if(typeof lazyEnsure==='function'){ lazyEnsure(CS.sel); clearTimeout(_lzEvT); _lzEvT=setTimeout(()=>{ if(typeof lazyEvict==='function') lazyEvict(); },20000); } setExitMi(); try{ if(window.__paintReady){ applyPaint(paintDef(PS.sel)); $('paintSub').textContent=paintDef(PS.sel).name; if(typeof renderPaint==='function') renderPaint(true); } }catch(e){} }
+function applyCar(){ if(JM.sel&&!JM.booted) CS.sel='r34'; if(JM.selH&&!JM.booted) CS.sel='raptor'; if(JM.selM&&!JM.booted) CS.sel='ccx'; JM.booted=true; syncMaddStats(); CARS.forEach(c=>{ c.root.visible=c.id===CS.sel; }); if(typeof lazyEnsure==='function'){ lazyEnsure(CS.sel); clearTimeout(_lzEvT); _lzEvT=setTimeout(()=>{ if(typeof lazyEvict==='function') lazyEvict(); },20000); } setExitMi(); try{ if(window.__paintReady){ applyPaint(paintDef(PS.sel)); $('paintSub').textContent=paintDef(PS.sel).name; if(typeof renderPaint==='function') renderPaint(true); } }catch(e){} }
 applyCar();
 
 /* ---------------- lazy car models: only the car you drive is fetched/parsed/uploaded. The rest load on demand, a moment before they're needed
@@ -2887,7 +2887,19 @@ function gcLoad(gltf,cf){
    The file is in metres with its length along X and the nose at -X, so it is turned a quarter circle to nose +Z. 'body_color' (and the roof panel 'mat_1') is the paintable shell. */
 const CCX_LAMP=mkLamp(0,[0,0,0],[1,1,1],[0,0,0],[1,1,1]); CCX_LAMP.tri.value=1;
 const ccxPatch=makePaintPatch(CCX_LAMP), ccxPaintMats=[];
-function syncCcxPaint(){ for(const m of ccxPaintMats){ m.copy(M.paint); m.map=null; m.normalMap=null; m.clearcoatNormalMap=null; m.side=THREE.DoubleSide; m.needsUpdate=true; }   /* roof has flipped-winding triangles that showed as holes */ }
+function isMaddie(){ return !!(JM.selM&&CS.sel==='ccx'); }
+function syncMaddStats(){ Object.assign(CAR_STATS.ccx,isMaddie()?{topSpeedMph:278,zeroTo60:2.6}:{topSpeedMph:247,zeroTo60:3.1}); }   // her CCX is faster on the highway as well
+/* Maddie's dark red, with purple painted by position in the car's own space: a scalloped stage-curtain hem down the sides and twin stripes over the top */
+function maddieDecals(m,base,inv){
+  m.color.set(0x3a040c); m.metalness=.55; m.roughness=.3;
+  m.onBeforeCompile=(sh,r)=>{ base.call(m,sh,r); sh.uniforms.uMInv=inv;
+    sh.vertexShader='uniform mat4 uMInv; varying vec3 vM;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vM=(uMInv*modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader='varying vec3 vM;\n'+sh.fragmentShader.replace('#include <lights_physical_fragment>','{ float hem=.40+.13*abs(sin(vM.z*4.6)); float side=step(.55,abs(vM.x)); float p=side*max(step(vM.y,hem),step(abs(vM.y-hem-.07),.014)); float x=abs(vM.x); p=max(p,step(.16,x)*step(x,.27)*step(.6,vM.y)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.03,.55),p); }\n#include <lights_physical_fragment>'); };
+  m.customProgramCacheKey=()=>'maddie'+(base===THREE.Material.prototype.onBeforeCompile?'riv':'own'); m.needsUpdate=true; }
+const MADD_INV={value:new THREE.Matrix4()};
+function syncCcxPaint(){ syncMaddStats(); for(const m of ccxPaintMats){ const base=m._obc||(m._obc=m.onBeforeCompile); m.copy(M.paint); m.map=null; m.normalMap=null; m.clearcoatNormalMap=null; m.side=THREE.DoubleSide; m.needsUpdate=true;
+    if(isMaddie()) maddieDecals(m,base,MADD_INV); else { m.onBeforeCompile=base; m.customProgramCacheKey=PAINT_KEY; } }
+  ccxRoot.traverse(o=>{ if(o.isMesh) o.onBeforeRender=()=>MADD_INV.value.copy(ccxRoot.matrixWorld).invert(); });   /* roof has flipped-winding triangles that showed as holes */ }
 lazyCar('ccx','koenigsegg_ccx_-_100_followers_special.glb',gltf=>{
   gcLoad(gltf,{tag:'CCX',root:ccxRoot,wheels:ccxWheels,paintMats:ccxPaintMats,patch:ccxPatch,sync:syncCcxPaint,wb:2.66,len:4.19,
     rotY:sc=>{ let ex=0,n=0; const b=new THREE.Box3(), inv=new THREE.Matrix4().copy(sc.matrixWorld).invert(); sc.traverse(o=>{ if(o.isMesh&&o.material&&o.material.name==='exhuast'){ o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld)); ex+=(b.min.x+b.max.x)/2; n++; } }); return (n&&ex<0)?-Math.PI/2:Math.PI/2; },   /* exhausts are at +X in the file, so the nose (-X) turns to +Z */
@@ -3635,9 +3647,10 @@ let garageOpen=false;
 function renderGarage(){
   const own=CARS.filter(c=>CS.owned.includes(c.id));
   $('gCount').textContent=own.length+(own.length===1?' car':' cars');
-  $('gList').innerHTML=own.map(c=>{ const spec=c.id==='raptor'?'107 MPH · ~5.6 s 0–60 · 411 hp 6.2L V8 · perfect grip and x1.5 points on dirt trails':c.id==='ccx'?'247 MPH · ~3.1 s 0–60 · 806 hp 4.7L supercharged V8 · random score multiplier 0.5x–3x each run':c.id==='r34'?'162 MPH · ~4.7 s 0–60 · 2.6L twin-turbo I6 · crashes cost triple time but no score':c.id==='f360'?'183 MPH · ~4.4 s 0–60 · 395 hp 3.6L V8 · pick your next event from 3 cards':c.id==='xkr'?'175 MPH · ~4.6 s 0–60 · 510 hp supercharged V8 · twice as many events':c.id==='m3'?'154 MPH · ~6.3 s 0–60 · 235 hp 2.5L I4 · no reckless drivers · close passes +0.75 s':c.id==='chiron'?'261 MPH · ~2.4 s 0–60 · 1,479 hp quad-turbo W16 · x10 score above 250 mph':c.id==='dawn'?'155 MPH · ~4.9 s 0–60 · 563 hp twin-turbo V12 · x2 cash-out · x2 rain chance':c.id==='c5'?'172 MPH · ~4.8 s 0–60 · 345 hp 5.7L LS1 V8 · pop-up headlights · choose your starting track in the Garage':c.id==='l037'?'134 MPH · ~6.8 s 0–60 · 205 hp supercharged I4 · 20% chance to skip the crash time penalty':c.id==='fulvia'?'109 MPH · ~9.3 s 0–60 · 115 hp V4 · no traction loss in rain · speed boost in sun · x1.5 time bonuses':c.id==='prius'?'112 MPH · ~10.0 s 0–60 · 134 hp hybrid · free power-up each run':c.id==='fiesta'?'120 MPH · ~8.0 s 0–60 · immune to Fiesta traffic':c.id==='accord'?'145 MPH · ~6.5 s 0–60 · immune to Accord traffic':c.id==='ram'?'165 MPH · ~4.8 s 0–60 · V10 · immune to Ram traffic':c.id==='beta'?'310 MPH · ~1 s 0–60 · impact immunity · UNRANKED':c.id==='enzo'?'217 MPH · ~3.3 s 0–60 · 650 hp V12':c.id==='tjet'?'1,600 MPH · ~0.5 s 0–60 · flies over traffic · UNRANKED':c.id==='jet'?'800 MPH · ~0.5 s 0–60 · flies over traffic · UNRANKED':c.id==='aero'?'257 MPH · ~2.8 s 0–60 · 1,046 hp twin-turbo V8':c.id==='daytona'?'198 MPH · ~4.0 s 0–60 · 385 hp V8':c.id==='zonda'?'233 MPH · ~2.7 s 0–60 · 749 hp V12':c.id==='viper'?'206 MPH · ~3.5 s 0–60 · 640 hp V10':c.id==='nsx'?'191 MPH · ~2.9 s 0–60 · 573 hp hybrid V6':c.id==='charger'?'175 MPH · ~4.4 s 0–60 · 470 hp HEMI V8':'205 MPH · ~3.9 s 0–60 · standard scoring'; return '<button type="button" class="gcar'+(CS.sel===c.id&&!(c.id==='r34'&&JM.sel)&&!(c.id==='raptor'&&JM.selH)?' eq':'')+'" data-id="'+c.id+'"><span class="gn">'+c.name+'</span><span class="gd">'+c.desc+'<br><small>'+spec+'</small></span><span class="gb">'+(CAR_BONUS[c.id]||'')+'</span><span class="gs">'+(CS.sel===c.id&&!(c.id==='r34'&&JM.sel)?'Selected':'Select')+'</span></button>'; }).join('');
+  $('gList').innerHTML=own.map(c=>{ const spec=c.id==='raptor'?'107 MPH · ~5.6 s 0–60 · 411 hp 6.2L V8 · perfect grip and x1.5 points on dirt trails':c.id==='ccx'?'247 MPH · ~3.1 s 0–60 · 806 hp 4.7L supercharged V8 · random score multiplier 0.5x–3x each run':c.id==='r34'?'162 MPH · ~4.7 s 0–60 · 2.6L twin-turbo I6 · crashes cost triple time but no score':c.id==='f360'?'183 MPH · ~4.4 s 0–60 · 395 hp 3.6L V8 · pick your next event from 3 cards':c.id==='xkr'?'175 MPH · ~4.6 s 0–60 · 510 hp supercharged V8 · twice as many events':c.id==='m3'?'154 MPH · ~6.3 s 0–60 · 235 hp 2.5L I4 · no reckless drivers · close passes +0.75 s':c.id==='chiron'?'261 MPH · ~2.4 s 0–60 · 1,479 hp quad-turbo W16 · x10 score above 250 mph':c.id==='dawn'?'155 MPH · ~4.9 s 0–60 · 563 hp twin-turbo V12 · x2 cash-out · x2 rain chance':c.id==='c5'?'172 MPH · ~4.8 s 0–60 · 345 hp 5.7L LS1 V8 · pop-up headlights · choose your starting track in the Garage':c.id==='l037'?'134 MPH · ~6.8 s 0–60 · 205 hp supercharged I4 · 20% chance to skip the crash time penalty':c.id==='fulvia'?'109 MPH · ~9.3 s 0–60 · 115 hp V4 · no traction loss in rain · speed boost in sun · x1.5 time bonuses':c.id==='prius'?'112 MPH · ~10.0 s 0–60 · 134 hp hybrid · free power-up each run':c.id==='fiesta'?'120 MPH · ~8.0 s 0–60 · immune to Fiesta traffic':c.id==='accord'?'145 MPH · ~6.5 s 0–60 · immune to Accord traffic':c.id==='ram'?'165 MPH · ~4.8 s 0–60 · V10 · immune to Ram traffic':c.id==='beta'?'310 MPH · ~1 s 0–60 · impact immunity · UNRANKED':c.id==='enzo'?'217 MPH · ~3.3 s 0–60 · 650 hp V12':c.id==='tjet'?'1,600 MPH · ~0.5 s 0–60 · flies over traffic · UNRANKED':c.id==='jet'?'800 MPH · ~0.5 s 0–60 · flies over traffic · UNRANKED':c.id==='aero'?'257 MPH · ~2.8 s 0–60 · 1,046 hp twin-turbo V8':c.id==='daytona'?'198 MPH · ~4.0 s 0–60 · 385 hp V8':c.id==='zonda'?'233 MPH · ~2.7 s 0–60 · 749 hp V12':c.id==='viper'?'206 MPH · ~3.5 s 0–60 · 640 hp V10':c.id==='nsx'?'191 MPH · ~2.9 s 0–60 · 573 hp hybrid V6':c.id==='charger'?'175 MPH · ~4.4 s 0–60 · 470 hp HEMI V8':'205 MPH · ~3.9 s 0–60 · standard scoring'; return '<button type="button" class="gcar'+(CS.sel===c.id&&!(c.id==='r34'&&JM.sel)&&!(c.id==='raptor'&&JM.selH)&&!(c.id==='ccx'&&JM.selM)?' eq':'')+'" data-id="'+c.id+'"><span class="gn">'+c.name+'</span><span class="gd">'+c.desc+'<br><small>'+spec+'</small></span><span class="gb">'+(CAR_BONUS[c.id]||'')+'</span><span class="gs">'+(CS.sel===c.id&&!(c.id==='r34'&&JM.sel)&&!(c.id==='ccx'&&JM.selM)?'Selected':'Select')+'</span></button>'; }).join('');
   c5TrackUI();
   if(JM.harv) $('gList').insertAdjacentHTML('beforeend','<button type="button" class="gcar'+(isHarv()?' eq':'')+'" data-id="harv" style="background:linear-gradient(#26262c,#0b0b0e 62%,#8a1010);color:#fff;border-radius:10px;padding:10px;text-align:left"><b>'+(isHarv()?'✓ ':'')+'Harv\u2019s Ford F-150 Raptor</b><br><small>Black with jagged red decals · tuned for free drive</small></button>');
+  if(JM.madd) $('gList').insertAdjacentHTML('beforeend','<button type="button" class="gcar'+(isMaddie()?' eq':'')+'" data-id="mccx" style="background:linear-gradient(#4a0a18,#2a0410 60%,#5b1f8f);color:#fff;border-radius:10px;padding:10px;text-align:left"><b>'+(isMaddie()?'✓ ':'')+'Maddie\u2019s Koenigsegg CCX</b><br><small>Dark red with purple highlights · 278 MPH · 2.6 s 0–60 · more grip</small></button>');
   if(JM.car) $('gList').insertAdjacentHTML('beforeend','<button type="button" class="gcar'+(isJames()?' eq':'')+'" data-id="jr34" style="background:linear-gradient(#bfefff,#5fc8ee 55%,#6ccf5a);color:#062a3a;border-radius:10px;padding:10px;text-align:left"><b>'+(isJames()?'✓ ':'')+'James\u2019 Nissan Skyline GT-R</b><br><small>196 MPH · 3.4 s 0–60 · locked Aero Wave paint</small></button>');
 }
 function c5Chosen(){ let f=null; try{ f=localStorage.getItem('cgt_c5_track'); }catch(e){} if(!f||f==='random') return null; return RADIO.find(t=>(t.f||t.t)===f)||null; }
@@ -3653,8 +3666,8 @@ function setGarage(on){
   document.body.classList.toggle('pv',on); $('garage').classList.toggle('show',on); if(on) renderGarage();
 }
 $('gList').addEventListener('click',e=>{ const b=e.target.closest('.gcar'); if(!b||!CS.owned.includes(b.dataset.id)) return; CS.sel=b.dataset.id; saveCars(); applyCar(); renderGarage(); });
-$('gList').addEventListener('click',e=>{ const b=e.target.closest('.gcar'); if(!b) return; const james=b.dataset.id==='jr34', harv=b.dataset.id==='harv'; if(!james&&!harv&&!CS.owned.includes(b.dataset.id)) return;
-  JM.sel=james; JM.selH=harv; if(james) CS.sel='r34'; if(harv) CS.sel='raptor'; JM.booted=true; saveJames(); saveCars(); applyCar(); syncRaptorPaint(); renderGarage(); });
+$('gList').addEventListener('click',e=>{ const b=e.target.closest('.gcar'); if(!b) return; const james=b.dataset.id==='jr34', harv=b.dataset.id==='harv', madd=b.dataset.id==='mccx'; if(!james&&!harv&&!madd&&!CS.owned.includes(b.dataset.id)) return;
+  JM.sel=james; JM.selH=harv; JM.selM=madd; if(james) CS.sel='r34'; if(harv) CS.sel='raptor'; if(madd) CS.sel='ccx'; JM.booted=true; saveJames(); saveCars(); applyCar(); syncRaptorPaint(); syncCcxPaint(); renderGarage(); });
 $('gBack').addEventListener('click',()=>setGarage(false));
 $('garageBtn').addEventListener('click',()=>setGarage(true)); $('tGarage').addEventListener('click',()=>setGarage(true));
 $('smile').addEventListener('click',()=>{ const a=prompt('ask me:'); if(a===null) return; if(a.trim().toLowerCase()==='anything') setBM(true); else alert('wrong answer'); });
@@ -4012,12 +4025,13 @@ const CAR_HANDLING={
 };
 const VEH0={cdA:VEH.cdA,grip:VEH.grip,pw:VEH.pw}; let physId=null;
 function applyCarPhysics(){
-  const id=CS.sel, jm=isJames(), key=id+(jm?'+james':''); if(key===physId) return; physId=key;
+  const id=CS.sel, jm=isJames(), md=isMaddie(), key=id+(jm?'+james':'')+(md?'+maddie':''); if(key===physId) return; physId=key;
   const p=CAR_PHYS[id]||CAR_PHYS.gt;
-  VEH.fk=p.fk; VEH.cdA=p.cdA; VEH.grip=VEH0.grip*p.fk*(jm?1.08:1); VEH.pw=VEH0.pw*p.fk*(jm?1.6:1);   // James' Skyline: souped-up R34 in highway mode too
+  VEH.fk=p.fk; VEH.cdA=p.cdA; VEH.grip=VEH0.grip*p.fk*(jm?1.08:md?1.12:1); VEH.pw=VEH0.pw*p.fk*(jm?1.6:md?1.4:1);   // James' Skyline: souped-up R34 in highway mode too
   const H=CAR_HANDLING[id]||HDL_DEF;   // handling profile (see CAR_HANDLING)
   VEH.latK=Math.pow(H.lat/.95,.7); VEH.brake=15*Math.pow(H.brk/1.15,.8); VEH.wb=H.wb; VEH.tauK=H.tau; VEH.df=H.df; VEH.ov=H.ov; VEH.stK=H.st;
-  ECFG.tot=ECFG.gears.map(g=>g*p.gk*VEH.fd);
+  if(md){ VEH.fk*=1.3; VEH.latK*=1.1; }   // Maddie's CCX: more engine, longer gearing (below) and more cornering grip on the highway
+  ECFG.tot=ECFG.gears.map(g=>g*p.gk*(md?.89:1)*VEH.fd);
   ECFG.ratio=ECFG.tot.map(t=>t*60/(2*Math.PI*VEH.R));
   fixGear();
 }
@@ -7522,7 +7536,7 @@ function fdStart(){
   fdStatus(''); setAdm(false); applyCar();
   FD.prev={state,titleOn,speed,steer,thrS,carVis:car.visible,parent:car.parent,tone:renderer.toneMappingExposure,px:car.position.clone(),rot:car.rotation.clone()};
   fdInjectUI(); fdSetDist(fdDistLoad()); FD.clockKey=null; for(const m of GLOW_MATS){ m.uniforms.uOff.value.fill(0); m.uniforms.uOffY.value.fill(0); }
-  const dim=fdMeasureCar(); const S=FDC.makeSpec(CS.sel,CAR_STATS[CS.sel]||CAR_STATS.gt,dim.len,dim.wid); if(isJames()||isHarv()){ S.P*=1.35; S.mu*=1.1; S.Flaunch*=1.2; } if(isHarv()) S.vcap*=1.5; FD.S=S;
+  const dim=fdMeasureCar(); const S=FDC.makeSpec(CS.sel,CAR_STATS[CS.sel]||CAR_STATS.gt,dim.len,dim.wid); if(isJames()||isHarv()){ S.P*=1.35; S.mu*=1.1; S.Flaunch*=1.2; } if(isHarv()) S.vcap*=1.5; if(isMaddie()){ S.P*=1.35; S.mu*=1.12; S.Flaunch*=1.2; S.vcap*=1.15; } FD.S=S;
   const sp=window.__fdBack||FD.W.spawn(); window.__fdBack=null; FD.c=FDC.newCar(S,sp.x,sp.z,sp.yaw); FD.W.refY=sp.y; FD.c.y=FD.c.yVis=FD.W.groundH(sp.x,sp.z)+S.hover; FD.safe=[]; FD.safeT=0; FD.camYInit=false;
   FD.camYaw=sp.yaw; FD.camY=1.4; FD.was=null; FD.drag=null; FD.onIsle=false; FD.helpT=12; FD.steerIn=0; FD.thr=0; FD.brk=0; FD.acc=0; FD.k={}; FD.view=0; FD.t=0; FD.msg=''; FD.fov=60;
   fdMapClose(); fdRouteDrop(); fdMapPanel();
@@ -7968,15 +7982,15 @@ const AERO_LIV=[0x7fe3ff,0xf4fbff,0x6fd86a,0x3fb8ee,0xb8f0c8,0x9ad8ff,0xe8fff4,0
 const RIV_COL=[0xc0392b,0x2c3e50,0xf1c40f,0xecf0f1,0xe67e22,0x8e44ad,0x16a085,0x95a5a6,0x2980b9,0x27ae60,0xd35400,0x34495e];
 const AERO_CARS={a1:'nsx',a2:'prius',a3:'c5',a4:'l037',a5:'accord',a6:'r34'};   // each crew member's own car
 const RIVAL_POOL=['nsx','viper','f360','c5','charger','xkr','m3','fulvia','daytona','dawn'];
-function fdRivalIds(R){ const lead=AERO_CARS[R.id]||COW_CARS[R.id], pool=RIVAL_POOL.filter(x=>x!==lead), o=(R.id.charCodeAt(R.id.length-1)||0)%pool.length, sub=pool.slice(o).concat(pool.slice(0,o)).slice(0,5);
+function fdRivalIds(R){ const lead=AERO_CARS[R.id]||COW_CARS[R.id]||MAD_CARS[R.id], pool=RIVAL_POOL.filter(x=>x!==lead), o=(R.id.charCodeAt(R.id.length-1)||0)%pool.length, sub=pool.slice(o).concat(pool.slice(0,o)).slice(0,5);
   return [...Array(12)].map((_,i)=>i===0&&lead?lead:sub[i%sub.length]); }
 /* a rival is a clone of a real, drivable car model (the same models you pick in the garage), with its own paint */
 function fdRivalCar(id,col,wave){ const t=cvMake(id); if(!t) return null; const g=t.g; scene.remove(g); FD.scene.add(g); g.visible=true; const P=M.paint;
-  g.traverse(o=>{ if(!o.isMesh) return; const src=Array.isArray(o.material)?o.material:[o.material], cl=src.map(m=>{ if(!m) return m; const c=m.clone(); if(raptorPaintMats.includes(m)||(m.color&&P&&m.color.equals(P.color)&&m.metalness===P.metalness&&!m.transparent)){ c.color.set(col); c.map=null; if(wave==='harv'){ const root=g.children[0], inv={value:new THREE.Matrix4()}; harvDecals(c,THREE.Material.prototype.onBeforeCompile,inv); o.onBeforeRender=()=>inv.value.copy(root.matrixWorld).invert(); } else if(wave){ const root=g.children[0], inv={value:new THREE.Matrix4()}; jamesWave(c,THREE.Material.prototype.onBeforeCompile,inv); o.onBeforeRender=()=>inv.value.copy(root.matrixWorld).invert(); } } return c; }); o.material=Array.isArray(o.material)?cl:cl[0]; });
+  g.traverse(o=>{ if(!o.isMesh) return; const src=Array.isArray(o.material)?o.material:[o.material], cl=src.map(m=>{ if(!m) return m; const c=m.clone(); if(raptorPaintMats.includes(m)||ccxPaintMats.includes(m)||(m.color&&P&&m.color.equals(P.color)&&m.metalness===P.metalness&&!m.transparent)){ c.color.set(col); c.map=null; if(wave==='maddie'){ const root=g.children[0], inv={value:new THREE.Matrix4()}; maddieDecals(c,THREE.Material.prototype.onBeforeCompile,inv); o.onBeforeRender=()=>inv.value.copy(root.matrixWorld).invert(); } else if(wave==='harv'){ const root=g.children[0], inv={value:new THREE.Matrix4()}; harvDecals(c,THREE.Material.prototype.onBeforeCompile,inv); o.onBeforeRender=()=>inv.value.copy(root.matrixWorld).invert(); } else if(wave){ const root=g.children[0], inv={value:new THREE.Matrix4()}; jamesWave(c,THREE.Material.prototype.onBeforeCompile,inv); o.onBeforeRender=()=>inv.value.copy(root.matrixWorld).invert(); } } return c; }); o.material=Array.isArray(o.material)?cl:cl[0]; });
   g.userData.cw=t.cw; return g; }
 function fdAeroTint(g,col){ g.traverse(o=>{ if(!o.isMesh) return; const ms=Array.isArray(o.material)?o.material:[o.material]; ms.forEach(m=>{ if(!m||!m.color||/tire|tyre|glass|window|rim|wheel|light|lamp|chrome|grille|plate/i.test(m.name||'')) return; const l=m.color.r*.3+m.color.g*.59+m.color.b*.11; if(l<.06||(m.transparent&&m.opacity<.9)) return; m.color.set(col); m.needsUpdate=true; }); }); }
 function fdRaceTraffic(){ fdClearNpcMeshes(); const r=FD.race, R=r&&r.R, crew=R&&R.talk?fdCrew(R):null;
-  FD.traffic.list.forEach((n,i)=>{ let g=null; if(r&&r.up&&r.ids){ const boss=crew&&R.boss&&i===0; g=fdRivalCar(r.ids[i],boss?crew.bossCol:(crew?crew.liv:RIV_COL)[i%12],boss&&(r.ids[i]==='r34'?true:r.ids[i]==='raptor'?'harv':false)); }
+  FD.traffic.list.forEach((n,i)=>{ let g=null; if(r&&r.up&&r.ids){ const boss=crew&&R.boss&&i===0; g=fdRivalCar(r.ids[i],boss?crew.bossCol:(crew?crew.liv:RIV_COL)[i%12],boss&&(r.ids[i]==='r34'?true:r.ids[i]==='raptor'?'harv':r.ids[i]==='ccx'?'maddie':false)); }
     if(!g){ g=fdMakeNpcMesh(n); if(crew) fdAeroTint(g,crew.liv[i%12]); } FD.npcMeshes.push(g); }); }
 /* ---------------- campaign part 1: the Aeros */
 const AERO_RACES=[
@@ -8147,19 +8161,53 @@ const COW_RACES=[
   {id:'b6',crew:'cow',mark:156,name:'High Noon Showdown',laps:0,tod:12,fog:[300,1700],sky:'High noon',skill:1.1,boss:true,duel:true,lock:()=>!JM.won.includes('a6')||!fdCowOpen(),
     lockText:()=>!JM.won.includes('a6')?cowLockText():'Beat the other five Cowboys first ('+JM.won.filter(i=>/^b[1-5]$/.test(i)).length+'/5)',pts:[[244,-821],[240,-789],[232,-785],[205,-788],[186,-794],[157,-808],[127,-828],[100,-852],[68,-890],[55,-912],[48,-930],[41,-968],[42,-1024],[47,-1065],[54,-1070],[48,-1073],[58,-1170],[65,-1211],[79,-1255],[88,-1272],[104,-1294],[118,-1309],[127,-1311],[149,-1293],[169,-1280],[183,-1276],[195,-1276],[212,-1282],[247,-1306],[266,-1316],[273,-1319],[280,-1313],[286,-1321],[292,-1321],[326,-1318],[408,-1304],[459,-1290],[472,-1291],[492,-1297],[505,-1274],[505,-1260],[496,-1245],[466,-1212],[467,-1203],[486,-1195],[527,-1168],[539,-1162],[550,-1160],[552,-1152],[556,-1160],[575,-1163],[594,-1170],[612,-1181],[635,-1199],[665,-1233],[710,-1292],[718,-1298],[754,-1264],[807,-1207],[831,-1178],[848,-1154],[858,-1136],[865,-1118],[869,-1100]],
     talk:[['Harvey','You roped five of my riders. That’s five more than I allow.'],['Harvey','This here is my horse. Black as a bad night, red where she’s drawn blood.'],['Harvey','One road. You and me. Beat me and you can keep her twin. Draw.']]}];
+/* ---------------- campaign part 3: the Mad Theatrics. A goth theatre troupe on the main district streets, quicker than the Cowboys and they rubber-band harder */
+const MAD_CARS={c1:'m3',c2:'xkr',c3:'f360',c4:'daytona',c5:'zonda',c6:'ccx'};
+const MAD_LIV=[0x5a0a1c,0x2a0a3a,0x0d0a10,0x7a1030,0x4b1a6e,0x1a1016,0x8a0f24,0x35104a,0xb9a6c9,0x3a0612,0x6a2a80,0x16060c];
+const madLock=()=>!JM.won.includes('b6'), madLockText=()=>'Finish Part 2 first: beat Harvey';
+const fdMadOpen=()=>JM.won.filter(i=>/^c[1-5]$/.test(i)).length>=5;
+const MAD_RACES=[
+  {id:'c1',crew:'mad',name:'Opening Night',laps:0,tod:19.5,fog:[300,1700],sky:'Curtain-up dusk',skill:1.07,lock:madLock,lockText:madLockText,pts:[[-390,1650],[0,1650],[0,2170],[430,2170],[560,2030],[560,1500]],
+    talk:[['Ophelia','Hark! Do my weary eyes deceive me, or has the conqueror of cowboys wandered, unrehearsed, onto OUR stage?'],['Ophelia','Very well. The house lights dim, the orchestra holds its breath, and I shall weep magnificently whether you win or no. Places!']]},
+  {id:'c2',crew:'mad',name:'The Second Act',laps:2,tod:20.5,fog:[300,1700],sky:'Violet nightfall',skill:1.09,lock:madLock,lockText:madLockText,pts:[[0,1825],[560,1825],[560,2030],[430,2170],[0,2170]],
+    talk:[['Mercutio','A plague upon your horsepower, stranger! Twice round this wretched square we go, and on the second circuit comes the TWIST.'],['Mercutio','What twist? I know not. I have not learned that page. But it shall be devastating, I assure you!']]},
+  {id:'c3',crew:'mad',name:'Soliloquy',laps:0,tod:22,fog:[220,1400],sky:'Fog-machine midnight',skill:1.11,lock:madLock,lockText:madLockText,pts:[[290,1825],[290,1515],[0,1515],[-390,1515],[-390,1650],[0,1650],[0,1825],[-560,1825],[-560,1370],[-430,1230],[430,1230],[560,1370],[560,1825]],
+    talk:[['Vesper','To brake, or not to brake... that is a question I have never once troubled myself to ask.'],['Vesper','I shall speak to the night as I drive, and the night, dear heart, has never dared to interrupt me. Do not be the first.']]},
+  {id:'c4',crew:'mad',name:'Dramatic Irony',laps:0,tod:18.8,fog:[300,1700],sky:'Blood-red sunset',skill:1.13,lock:madLock,lockText:madLockText,pts:[[-390,1375],[-115,1375],[-115,1825],[560,1825],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,1825]],
+    talk:[['Lysander','YOU believe you are the hero of this tale. How exquisite! How tragic! The entire audience knows otherwise.'],['Lysander','I would explain the irony, but then it would merely be... information. Drive, you poor doomed darling.']]},
+  {id:'c5',crew:'mad',mark:90,name:'The Curtain Call',laps:2,tod:23,fog:[300,1700],sky:'Gaslit midnight',skill:1.16,lock:madLock,lockText:madLockText,pts:[[560,1825],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,1825]],
+    talk:[['Desdemona','I have died on this stage four hundred and twelve times, and every single one was BREATHTAKING.'],['Desdemona','Tonight it is your turn. Fall gracefully, sweetling. Maddie cannot abide an ugly exit.']]},
+  {id:'c6',crew:'mad',name:'The Final Bow',laps:0,tod:0.2,fog:[300,1700],sky:'The witching hour',skill:1.18,boss:true,duel:true,lock:()=>!JM.won.includes('b6')||!fdMadOpen(),
+    lockText:()=>!JM.won.includes('b6')?madLockText():'Beat the other five players first ('+JM.won.filter(i=>/^c[1-5]$/.test(i)).length+'/5)',
+    pts:[[-430,2170],[430,2170],[560,2030],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,1825],[0,1825],[0,1515],[290,1515],[290,1825],[560,1825]],
+    talk:[['Maddie','At LAST. Five of my precious players, felled. Do you know how long it takes to teach a man to faint like that?'],['Maddie','Behold my leading lady: crimson as the final curtain, violet as the bruise upon my heart, and faster than applause.'],['Maddie','Should you best me, she is yours, and I shall be inconsolable for WEEKS. Should you fail... you will clap. Standing. Curtain up!']]}];
+const MAD_WIN={c1:'Ophelia: “Undone! Upon opening night! Fetch me my fainting couch.”',c2:'Mercutio: “So THAT was the twist. It was me. I was the one twisted.”',c3:'Vesper: “The night saw everything. The night and I are no longer speaking.”',c4:'Lysander: “Oh, the irony. It was my tragedy all along. I adore it. I loathe you.”',c5:'Desdemona: “Four hundred and thirteen. Darling... that one actually hurt.”',c6:'Maddie: “Bravo. BRAVO. I have never loathed an ovation so dearly. Take her, and love her loudly.”'};
+const MAD_CSS='font:italic 600 16px/1.55 "Bodoni MT",Didot,"Playfair Display",Georgia,serif;color:#f7ecff;background:linear-gradient(180deg,rgba(8,2,12,.45),rgba(8,2,12,.72)),repeating-linear-gradient(90deg,#24030d 0,#5c0a20 18px,#86162f 27px,#46061a 46px,#24030d 58px);border:3px solid #6d2fa0;border-top:14px double #c9a24b;border-radius:6px;box-shadow:0 10px 40px rgba(30,0,40,.75),inset 0 0 50px rgba(0,0,0,.75);pointer-events:auto';
+const MAD_BTN='margin:8px 6px 0 0;padding:8px 18px;border:2px solid #c9a24b;border-radius:3px;cursor:pointer;font:700 14px Georgia,serif;color:#f7ecff;background:linear-gradient(#5b1f8f,#24082f)';
+function fdMadIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle=st===1?'#8b858e':'#4b1466'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke();
+  // a tragedy mask
+  g.fillStyle=st===1?'#ddd':'#f4ecf8'; g.beginPath(); g.moveTo(-6.5,-6.5); g.quadraticCurveTo(0,-8.5,6.5,-6.5); g.quadraticCurveTo(7,4,0,8.2); g.quadraticCurveTo(-7,4,-6.5,-6.5); g.fill();
+  g.fillStyle='#3a0612'; for(const e of [-1,1]){ g.beginPath(); g.ellipse(e*2.8,-2.4,1.9,1.1,e*.4,0,7); g.fill(); } g.strokeStyle='#3a0612'; g.lineWidth=1.4; g.beginPath(); g.arc(0,5.6,3,Math.PI*1.18,Math.PI*1.82); g.stroke();
+  if(st===2){ g.fillStyle='#1fae4f'; g.strokeStyle='#fff'; g.lineWidth=1.6; g.beginPath(); g.arc(7,7,4.6,0,7); g.fill(); g.stroke(); g.fillStyle='#fff'; g.font='800 7px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('✓',7,7.3); }
+  g.restore(); }
+/* how a crew's talk and result panels look */
+function fdLook(R){ return R.crew==='mad'?{css:MAD_CSS,btn:MAD_BTN,icon:'🎭',face:'radial-gradient(circle at 35% 30%,#b06ad6 8%,#5a0a24 55%,#12030a)',go:'Curtain up!',wins:MAD_WIN,key:'madd'}
+  :R.crew==='cow'?{css:COW_CSS,btn:COW_BTN,icon:'🤠',face:'radial-gradient(circle at 35% 30%,#d9653f 8%,#8b1e1e 60%,#2b0d08)',go:'Draw!',wins:COW_WIN,key:'harv'}
+  :{css:AERO_CSS,btn:AERO_BTN,icon:'',face:'radial-gradient(circle at 35% 30%,#fff 8%,#8fe3ff 35%,#1f9ed8 70%,#3fbf5a)',go:'Race!',wins:AERO_WIN,key:'car'}; }
 /* everything that differs between the crews */
 const COW_CSS='font:600 15px/1.45 Georgia,"Times New Roman",serif;color:#2b160a;background:linear-gradient(180deg,#f4e3c1,#e2c48f 60%,#c99a5b);border:3px solid #6b2a14;border-radius:8px;box-shadow:0 8px 30px rgba(40,10,0,.55),inset 0 0 30px rgba(120,60,20,.35);pointer-events:auto';
 const COW_BTN='margin:8px 6px 0 0;padding:8px 18px;border:2px solid #3b1608;border-radius:4px;cursor:pointer;font:700 14px Georgia,serif;color:#fbe9c6;background:linear-gradient(#a8321c,#6e1408)';
 const COW_WIN={b1:'Dusty: “Huh. My horse says you cheated. My horse lies.”',b2:'Jolene: “Caught and passed. Don’t let it go to your hat.”',b3:'Boone: “The tumbleweed warned me about you.”',b4:'Tex: “Take the gold. It was mostly metaphorical.”',b5:'Kate: “Harv’s gonna want to hear this from someone braver than me.”',b6:'Harvey: “...A cowboy keeps his word. She’s yours. Treat her rough, she likes it.”'};
 const CREWS={aero:{name:'The Aeros',who:'the Aeros',icon:'🫧',boss:'James',liv:AERO_LIV,bossCol:0x5fc8ee,lose:'The Aeros take it',loseLine:'“Don’t worry. Losing is just winning that hasn’t been upgraded yet.”'},
-  cow:{name:'Red Cowboys',who:'Red Cowboys',icon:'🤠',boss:'Harvey',liv:COW_LIV,bossCol:0x07070a,lose:'The Cowboys ride off',loseLine:'“Better luck next sundown, partner.”'}};
+  cow:{name:'Red Cowboys',who:'Red Cowboys',icon:'🤠',boss:'Harvey',liv:COW_LIV,bossCol:0x07070a,lose:'The Cowboys ride off',loseLine:'“Better luck next sundown, partner.”'},
+  mad:{name:'Mad Theatrics',who:'Mad Theatrics',icon:'🎭',boss:'Maddie',liv:MAD_LIV,bossCol:0x3a040c,lose:'The Theatrics take a bow',loseLine:'“Weep not! Or do. Do, actually. Weeping suits you, and we have SUCH a lovely spotlight for it.”'}};
 const fdCrew=R=>CREWS[R.crew||'aero'];
 /* Every campaign part registers here. Its races then get map icons, the generic lock check and the admin "unlock all races" automatically:
    a locked race just needs  lock:()=>true-while-locked  (and optionally  lockText:()=>'why')  on its entry. */
 /* NOTE: MAP MARKERS MUST NEVER OVERLAP. A marker under another can't be clicked or started with 4 (the first one in the list wins).
    When you add or move a race, the garage, Monza or any other map icon, keep it at least 60 m from every other marker.
    For a race, set mark:<metres along its route> on its entry to move only the marker, not the race. */
-const FD_CAMPAIGNS=[{id:'aeros',name:'Part 1 · The Aeros',races:AERO_RACES},{id:'euro',name:'Showcases',races:SHOW_RACES},{id:'cow',name:'Part 2 · Red Cowboys',races:COW_RACES}];
+const FD_CAMPAIGNS=[{id:'aeros',name:'Part 1 · The Aeros',races:AERO_RACES},{id:'euro',name:'Showcases',races:SHOW_RACES},{id:'cow',name:'Part 2 · Red Cowboys',races:COW_RACES},{id:'mad',name:'Part 3 · Mad Theatrics',races:MAD_RACES}];
 const FD_ADMIN={unlockAll:false};   // free drive admin switches: this session only, never saved
 const fdAllRaces=()=>FD_RACES.concat(...FD_CAMPAIGNS.map(c=>c.races));
 const fdFindRace=id=>fdAllRaces().find(r=>r.id===id);
@@ -8174,19 +8222,21 @@ function fdPanel(html,css){ let el=document.getElementById('fdAero'); if(!el){ e
   el.style.display=html?'block':'none'; el.innerHTML=html; FD.talking=!!html; }
 const fdBtn=(c,t,off,st)=>'<button type="button" data-c="'+c+'" style="'+(st||AERO_BTN)+(off?';filter:grayscale(1);opacity:.55':'')+'"'+(off?' disabled':'')+'>'+t+'</button>';
 const fdAeroOpen=()=>JM.won.filter(i=>/^a[1-5]$/.test(i)).length>=5;
-function fdAeroTalk(id){ const R=fdFindRace(id); if(!R) return; const cow=R.crew==='cow', css=cow?COW_CSS:AERO_CSS, btn=cow?COW_BTN:AERO_BTN;
+function fdAeroTalk(id){ const R=fdFindRace(id); if(!R) return; const {css,btn}=fdLook(R);
   if(fdRaceLocked(R)){ fdPanel('<div style="font-size:20px;font-weight:800">🔒 '+R.name+'</div><p>'+(R.lockText?R.lockText():'Locked.')+'</p>'+fdBtn('close','OK',false,btn),css); return; } fdAeroAct('talk:'+id+':0'); }
 function fdAeroAct(a){ const [k,id,n]=a.split(':'); if(k==='close') return fdPanel(''); if(k==='menu') return fdPanel(''); if(k==='go'){ fdPanel(''); return fdRaceStart(id); }
-  const R=fdFindRace(id), i=+n, [who,line]=R.talk[i], more=i<R.talk.length-1, cow=R.crew==='cow', btn=cow?COW_BTN:AERO_BTN;
-  const face=cow?'radial-gradient(circle at 35% 30%,#d9653f 8%,#8b1e1e 60%,#2b0d08)':'radial-gradient(circle at 35% 30%,#fff 8%,#8fe3ff 35%,#1f9ed8 70%,#3fbf5a)';
-  fdPanel('<div style="display:flex;gap:12px;align-items:center"><div style="width:54px;height:54px;flex:none;border-radius:50%;background:'+face+';display:flex;align-items:center;justify-content:center;font:800 22px system-ui;color:#fff">'+(cow?'🤠':who[0])+'</div><div style="font-size:19px;font-weight:800">'+who+' <small>· '+fdCrew(R).who+'</small></div></div><p>'+line+'</p>'+(more?fdBtn('talk:'+id+':'+(i+1),'Next',false,btn):fdBtn('go:'+id,cow?'Draw!':'Race!',false,btn))+fdBtn('close','Not now',false,btn),cow?COW_CSS:AERO_CSS); }
+  const R=fdFindRace(id), i=+n, [who,line]=R.talk[i], more=i<R.talk.length-1, L=fdLook(R), btn=L.btn;
+  fdPanel('<div style="display:flex;gap:12px;align-items:center"><div style="width:54px;height:54px;flex:none;border-radius:50%;background:'+L.face+';display:flex;align-items:center;justify-content:center;font:800 22px system-ui;color:#fff">'+(L.icon||who[0])+'</div><div style="font-size:19px;font-weight:800">'+who+' <small>· '+fdCrew(R).who+'</small></div></div><p>'+line+'</p>'+(more?fdBtn('talk:'+id+':'+(i+1),'Next',false,btn):fdBtn('go:'+id,L.go,false,btn))+fdBtn('close','Not now',false,btn),L.css); }
 /* result of a crew race: races 1-5 need first place, a final only needs you ahead of the leader */
-function fdAeroResult(R,pos,time){ const boss=FD.traffic.list[0], won=R.boss?!(boss.done&&boss.done<time):pos===1, cow=R.crew==='cow', C=fdCrew(R);
+function fdAeroResult(R,pos,time){ const boss=FD.traffic.list[0], won=R.boss?!(boss.done&&boss.done<time):pos===1, C=fdCrew(R), L=fdLook(R);
   if(won&&!JM.won.includes(R.id)) JM.won.push(R.id);
-  const key=cow?'harv':'car', unlock=won&&R.boss&&!JM[key]; if(unlock) JM[key]=true; saveJames();
+  const key=L.key, unlock=won&&R.boss&&!JM[key]; if(unlock) JM[key]=true; saveJames();
   const paid=fdPayLine(fdPay(R.boss?(won?FD_PRIZE.boss:0):pos<=3?FD_PRIZE.podium:0));
-  const prize=!unlock?'':cow?'<p style="font-size:18px">🛻 <b>Unlocked: Harv’s Ford F-150 Raptor</b>. Pick it in the summit garage.</p><p>📦 The <b>Cargo Big or Cargo Broke</b> showcase is now open on your map.</p>':'<p style="font-size:18px">🚗 <b>Unlocked: James’ Nissan Skyline GT-R</b>. Pick it in the summit garage.</p><p>✈ The <b>European Action</b> showcase is now open on your map.</p><p>🤠 The <b>Red Cowboys</b> have ridden into the North District.</p>';
-  fdPanel('<div style="font-size:22px;font-weight:800">'+(won?'You win!':C.lose)+'</div><p>'+(won?(cow?COW_WIN:AERO_WIN)[R.id]:C.loseLine)+'</p>'+paid+prize+fdBtn('close','Drive',false,cow?COW_BTN:AERO_BTN),cow?COW_CSS:AERO_CSS); }
+  const PRIZE={car:'<p style="font-size:18px">🚗 <b>Unlocked: James’ Nissan Skyline GT-R</b>. Pick it in the summit garage.</p><p>✈ The <b>European Action</b> showcase is now open on your map.</p><p>🤠 The <b>Red Cowboys</b> have ridden into the North District.</p>',
+    harv:'<p style="font-size:18px">🛻 <b>Unlocked: Harv’s Ford F-150 Raptor</b>. Pick it in the summit garage.</p><p>📦 The <b>Cargo Big or Cargo Broke</b> showcase is now open on your map.</p><p>🎭 The <b>Mad Theatrics</b> have taken the stage in the main district.</p>',
+    madd:'<p style="font-size:18px">💜 <b>Unlocked: Maddie’s Koenigsegg CCX</b>. Pick it in the summit garage.</p>'};
+  const prize=unlock?PRIZE[key]:'';
+  fdPanel('<div style="font-size:22px;font-weight:800">'+(won?'You win!':C.lose)+'</div><p>'+(won?L.wins[R.id]:C.loseLine)+'</p>'+paid+prize+fdBtn('close','Drive',false,L.btn),L.css); }
 /* ---------------- rival drivers. Every rival is a real car on the same physics as yours, "pressing" the same four controls
    (gas, brake, steer, handbrake is never needed) - so they slide, grip, bump and recover the way you do. */
 /* racing line: for each route point, a sideways offset that straightens the corners without leaving the asphalt */
@@ -8270,7 +8320,7 @@ function fdBump(a,b){
 }
 /* rubber band (Red Cowboys): "lead" is how many metres you are ahead of this rider. Ahead of them, they find up to 22% more power
    and some grip; well behind them, they ease off a little so you can reel them in */
-function fdRubber(n,lead){ const k=FDC.clamp((lead-10)/110,-1,1), want=1+(k>0?.22*k:(n.boss?.04:.1)*k);
+function fdRubber(n,lead){ const k=FDC.clamp((lead-10)/110,-1,1), want=1+(k>0?(n.tough?.28:.22)*k:(n.boss?.04:.1)*(n.tough?.5:1)*k);   // tough = Mad Theatrics: they chase harder and wait less
   n.boost=(n.boost||1)+(want-(n.boost||1))*.02;
   const q=n.boost, B=n.base, S=n.spec; S.P=B.P*q; S.Flaunch=B.Flaunch*q; S.mu=B.mu*(1+(q-1)*.7); S.vcap=B.vcap*q; n.rb=Math.sqrt(S.mu/B.mu)*(q>1?1+(q-1)*.15:q); }
 /* rival cars for one race. Crew and street rivals get your car's performance, scaled by how good they are. A boss drives their own
@@ -8279,14 +8329,15 @@ function fdRaceField(W,R,race,mine,ids){
   const count=R.boss?1:12, T=FDC.makeTraffic(W,count), P=race.P;
   race.line0=fdRacingLine(W,P,4.5);
   T.list.forEach((n,i)=>{
-    const boss=!!R.boss, cow=R.crew==='cow', k=boss?(cow?1.1:1.08):i===0&&R.talk?R.skill:(R.skill||.9)*(cow?.92+.08*((i*7)%12)/11:.88+.12*((i*7)%12)/11);
+    const boss=!!R.boss, cow=R.crew==='cow', mad=R.crew==='mad', k=boss?(mad?1.14:cow?1.1:1.08):i===0&&R.talk?R.skill:(R.skill||.9)*(mad?.95+.06*((i*7)%12)/11:cow?.92+.08*((i*7)%12)/11:.88+.12*((i*7)%12)/11);
     let spec;
-    if(boss&&cow){ const t=FDC.makeSpec(ids[0],CAR_STATS[ids[0]],5.4,2.1); spec=Object.assign({},mine,{hover:0,len:t.len,wid:t.wid}); spec.P*=1.45; spec.mu*=1.14; spec.Flaunch*=1.25; spec.vcap*=1.07; }   // Harvey's horse keeps pace with whatever you bring
+    if(boss&&mad){ const t=FDC.makeSpec(ids[0],CAR_STATS[ids[0]],4.3,2); spec=Object.assign({},mine,{hover:0,len:t.len,wid:t.wid}); spec.P*=1.58; spec.mu*=1.2; spec.Flaunch*=1.34; spec.vcap*=1.1; }   // Maddie keeps pace with whatever you bring, and then some
+    else if(boss&&cow){ const t=FDC.makeSpec(ids[0],CAR_STATS[ids[0]],5.4,2.1); spec=Object.assign({},mine,{hover:0,len:t.len,wid:t.wid}); spec.P*=1.45; spec.mu*=1.14; spec.Flaunch*=1.25; spec.vcap*=1.07; }   // Harvey's horse keeps pace with whatever you bring
     else if(boss){ spec=FDC.makeSpec(ids[0],CAR_STATS[ids[0]],4.6,1.9); spec.P*=1.35; spec.mu*=1.1; spec.Flaunch*=1.2; for(const q of ['P','mu','Flaunch','vcap']) spec[q]=Math.max(spec[q],mine[q]); }
     else { spec=Object.assign({},mine,{hover:0}); spec.P*=k; spec.Flaunch*=k; }
     n.spec=spec; n.boss=boss; n.len=spec.len; n.done=0; n.side=0; n.ph=i*1.7; n.react=boss?.08:.1+((i*37)%10)*.035;
-    n.V=fdSpeedProfile(P,race.line0,spec,spec.mu*9.81*(boss?1.9:1.12*k*k)*(R.rain?.78:1),boss?15:9*k);
-    n.base=cow?{P:spec.P,Flaunch:spec.Flaunch,mu:spec.mu,vcap:spec.vcap}:null; n.rb=1;
+    n.V=fdSpeedProfile(P,race.line0,spec,spec.mu*9.81*(boss?(mad?2.05:1.9):(mad?1.19:1.12)*k*k)*(R.rain?.78:1),boss?(mad?17:15):(mad?10:9)*k);
+    n.base=cow||mad?{P:spec.P,Flaunch:spec.Flaunch,mu:spec.mu,vcap:spec.vcap}:null; n.tough=mad; n.rb=1;
   });
   T.collide=function(c){ let hit=0; const L=this.list;
     for(let i=0;i<L.length;i++){ hit=Math.max(hit,fdBump(c,L[i].c)); for(let j=i+1;j<L.length;j++) fdBump(L[i].c,L[j].c); }
@@ -8313,7 +8364,7 @@ function fdRaceStart(id){ const R=fdFindRace(id); if(!R) return; if(fdRaceLocked
   for(let k=0;k<2;k++) for(let i=V.length-1;i>=0;i--){ const j=(i+1)%V.length; if(!P.loop&&j===0) continue; V[i]=Math.min(V[i],Math.sqrt(V[j]*V[j]+2*6.5*4)); }
   const base=P.loop?0:96;   // room for the grid behind the line
   const race=FD.race={R,P,base,count:3.99,time:0,cp:0,miss:0,step:P.total/Math.round(P.total/170),tod:FD.tod,fog:[FD.scene.fog.near,FD.scene.fog.far]};
-  race.ncp=Math.round(P.total/170); race.V=V; race.pi=-1; race.ids=R.boss?[AERO_CARS[R.id]||COW_CARS[R.id]]:R.showcase?[]:fdRivalIds(R); race.need=[...new Set(race.ids)]; race.up=0; race.wait=0; race.need.forEach(id=>{ try{ lazyEnsure(id); }catch(e){} });
+  race.ncp=Math.round(P.total/170); race.V=V; race.pi=-1; race.ids=R.boss?[AERO_CARS[R.id]||COW_CARS[R.id]||MAD_CARS[R.id]]:R.showcase?[]:fdRivalIds(R); race.need=[...new Set(race.ids)]; race.up=0; race.wait=0; race.need.forEach(id=>{ try{ lazyEnsure(id); }catch(e){} });
   const T=R.showcase?{list:[],active:0,update(){},collide(){ return 0; }}:fdRaceField(W,R,race,S,race.ids); FD.traffic=T;
   if(R.showcase){ race.show=fdShowStart(race,S); race.count=5.99; }
   T.list.forEach((n,i)=>{ n.y=-1.8; fdAiPlace(W,P,n,base-8-((i/2)|0)*8,i%2?3.8:-3.8); });
@@ -8366,7 +8417,7 @@ function fdRaceMarks(){ return fdAllRaces().map(R=>{ const P=fdRacePath(R), a=fd
 function fdCowIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle=st===1?'#8d8580':'#8b1e1e'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke();
   g.fillStyle=st===1?'#ddd':'#f4d58a'; g.beginPath(); for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, q=i%2?3.4:8.2; i?g.lineTo(Math.cos(a)*q,Math.sin(a)*q):g.moveTo(Math.cos(a)*q,Math.sin(a)*q); } g.closePath(); g.fill();   // sheriff's star
   if(st===2){ g.fillStyle='#1fae4f'; g.beginPath(); g.arc(7,7,4.6,0,7); g.fill(); g.stroke(); g.fillStyle='#fff'; g.font='800 7px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('✓',7,7.3); } g.restore(); }
-const fdMarkIcon=(g,m,x,y,r)=>m.R.crew==='cow'?fdCowIcon(g,x,y,r,fdAeroState(m.R)):m.R.plane?fdCargoIcon(g,x,y,r,fdAeroState(m.R)):m.R.showcase?fdShowIcon(g,x,y,r,fdAeroState(m.R)):m.R.talk?fdAeroIcon(g,x,y,r,fdAeroState(m.R)):fdFlag(g,x,y,r);
+const fdMarkIcon=(g,m,x,y,r)=>m.R.crew==='mad'?fdMadIcon(g,x,y,r,fdAeroState(m.R)):m.R.crew==='cow'?fdCowIcon(g,x,y,r,fdAeroState(m.R)):m.R.plane?fdCargoIcon(g,x,y,r,fdAeroState(m.R)):m.R.showcase?fdShowIcon(g,x,y,r,fdAeroState(m.R)):m.R.talk?fdAeroIcon(g,x,y,r,fdAeroState(m.R)):fdFlag(g,x,y,r);
 function fdRaceCard(id){ const R=fdFindRace(id);
   if(R.showcase){ const st=fdAeroState(R); return '<b>'+(R.plane?'📦 ':'🇮🇹 ')+R.name+(st===2?' ✓':'')+'</b><span>Showcase · You vs '+(R.plane?'the Cargo Plane · North District':'the Frecce Tricolori')+' · '+R.sky+(st===1?' · '+R.lockText():'')+'</span><div>'+(st===1?'':'<button data-a="race" data-id="'+id+'">Start showcase</button>')+'<button data-a="x" class="g">✕</button></div>'; }
   if(R.talk){ const st=fdAeroState(R); return '<b>'+fdCrew(R).icon+' '+R.name+(st===2?' ✓':'')+'</b><span>'+fdCrew(R).name+' · '+(R.laps?R.laps+' lap'+(R.laps>1?'s':''):'Sprint')+' · '+R.sky+' · '+(st===1?'Locked · '+(R.lockText?R.lockText():''):'12 rivals'+(R.boss?' · '+fdCrew(R).boss+' waits at the front':''))+'</span><div>'+(st===1?'':'<button data-a="race" data-id="'+id+'">Talk &amp; race</button>')+'<button data-a="x" class="g">✕</button></div>'; }
@@ -8389,7 +8440,7 @@ function fdAdminPanel(on){ if(!ADMIN||!FD.on) on=false; let el=document.getEleme
     document.getElementById('fdRoot').appendChild(el);
     el.addEventListener('click',e=>{ const b=e.target.closest('[data-adm]'); if(!b) return; const [k,v]=b.dataset.adm.split(':'); b.blur();
       if(k==='cash') setWallet(v==='0'?0:wallet+(+v)); else if(k==='time') fdSkipTime(); else if(k==='dist') fdCycleDist(); else if(k==='close') return fdAdminPanel(false);
-      else if(k==='unlock'){ fdAdminUnlockAllRaces(!FD_ADMIN.unlockAll); } else if(k==='reset'){ FD.admReset=1; } else if(k==='reset!'){ FD.admReset=0; JM.won=[]; JM.car=false; JM.sel=false; JM.harv=false; JM.selH=false; saveJames(); syncRaptorPaint(); fdMsg('CAMPAIGN PROGRESS RESET',2); }
+      else if(k==='unlock'){ fdAdminUnlockAllRaces(!FD_ADMIN.unlockAll); } else if(k==='reset'){ FD.admReset=1; } else if(k==='reset!'){ FD.admReset=0; JM.won=[]; JM.car=false; JM.sel=false; JM.harv=false; JM.selH=false; JM.madd=false; JM.selM=false; saveJames(); syncRaptorPaint(); syncCcxPaint(); fdMsg('CAMPAIGN PROGRESS RESET',2); }
       if(k!=='reset') FD.admReset=0; fdAdminRender(); }); }
   el.style.display=on?'block':'none'; FD.admOpen=!!on; if(on) fdAdminRender(); }
 const fdAdminClose=()=>fdAdminPanel(false);
