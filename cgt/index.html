@@ -5113,6 +5113,7 @@ const RADIO=[
  {f:'audio11.mp3',t:'Chromatically',a:'Haywyre',d:198,g:0,s:1},
  {f:'audio10.mp3',t:'A Moment Apart',a:'ODESZA',d:240,g:0,s:1},
  {f:'audio2.mp3',t:'Liberate',a:'Eric Prydz',d:164,g:0,s:1},
+ {f:'luna.mp3',t:'Luna',a:'Bombay Bicycle Club',d:187,g:7.6,s:1},
  /* Station 3 · Groove 'n' Snark */
  {f:'audio9.mp3',t:"It's Tricky",a:'Run-DMC',d:184,g:0,s:2},
  {f:'audio8.mp3',t:'Train in Vain',a:'The Clash',d:180,g:0,s:2},
@@ -5129,7 +5130,8 @@ const RADIO=[
  {f:'incisivebattle.mp3',t:'Incisive Battle',a:'Hollow Knight: Silksong',d:80,g:5.0,s:3},
  {f:'punchoutwiiminorcircuit.mp3',t:'Minor Circuit',a:'Punch-Out!!',d:144,g:4.3,s:3},
  {f:'reproductionofdarkness.mp3',t:'Reproduction of Darkness',a:'Kirby: Planet Robobot',d:138,g:5.9,s:3},
- {f:'trickytreasure.mp3',t:'The Tricky Treasure',a:'Rayman Origins',d:56,g:14.9,s:3}];
+ {f:'trickytreasure.mp3',t:'The Tricky Treasure',a:'Rayman Origins',d:56,g:14.9,s:3},
+ {f:'diabolicaladrenalineguitar.mp3',t:'Diabolical Adrenaline Guitar',a:'Half-Life',d:260,g:4.7,s:3}];
 const radio={a:new Audio(),on:false,cur:null,hist:[],st:0}, npEl=$('np'), radBtn=$('rad'), stnBtn=$('stn');
 try{ radio.st=Math.max(0,Math.min(STATIONS.length-1,parseInt(localStorage.getItem('cgt_station'))||0)); }catch(e){}
 const RADIO_VOL=.7, REF_RMS_DB=-9.35;   // REF_RMS_DB: Liberate measured with measureDb() below (used for songs you add)
