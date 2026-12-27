@@ -7360,21 +7360,44 @@ function fdMapImage(data,HALF,S){
 /* ---------- world meshes ---------- */
 function fdAsphaltCanvas(w,h,paint){ const c=fdCanvas(w,h), g=c.getContext('2d'); g.fillStyle='#4a4d52'; g.fillRect(0,0,w,h);
   const img=g.getImageData(0,0,w,h), d=img.data; for(let i=0;i<d.length;i+=4){ const n=(Math.random()-.5)*26; d[i]+=n; d[i+1]+=n; d[i+2]+=n*1.05; } g.putImageData(img,0,0); if(paint) paint(g,w,h); return c; }
-/* the city model has orange-and-white race barriers standing along and across its roads. They block routes and the car, so they are removed
-   (visuals, collision and navigation). The barrier material is found by its colour; if that can't be read, every race-route barrier material goes. */
-function fdBarrierNames(all,n){ const seen=new Map(); for(let t=0;t<n&&t<all.kinds.length;t++){ if(all.kinds[t]!==5) continue; const m=all.faces[t]; if(!seen.has(m.name)) seen.set(m.name,m); }
-  const out=new Set(), info=[];
-  for(const [name,m] of seen){ let orange=-1; try{ if(m.map&&m.map.image){ const c=fdCanvas(16,16), g=c.getContext('2d'); g.drawImage(m.map.image,0,0,16,16); const d=g.getImageData(0,0,16,16).data; let k=0; for(let i=0;i<d.length;i+=4) if(d[i]>170&&d[i+1]>55&&d[i+1]<165&&d[i+2]<95) k++; orange=k/256; }
-      else if(m.color){ orange=(m.color.r>.5&&m.color.g>.15&&m.color.g<.6&&m.color.b<.3)?1:0; } }catch(e){}
-    info.push(name+' '+(orange<0?'?':Math.round(orange*100)+'% orange')); if(orange>=.1) out.add(name); }
-  if(!out.size) seen.forEach((m,name)=>out.add(name));
-  FD.barrierMats=[...out]; FD.barrierInfo=info.join(' · '); return out; }
+/* The city model has race barriers standing along and across its roads: the orange-and-white blocks and, on top of or between them,
+   yellow chevron boards, two separate materials. Both block routes and the car, so every race barrier in the city goes
+   (visuals, collision and navigation). */
+/* Some of those barrier blocks are also the only ground under them: taking them out leaves slots in the road that stop the car like an
+   invisible kerb. Lay a flat strip where each low block stood, at the height of its foot: road where it touches road, paving elsewhere. */
+function fdFillBarrierSlots(all,cut,data,sc){
+  const T=all.tris, ids=[...cut].filter(t=>all.faces[t].name==='mat_4.030_1'), par=new Map(), comp=new Map();
+  const find=k=>{ if(!par.has(k)) par.set(k,k); while(par.get(k)!==k){ par.set(k,par.get(par.get(k))); k=par.get(k); } return k; };
+  const key=(t,i)=>Math.round(T[t*9+i*3]*10)+','+Math.round(T[t*9+i*3+1]*10)+','+Math.round(T[t*9+i*3+2]*10);
+  for(const t of ids){ par.set(find(key(t,1)),find(key(t,0))); par.set(find(key(t,2)),find(key(t,0))); }
+  for(const t of ids){ const k=find(key(t,0)); (comp.get(k)||comp.set(k,[]).get(k)).push(t); }
+  const mat=n=>all.faces.find(m=>m&&m.name===n), road=mat('mat_4.030_32'), pave=mat('mat_4.030_36'); if(!road||!pave) return;
+  const roadTris=[]; for(let t=0;t<all.kinds.length;t++) if(all.kinds[t]===0) roadTris.push(t);
+  const grid=new Map(), C=8; for(const t of roadTris){ const o=t*9, x=[T[o],T[o+3],T[o+6]], z=[T[o+2],T[o+5],T[o+8]];
+    for(let i=Math.floor(Math.min(...x)/C);i<=Math.floor(Math.max(...x)/C);i++) for(let j=Math.floor(Math.min(...z)/C);j<=Math.floor(Math.max(...z)/C);j++){ const k=i+','+j; (grid.get(k)||grid.set(k,[]).get(k)).push(t); } }
+  const onRoad=(px,pz,y)=>(grid.get(Math.floor(px/C)+','+Math.floor(pz/C))||[]).some(t=>{ const o=t*9, ax=T[o],az=T[o+2],bx=T[o+3],bz=T[o+5],cx=T[o+6],cz=T[o+8], d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz); if(Math.abs(d)<1e-9||Math.abs(T[o+1]-y)>.8) return false;
+    const a=((bz-cz)*(px-cx)+(cx-bx)*(pz-cz))/d, b=((cz-az)*(px-cx)+(ax-cx)*(pz-cz))/d; return a>=0&&b>=0&&a+b<=1; });
+  const out=new Map([[road,{p:[],u:[]}],[pave,{p:[],u:[]}]]); let filled=0;
+  for(const list of comp.values()){ const V=[]; for(const t of list) for(let i=0;i<3;i++) V.push([T[t*9+i*3],T[t*9+i*3+1],T[t*9+i*3+2]]);
+    const ys=V.map(v=>v[1]); if(Math.max(...ys)-Math.min(...ys)>1.2) continue;   // posts and piers are not blocks lying on the ground
+    const tops=[]; let touches=false;
+    for(const t of list){ const o=t*9, p=[0,1,2].map(i=>[T[o+i*3],T[o+i*3+1],T[o+i*3+2]]), [a,b,c]=p;
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2], nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, len=Math.hypot(nx,ny,nz); if(len<1e-6||Math.abs(ny)/len<=.6) continue;
+      const f=p.map(v=>[v[0],Math.min(...V.filter(w=>Math.hypot(w[0]-v[0],w[2]-v[2])<1.5).map(w=>w[1]))-.02,v[2]]); if(ny<0) f.reverse(); tops.push(f);
+      const mx=(a[0]+b[0]+c[0])/3, mz=(a[2]+b[2]+c[2])/3; for(const v of p){ const dx=v[0]-mx, dz=v[2]-mz, l=Math.hypot(dx,dz)||1; if(onRoad(v[0]+dx/l*.8,v[2]+dz/l*.8,f[0][1])) touches=true; } }
+    const m=touches?road:pave, g=out.get(m);
+    for(const f of tops){ for(const v of f){ g.p.push(...v); g.u.push(v[0]/6,v[2]/6); data.tris.push(...v); } data.kinds.push(touches?0:6); data.faces.push(m); data.owner.push(null,0); filled++; } }
+  out.forEach((g,m)=>{ if(!g.p.length) return; const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(g.p,3)); geo.setAttribute('uv',new THREE.Float32BufferAttribute(g.u,2)); m.side=THREE.DoubleSide; sc.add(new THREE.Mesh(geo,m)); });
+  FD.slotsFilled=filled; console.info('[free drive] laid '+filled+' ground triangles where barriers stood');
+}
 function fdBuildWorld(){
   const isle=fdAddIsland(FD.map), all=fdPrepMap(FD.map), sc=new THREE.Scene(); FD.scene=sc;
   const cityN=all.kinds.length; if(MZ.root){ fdAddMonza(all); fdAddLink(all,sc); }
   const cut=MZ.root?fdInTheWay(all,cityN):new Set(), data={tris:[],kinds:[],faces:[],owner:[]}, from=[]; let cityTris=0;
-  { const bm=fdBarrierNames(all,isle.cityTris); let n=0; for(let t=0;t<isle.cityTris&&t<all.kinds.length;t++) if(all.kinds[t]===5&&bm.has(all.faces[t].name)){ cut.add(t); n++; } FD.barriersCut=n; console.info('[free drive] removed '+n+' barrier triangles ('+FD.barrierInfo+')'); }
+  { const names=new Set(); let n=0; for(let t=0;t<isle.cityTris&&t<all.kinds.length;t++) if(all.kinds[t]===5){ cut.add(t); n++; names.add(all.faces[t].name); }
+    FD.barriersCut=n; FD.barrierMats=[...names]; FD.barrierInfo=FD.barrierMats.join(' · '); console.info('[free drive] removed '+n+' barrier triangles ('+FD.barrierInfo+')'); }
   for(let t=0;t<all.kinds.length;t++){ if(cut.has(t)) continue; for(let k=0;k<9;k++) data.tris.push(all.tris[t*9+k]); data.kinds.push(all.kinds[t]); data.faces.push(all.faces[t]); data.owner.push(all.owner[t*2],all.owner[t*2+1]); from.push(t); if(t<isle.cityTris) cityTris++; }
+  fdFillBarrierSlots(all,cut,data,sc);
   const W=FDC.buildWorld(data.tris,data.kinds,{...isle,cityTris}); FD.W=W;
   fdDropTris(all,[...cut,...W.dropped.map(t=>from[t]).filter(t=>all.owner[t*2]&&!/_15$/.test((all.owner[t*2].material||{}).name||''))]); sc.add(FD.map);
   if(MZ.root){ sc.add(MZ.root); W.offZ=MZ.link.z1;   // everything north of the causeway is the circuit: grass and gravel drag there
@@ -8303,7 +8326,7 @@ const fdCrew=R=>CREWS[R.crew||'aero'];
    When you add or move a race, the garage, Monza or any other map icon, keep it at least 60 m from every other marker.
    For a race, set mark:<metres along its route> on its entry to move only the marker, not the race. */
 const FD_CAMPAIGNS=[{id:'aeros',name:'Part 1 · The Aeros',races:AERO_RACES},{id:'euro',name:'Showcases',races:SHOW_RACES},{id:'cow',name:'Part 2 · Red Cowboys',races:COW_RACES},{id:'mad',name:'Part 3 · Mad Theatrics',races:MAD_RACES},{id:'graf',name:'Part 4 · Graffiti Gang',races:GRAF_RACES}];
-const FD_BUILD='barriers v5';
+const FD_BUILD='barriers v6';
 const FD_ADMIN={unlockAll:false};   // free drive admin switches: this session only, never saved
 const fdAllRaces=()=>FD_RACES.concat(...FD_CAMPAIGNS.map(c=>c.races));
 const fdFindRace=id=>fdAllRaces().find(r=>r.id===id);
