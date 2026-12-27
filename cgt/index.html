@@ -8292,6 +8292,7 @@ const fdCrew=R=>CREWS[R.crew||'aero'];
    When you add or move a race, the garage, Monza or any other map icon, keep it at least 60 m from every other marker.
    For a race, set mark:<metres along its route> on its entry to move only the marker, not the race. */
 const FD_CAMPAIGNS=[{id:'aeros',name:'Part 1 · The Aeros',races:AERO_RACES},{id:'euro',name:'Showcases',races:SHOW_RACES},{id:'cow',name:'Part 2 · Red Cowboys',races:COW_RACES},{id:'mad',name:'Part 3 · Mad Theatrics',races:MAD_RACES},{id:'graf',name:'Part 4 · Graffiti Gang',races:GRAF_RACES}];
+const FD_BUILD='icons+locks v4';
 const FD_ADMIN={unlockAll:false};   // free drive admin switches: this session only, never saved
 const fdAllRaces=()=>FD_RACES.concat(...FD_CAMPAIGNS.map(c=>c.races));
 const fdFindRace=id=>fdAllRaces().find(r=>r.id===id);
@@ -8510,9 +8511,9 @@ function fdGrafIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10);
   g.fillStyle=L?'#eee':'#fff'; g.fillRect(-4,-2,7,10); g.fillRect(-2.5,-4.5,4,2.5); g.fillRect(-1.5,-6.5,2,2);
   g.fillStyle=L?'#777':'#00b7ff'; g.fillRect(-4,1,7,3); g.fillStyle=L?'#ddd':'#39ff14'; for(const [a,b] of [[3,-7],[5,-6],[5,-8.5]]){ g.beginPath(); g.arc(a,b,1,0,7); g.fill(); }
   if(st===2){ g.fillStyle='#1fae4f'; g.strokeStyle='#fff'; g.beginPath(); g.arc(7,7,4.6,0,7); g.fill(); g.stroke(); g.fillStyle='#fff'; g.font='800 7px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('✓',7,7.3); } g.restore(); }
-/* one padlock for every locked crew or showcase marker (the Aeros' bubble already draws its own) */
-function fdPadlock(g,x,y,r){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle='#22252c'; g.strokeStyle='#fff'; g.lineWidth=1.2; g.beginPath(); g.arc(0,0,8,0,7); g.fill(); g.stroke();
-  g.lineWidth=1.8; g.beginPath(); g.arc(0,-1.5,3,Math.PI,0); g.stroke(); g.fillStyle='#ffd23a'; g.fillRect(-4.5,-1.5,9,6.5); g.fillStyle='#22252c'; g.fillRect(-.8,0,1.6,3); g.restore(); }
+/* a small padlock badge (bottom right, where the won tick goes) on every locked crew or showcase marker, so the crew's own icon stays visible; the Aeros' bubble draws its own */
+function fdPadlock(g,x,y,r){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.translate(7,7); g.fillStyle='#22252c'; g.strokeStyle='#fff'; g.lineWidth=1.4; g.beginPath(); g.arc(0,0,5.6,0,7); g.fill(); g.stroke();
+  g.strokeStyle='#ffd23a'; g.lineWidth=1.3; g.beginPath(); g.arc(0,-.9,1.9,Math.PI,0); g.stroke(); g.fillStyle='#ffd23a'; g.fillRect(-2.7,-.9,5.4,3.9); g.restore(); }
 const fdCrewIcon=(g,m,x,y,r)=>m.R.crew==='graf'?fdGrafIcon(g,x,y,r,fdAeroState(m.R)):m.R.crew==='mad'?fdMadIcon(g,x,y,r,fdAeroState(m.R)):m.R.crew==='cow'?fdCowIcon(g,x,y,r,fdAeroState(m.R)):m.R.plane?fdCargoIcon(g,x,y,r,fdAeroState(m.R)):m.R.showcase?fdShowIcon(g,x,y,r,fdAeroState(m.R)):m.R.talk?fdAeroIcon(g,x,y,r,fdAeroState(m.R)):fdFlag(g,x,y,r);
 const fdMarkIcon=(g,m,x,y,r)=>{ fdCrewIcon(g,m,x,y,r); if((m.R.crew||m.R.showcase)&&fdRaceLocked(m.R)) fdPadlock(g,x,y,r); };
 const fdRaceGo=locked=>(locked?'':'<span>Drive to the marker and press 4</span>')+'<div>'+(locked?'':'<button data-a="dest">Set route</button>')+'<button data-a="x" class="g">✕</button></div>';
@@ -8527,11 +8528,12 @@ function fdRaceKey(){ if(FD.race){ fdRaceEnd(); fdMsg('RACE ABANDONED',2); retur
 const ADM_BTN='margin:4px 4px 0 0;padding:7px 12px;border:1px solid rgba(255,255,255,.3);border-radius:10px;cursor:pointer;font:700 12px system-ui;color:#fff;background:rgba(255,255,255,.12)';
 const admB=(a,t)=>'<button type="button" data-adm="'+a+'" style="'+ADM_BTN+'">'+t+'</button>';
 function fdAdminRender(){ const el=document.getElementById('fdAdm'); if(!el) return; const locked=fdLockedRaces().length, all=fdAllRaces().filter(r=>typeof r.lock==='function').length;
-  el.innerHTML='<div style="font:800 17px system-ui;margin-bottom:2px">Free Drive · Admin</div><div style="font-size:11px;opacity:.65;margin-bottom:10px">Wallet, time and unlocks last this session only. Campaign wins still save.</div>'
+  el.innerHTML='<div style="font:800 17px system-ui;margin-bottom:2px">Free Drive · Admin</div><div style="font-size:11px;opacity:.65;margin-bottom:10px">Wallet, time and unlocks last this session only. Campaign wins still save. Build '+FD_BUILD+'</div>'
    +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7">WALLET · '+money(wallet)+'</div>'+admB('cash:1000','+$10')+admB('cash:10000','+$100')+admB('cash:100000','+$1,000')+admB('cash:0','Empty')
    +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7;margin-top:10px">WORLD</div>'+admB('time','Skip time +3 h')+admB('dist','Render distance')
    +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7;margin-top:10px">CAMPAIGN</div>'
-   +FD_CAMPAIGNS.map(c=>'<div style="font-size:12px;margin-top:3px">'+c.name+' · '+c.races.filter(r=>JM.won.includes(r.id)).length+'/'+c.races.length+' won</div>').join('')
+   +FD_CAMPAIGNS.map(c=>{ const won=c.races.filter(r=>JM.won.includes(r.id)).length, lk=c.races.filter(r=>typeof r.lock==='function'&&r.lock(r)).length, st=lk===0?'open':lk===c.races.length?'🔒 locked':'🔒 '+lk+' locked';
+      return '<div style="font-size:12px;margin-top:5px">'+c.name+' · '+won+'/'+c.races.length+' won · '+st+(won?' '+admB('clear:'+c.id,'Clear wins'):'')+'</div>'; }).join('')
    +admB('unlock',FD_ADMIN.unlockAll?'Re-lock races':'Unlock all races'+(locked?' ('+locked+' locked)':''))+(all?'':'')+admB(FD.admReset?'reset!':'reset','Reset campaign progress'+(FD.admReset?' – click again':''))
    +'<div style="margin-top:12px;text-align:right">'+admB('close','Close')+'</div>'; }
 function fdAdminPanel(on){ if(!ADMIN||!FD.on) on=false; let el=document.getElementById('fdAdm');
@@ -8539,7 +8541,7 @@ function fdAdminPanel(on){ if(!ADMIN||!FD.on) on=false; let el=document.getEleme
     document.getElementById('fdRoot').appendChild(el);
     el.addEventListener('click',e=>{ const b=e.target.closest('[data-adm]'); if(!b) return; const [k,v]=b.dataset.adm.split(':'); b.blur();
       if(k==='cash') setWallet(v==='0'?0:wallet+(+v)); else if(k==='time') fdSkipTime(); else if(k==='dist') fdCycleDist(); else if(k==='close') return fdAdminPanel(false);
-      else if(k==='unlock'){ fdAdminUnlockAllRaces(!FD_ADMIN.unlockAll); } else if(k==='reset'){ FD.admReset=1; } else if(k==='reset!'){ FD.admReset=0; JM.won=[]; JM.car=false; JM.sel=false; JM.harv=false; JM.selH=false; JM.madd=false; JM.selM=false; JM.amy=false; JM.selA=false; saveJames(); syncRaptorPaint(); syncCcxPaint(); fdMsg('CAMPAIGN PROGRESS RESET',2); }
+      else if(k==='unlock'){ fdAdminUnlockAllRaces(!FD_ADMIN.unlockAll); } else if(k==='clear'){ const C=FD_CAMPAIGNS.find(c=>c.id===v); if(C){ JM.won=JM.won.filter(i=>!C.races.some(r=>r.id===i)); saveJames(); fdMsg('CLEARED SAVED WINS · '+C.name.toUpperCase(),2.2); } } else if(k==='reset'){ FD.admReset=1; } else if(k==='reset!'){ FD.admReset=0; JM.won=[]; JM.car=false; JM.sel=false; JM.harv=false; JM.selH=false; JM.madd=false; JM.selM=false; JM.amy=false; JM.selA=false; saveJames(); syncRaptorPaint(); syncCcxPaint(); fdMsg('CAMPAIGN PROGRESS RESET',2); }
       if(k!=='reset') FD.admReset=0; fdAdminRender(); }); }
   el.style.display=on?'block':'none'; FD.admOpen=!!on; if(on) fdAdminRender(); }
 const fdAdminClose=()=>fdAdminPanel(false);
