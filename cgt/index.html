@@ -8503,7 +8503,18 @@ function fdRaceMarks(){ return fdAllRaces().filter(R=>!R.monza||MZ.root).map(R=>
 function fdCowIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle=st===1?'#8d8580':'#8b1e1e'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke();
   g.fillStyle=st===1?'#ddd':'#f4d58a'; g.beginPath(); for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, q=i%2?3.4:8.2; i?g.lineTo(Math.cos(a)*q,Math.sin(a)*q):g.moveTo(Math.cos(a)*q,Math.sin(a)*q); } g.closePath(); g.fill();   // sheriff's star
   if(st===2){ g.fillStyle='#1fae4f'; g.beginPath(); g.arc(7,7,4.6,0,7); g.fill(); g.stroke(); g.fillStyle='#fff'; g.font='800 7px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('✓',7,7.3); } g.restore(); }
-const fdMarkIcon=(g,m,x,y,r)=>m.R.crew==='mad'?fdMadIcon(g,x,y,r,fdAeroState(m.R)):m.R.crew==='cow'?fdCowIcon(g,x,y,r,fdAeroState(m.R)):m.R.plane?fdCargoIcon(g,x,y,r,fdAeroState(m.R)):m.R.showcase?fdShowIcon(g,x,y,r,fdAeroState(m.R)):m.R.talk?fdAeroIcon(g,x,y,r,fdAeroState(m.R)):fdFlag(g,x,y,r);
+/* Graffiti Gang: a spray can over a splat */
+function fdGrafIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); const L=st===1;
+  g.fillStyle=L?'#8a878c':'#14081c'; g.strokeStyle=L?'#fff':'#39ff14'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke();
+  g.fillStyle=L?'#b5b2b8':'#ff007f'; for(const [a,b,c] of [[2,1,5.5],[-6,-2,2],[6,-5,1.8],[-4,6,2.4],[7,4,1.6]]){ g.beginPath(); g.arc(a,b,c,0,7); g.fill(); }
+  g.fillStyle=L?'#eee':'#fff'; g.fillRect(-4,-2,7,10); g.fillRect(-2.5,-4.5,4,2.5); g.fillRect(-1.5,-6.5,2,2);
+  g.fillStyle=L?'#777':'#00b7ff'; g.fillRect(-4,1,7,3); g.fillStyle=L?'#ddd':'#39ff14'; for(const [a,b] of [[3,-7],[5,-6],[5,-8.5]]){ g.beginPath(); g.arc(a,b,1,0,7); g.fill(); }
+  if(st===2){ g.fillStyle='#1fae4f'; g.strokeStyle='#fff'; g.beginPath(); g.arc(7,7,4.6,0,7); g.fill(); g.stroke(); g.fillStyle='#fff'; g.font='800 7px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('✓',7,7.3); } g.restore(); }
+/* one padlock for every locked crew or showcase marker (the Aeros' bubble already draws its own) */
+function fdPadlock(g,x,y,r){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle='#22252c'; g.strokeStyle='#fff'; g.lineWidth=1.2; g.beginPath(); g.arc(0,0,8,0,7); g.fill(); g.stroke();
+  g.lineWidth=1.8; g.beginPath(); g.arc(0,-1.5,3,Math.PI,0); g.stroke(); g.fillStyle='#ffd23a'; g.fillRect(-4.5,-1.5,9,6.5); g.fillStyle='#22252c'; g.fillRect(-.8,0,1.6,3); g.restore(); }
+const fdCrewIcon=(g,m,x,y,r)=>m.R.crew==='graf'?fdGrafIcon(g,x,y,r,fdAeroState(m.R)):m.R.crew==='mad'?fdMadIcon(g,x,y,r,fdAeroState(m.R)):m.R.crew==='cow'?fdCowIcon(g,x,y,r,fdAeroState(m.R)):m.R.plane?fdCargoIcon(g,x,y,r,fdAeroState(m.R)):m.R.showcase?fdShowIcon(g,x,y,r,fdAeroState(m.R)):m.R.talk?fdAeroIcon(g,x,y,r,fdAeroState(m.R)):fdFlag(g,x,y,r);
+const fdMarkIcon=(g,m,x,y,r)=>{ fdCrewIcon(g,m,x,y,r); if((m.R.crew||m.R.showcase)&&fdRaceLocked(m.R)) fdPadlock(g,x,y,r); };
 const fdRaceGo=locked=>(locked?'':'<span>Drive to the marker and press 4</span>')+'<div>'+(locked?'':'<button data-a="dest">Set route</button>')+'<button data-a="x" class="g">✕</button></div>';
 function fdRaceCard(id){ const R=fdFindRace(id);
   if(R.showcase){ const st=fdAeroState(R); return '<b>'+(R.plane?'📦 ':'🇮🇹 ')+R.name+(st===2?' ✓':'')+'</b><span>Showcase · You vs '+(R.plane?'the Cargo Plane · North District':'the Frecce Tricolori')+' · '+R.sky+(st===1?' · '+R.lockText():'')+'</span>'+fdRaceGo(st===1); }
