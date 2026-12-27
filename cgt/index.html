@@ -7909,7 +7909,7 @@ const AERO_RACES=[
     duel:true,talk:[['James','You beat all five. You understand what that means? The future is now slightly behind schedule.'],['James','My Skyline runs on optimism and a very large turbo.'],['James','Beat me and she’s yours. Lose, and you have to say something hopeful.']]}];
 /* ---------------- showcase: European Action. A Horizon-style showcase: you against the Frecce Tricolori. The jets fly a set
    display over the route to a fixed time (no rubber-banding), and you are first whenever you're ahead of their clock. */
-const SHOW_RACES=[{id:'s1',name:'European Action',showcase:true,laps:0,tod:17.2,fog:[300,1700],sky:'Festival afternoon',song:'Pyramid',
+const SHOW_RACES=[{id:'s1',name:'European Action',showcase:true,mark:230,laps:0,tod:17.2,fog:[300,1700],sky:'Festival afternoon',song:'Pyramid',
   lock:()=>!JM.won.includes('a6'),lockText:()=>'Finish Part 1 first: beat James',
   pts:[[-330,2170],[430,2170],[560,2030],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,1825],[0,1825],[0,1515],[290,1515],[290,1825],[560,1825],[560,1500]]}];
 /* the jets' clock: how long a tidy drive of this route takes in your car, so every garage car gets a fair fight. Their pace is
@@ -8189,7 +8189,7 @@ function fdAeroIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10);
   g.fillStyle=k; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke(); g.fillStyle='rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(-3.5,-5,4.5,2.4,-.5,0,7); g.fill();
   g.fillStyle=st===1?'#566':'#075a7e'; g.font='800 11px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(st===1?'🔒':st===2?'✓':'A',0,1.5); g.restore(); }
 const fdAeroState=R=>fdRaceLocked(R)?1:JM.won.includes(R.id)?2:0;
-function fdRaceMarks(){ return fdAllRaces().map(R=>{ const P=fdRacePath(R), a=fdAt(P,P.loop?0:96); return {R,x:a.x,z:a.z}; }); }
+function fdRaceMarks(){ return fdAllRaces().map(R=>{ const P=fdRacePath(R), a=fdAt(P,R.mark!==undefined?R.mark:P.loop?0:96); return {R,x:a.x,z:a.z}; }); }   // R.mark: metres along the route, to keep markers from stacking
 const fdMarkIcon=(g,m,x,y,r)=>m.R.showcase?fdShowIcon(g,x,y,r,fdAeroState(m.R)):m.R.talk?fdAeroIcon(g,x,y,r,fdAeroState(m.R)):fdFlag(g,x,y,r);
 function fdRaceCard(id){ const R=fdFindRace(id);
   if(R.showcase){ const st=fdAeroState(R); return '<b>🇮🇹 '+R.name+(st===2?' ✓':'')+'</b><span>Showcase · You vs the Frecce Tricolori · '+R.sky+(st===1?' · '+R.lockText():'')+'</span><div>'+(st===1?'':'<button data-a="race" data-id="'+id+'">Start showcase</button>')+'<button data-a="x" class="g">✕</button></div>'; }
