@@ -7998,6 +7998,9 @@ function fdShowIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10);
   g.restore(); }
 /* Every campaign part registers here. Its races then get map icons, the generic lock check and the admin "unlock all races" automatically:
    a locked race just needs  lock:()=>true-while-locked  (and optionally  lockText:()=>'why')  on its entry. */
+/* NOTE: MAP MARKERS MUST NEVER OVERLAP. A marker under another can't be clicked or started with 4 (the first one in the list wins).
+   When you add or move a race, the garage, Monza or any other map icon, keep it at least 60 m from every other marker.
+   For a race, set mark:<metres along its route> on its entry to move only the marker, not the race. */
 const FD_CAMPAIGNS=[{id:'aeros',name:'Part 1 · The Aeros',races:AERO_RACES},{id:'euro',name:'Showcase · European Action',races:SHOW_RACES}];
 const FD_ADMIN={unlockAll:false};   // free drive admin switches: this session only, never saved
 const fdAllRaces=()=>FD_RACES.concat(...FD_CAMPAIGNS.map(c=>c.races));
