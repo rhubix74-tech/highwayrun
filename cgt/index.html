@@ -7360,10 +7360,20 @@ function fdMapImage(data,HALF,S){
 /* ---------- world meshes ---------- */
 function fdAsphaltCanvas(w,h,paint){ const c=fdCanvas(w,h), g=c.getContext('2d'); g.fillStyle='#4a4d52'; g.fillRect(0,0,w,h);
   const img=g.getImageData(0,0,w,h), d=img.data; for(let i=0;i<d.length;i+=4){ const n=(Math.random()-.5)*26; d[i]+=n; d[i+1]+=n; d[i+2]+=n*1.05; } g.putImageData(img,0,0); if(paint) paint(g,w,h); return c; }
+/* the city model has orange-and-white race barriers standing along and across its roads. They block routes and the car, so they are removed
+   (visuals, collision and navigation). The barrier material is found by its colour; if that can't be read, every race-route barrier material goes. */
+function fdBarrierNames(all,n){ const seen=new Map(); for(let t=0;t<n&&t<all.kinds.length;t++){ if(all.kinds[t]!==5) continue; const m=all.faces[t]; if(!seen.has(m.name)) seen.set(m.name,m); }
+  const out=new Set(), info=[];
+  for(const [name,m] of seen){ let orange=-1; try{ if(m.map&&m.map.image){ const c=fdCanvas(16,16), g=c.getContext('2d'); g.drawImage(m.map.image,0,0,16,16); const d=g.getImageData(0,0,16,16).data; let k=0; for(let i=0;i<d.length;i+=4) if(d[i]>170&&d[i+1]>55&&d[i+1]<165&&d[i+2]<95) k++; orange=k/256; }
+      else if(m.color){ orange=(m.color.r>.5&&m.color.g>.15&&m.color.g<.6&&m.color.b<.3)?1:0; } }catch(e){}
+    info.push(name+' '+(orange<0?'?':Math.round(orange*100)+'% orange')); if(orange>=.1) out.add(name); }
+  if(!out.size) seen.forEach((m,name)=>out.add(name));
+  FD.barrierMats=[...out]; FD.barrierInfo=info.join(' · '); return out; }
 function fdBuildWorld(){
   const isle=fdAddIsland(FD.map), all=fdPrepMap(FD.map), sc=new THREE.Scene(); FD.scene=sc;
   const cityN=all.kinds.length; if(MZ.root){ fdAddMonza(all); fdAddLink(all,sc); }
   const cut=MZ.root?fdInTheWay(all,cityN):new Set(), data={tris:[],kinds:[],faces:[],owner:[]}, from=[]; let cityTris=0;
+  { const bm=fdBarrierNames(all,isle.cityTris); let n=0; for(let t=0;t<isle.cityTris&&t<all.kinds.length;t++) if(all.kinds[t]===5&&bm.has(all.faces[t].name)){ cut.add(t); n++; } FD.barriersCut=n; console.info('[free drive] removed '+n+' barrier triangles ('+FD.barrierInfo+')'); }
   for(let t=0;t<all.kinds.length;t++){ if(cut.has(t)) continue; for(let k=0;k<9;k++) data.tris.push(all.tris[t*9+k]); data.kinds.push(all.kinds[t]); data.faces.push(all.faces[t]); data.owner.push(all.owner[t*2],all.owner[t*2+1]); from.push(t); if(t<isle.cityTris) cityTris++; }
   const W=FDC.buildWorld(data.tris,data.kinds,{...isle,cityTris}); FD.W=W;
   fdDropTris(all,[...cut,...W.dropped.map(t=>from[t]).filter(t=>all.owner[t*2]&&!/_15$/.test((all.owner[t*2].material||{}).name||''))]); sc.add(FD.map);
@@ -8043,6 +8053,7 @@ const AERO_LIV=[0x7fe3ff,0xf4fbff,0x6fd86a,0x3fb8ee,0xb8f0c8,0x9ad8ff,0xe8fff4,0
 const RIV_COL=[0xc0392b,0x2c3e50,0xf1c40f,0xecf0f1,0xe67e22,0x8e44ad,0x16a085,0x95a5a6,0x2980b9,0x27ae60,0xd35400,0x34495e];
 const AERO_CARS={a1:'nsx',a2:'prius',a3:'c5',a4:'l037',a5:'accord',a6:'r34'};   // each crew member's own car
 const RIVAL_POOL=['nsx','viper','f360','c5','charger','xkr','m3','fulvia','daytona','dawn'];
+const fdLeadCar=R=>AERO_CARS[R.id]||COW_CARS[R.id]||MAD_CARS[R.id]||GRAF_CARS[R.id];   // one lookup for every crew, so a new part can't be forgotten in the boss race
 function fdRivalIds(R){ const lead=AERO_CARS[R.id]||COW_CARS[R.id]||MAD_CARS[R.id]||GRAF_CARS[R.id], pool=RIVAL_POOL.filter(x=>x!==lead), o=(R.id.charCodeAt(R.id.length-1)||0)%pool.length, sub=pool.slice(o).concat(pool.slice(0,o)).slice(0,5);
   return [...Array(12)].map((_,i)=>i===0&&lead?lead:sub[i%sub.length]); }
 /* a rival is a clone of a real, drivable car model (the same models you pick in the garage), with its own paint */
@@ -8292,7 +8303,7 @@ const fdCrew=R=>CREWS[R.crew||'aero'];
    When you add or move a race, the garage, Monza or any other map icon, keep it at least 60 m from every other marker.
    For a race, set mark:<metres along its route> on its entry to move only the marker, not the race. */
 const FD_CAMPAIGNS=[{id:'aeros',name:'Part 1 · The Aeros',races:AERO_RACES},{id:'euro',name:'Showcases',races:SHOW_RACES},{id:'cow',name:'Part 2 · Red Cowboys',races:COW_RACES},{id:'mad',name:'Part 3 · Mad Theatrics',races:MAD_RACES},{id:'graf',name:'Part 4 · Graffiti Gang',races:GRAF_RACES}];
-const FD_BUILD='icons+locks v4';
+const FD_BUILD='barriers v5';
 const FD_ADMIN={unlockAll:false};   // free drive admin switches: this session only, never saved
 const fdAllRaces=()=>FD_RACES.concat(...FD_CAMPAIGNS.map(c=>c.races));
 const fdFindRace=id=>fdAllRaces().find(r=>r.id===id);
@@ -8308,6 +8319,7 @@ function fdPanel(html,css){ let el=document.getElementById('fdAero'); if(!el){ e
 const fdBtn=(c,t,off,st)=>'<button type="button" data-c="'+c+'" style="'+(st||AERO_BTN)+(off?';filter:grayscale(1);opacity:.55':'')+'"'+(off?' disabled':'')+'>'+t+'</button>';
 const fdAeroOpen=()=>JM.won.filter(i=>/^a[1-5]$/.test(i)).length>=5;
 function fdAeroTalk(id){ const R=fdFindRace(id); if(!R) return; const {css,btn}=fdLook(R);
+  if(!fdRaceLocked(R)){ try{ (R.boss?[fdLeadCar(R)]:fdRivalIds(R)).forEach(id=>{ if(id) lazyEnsure(id); }); }catch(e){} }
   if(fdRaceLocked(R)){ fdPanel('<div style="font-size:20px;font-weight:800">🔒 '+R.name+'</div><p>'+(R.lockText?R.lockText():'Locked.')+'</p>'+fdBtn('close','OK',false,btn),css); return; } fdAeroAct('talk:'+id+':0'); }
 function fdAeroAct(a){ const [k,id,n]=a.split(':'); if(k==='close') return fdPanel(''); if(k==='menu') return fdPanel(''); if(k==='go'){ fdPanel(''); return fdRaceStart(id); }
   const R=fdFindRace(id), i=+n, [who,line]=R.talk[i], more=i<R.talk.length-1, L=fdLook(R), btn=L.btn;
@@ -8449,7 +8461,7 @@ function fdRaceStart(id){ const R=fdFindRace(id); if(!R) return; if(fdRaceLocked
   for(let k=0;k<2;k++) for(let i=V.length-1;i>=0;i--){ const j=(i+1)%V.length; if(!P.loop&&j===0) continue; V[i]=Math.min(V[i],Math.sqrt(V[j]*V[j]+2*6.5*4)); }
   const base=P.loop?0:96;   // room for the grid behind the line
   const race=FD.race={R,P,base,count:3.99,time:0,cp:0,miss:0,step:P.total/Math.round(P.total/170),tod:FD.tod,fog:[FD.scene.fog.near,FD.scene.fog.far]};
-  race.ncp=Math.round(P.total/170); race.V=V; race.pi=-1; race.ids=R.boss?[AERO_CARS[R.id]||COW_CARS[R.id]||MAD_CARS[R.id]]:R.showcase?[]:fdRivalIds(R); race.need=[...new Set(race.ids)]; race.up=0; race.wait=0; race.need.forEach(id=>{ try{ lazyEnsure(id); }catch(e){} });
+  race.ncp=Math.round(P.total/170); race.V=V; race.pi=-1; race.ids=R.boss?[fdLeadCar(R)]:R.showcase?[]:fdRivalIds(R); race.need=[...new Set(race.ids)]; race.up=0; race.wait=0; race.need.forEach(id=>{ try{ lazyEnsure(id); }catch(e){} });
   const T=R.showcase?{list:[],active:0,update(){},collide(){ return 0; }}:fdRaceField(W,R,race,S,race.ids); FD.traffic=T;
   if(R.showcase){ race.show=fdShowStart(race,S); race.count=5.99; }
   { const a=fdAt(P,base), g=W.floorAt(a.x,a.z,8), gy=g?g.h:-1.8; T.list.forEach((n,i)=>{ n.y=gy; fdAiPlace(W,P,n,base-8-((i/2)|0)*8,i%2?3.8:-3.8); }); }
@@ -8485,7 +8497,8 @@ function fdRaceTick(dt){ const r=FD.race, c=FD.c; if(!r) return; const P=r.P;
   r.prog=gs(r.cp+1)-dist(next); { const a=fdAt(P,r.prog); r.off=-(c.x-a.x)*a.tz+(c.z-a.z)*a.tx; }
   fdRaceLine(r,c);
   if(r.show){ fdShowTick(r,dt); if(!r.up){ r.wait+=dt; if(r.show.ready||r.wait>20) r.up=1; else { fdRaceWarp(r.grid,0); fdRaceHud(r.R.plane?'CALLING IN THE CARGO PLANE…':'CALLING THE FRECCE…'); return; } } }
-  if(!r.up){ r.wait+=dt; if(r.need.every(lazyReady)||r.wait>15){ r.up=1; fdRaceTraffic(); } else { fdRaceWarp(r.grid,r.gridOff); fdRaceHud('LOADING RIVAL CARS…'); return; } }   // wait for the rivals' real car models
+  if(r.up&&!r.full&&r.need.every(lazyReady)){ r.full=1; fdRaceTraffic(); }
+  if(!r.up){ r.wait+=dt; const rdy=r.need.every(lazyReady); if(rdy||r.wait>15){ r.up=1; r.full=rdy; fdRaceTraffic(); } else { fdRaceWarp(r.grid,r.gridOff); fdRaceHud('LOADING RIVAL CARS…'); return; } }   // wait for the rivals' real car models
   if(r.count>0){ r.count-=dt; fdRaceWarp(r.grid,r.gridOff); fdRaceHud(r.count>1?String(Math.floor(r.count)):'GO!'); return; }
   if(r.end){ r.end-=dt; if(r.end<=0) fdRaceEnd(); return; }
   r.time+=dt; const pos=1+FD.traffic.list.filter(n=>n.done||n.s>r.prog).length;
@@ -8530,7 +8543,7 @@ const admB=(a,t)=>'<button type="button" data-adm="'+a+'" style="'+ADM_BTN+'">'+
 function fdAdminRender(){ const el=document.getElementById('fdAdm'); if(!el) return; const locked=fdLockedRaces().length, all=fdAllRaces().filter(r=>typeof r.lock==='function').length;
   el.innerHTML='<div style="font:800 17px system-ui;margin-bottom:2px">Free Drive · Admin</div><div style="font-size:11px;opacity:.65;margin-bottom:10px">Wallet, time and unlocks last this session only. Campaign wins still save. Build '+FD_BUILD+'</div>'
    +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7">WALLET · '+money(wallet)+'</div>'+admB('cash:1000','+$10')+admB('cash:10000','+$100')+admB('cash:100000','+$1,000')+admB('cash:0','Empty')
-   +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7;margin-top:10px">WORLD</div>'+admB('time','Skip time +3 h')+admB('dist','Render distance')
+   +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7;margin-top:10px">WORLD</div>'+admB('time','Skip time +3 h')+admB('dist','Render distance')+'<div style="font-size:11px;opacity:.65;margin-top:6px">Race barriers removed: '+(FD.barriersCut||0)+' triangles'+(FD.barrierInfo?' ('+FD.barrierInfo+')':'')+'</div>'
    +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7;margin-top:10px">CAMPAIGN</div>'
    +FD_CAMPAIGNS.map(c=>{ const won=c.races.filter(r=>JM.won.includes(r.id)).length, lk=c.races.filter(r=>typeof r.lock==='function'&&r.lock(r)).length, st=lk===0?'open':lk===c.races.length?'🔒 locked':'🔒 '+lk+' locked';
       return '<div style="font-size:12px;margin-top:5px">'+c.name+' · '+won+'/'+c.races.length+' won · '+st+(won?' '+admB('clear:'+c.id,'Clear wins'):'')+'</div>'; }).join('')
