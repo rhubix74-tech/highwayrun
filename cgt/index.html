@@ -1976,8 +1976,8 @@ function renderCarShop(){
 }
 $('carShopRows').addEventListener('click',e=>{const b=e.target.closest('[data-buy-car]');if(!b)return;const id=b.dataset.buyCar,c=FUTURE_CAR_SPECS[id];if(!c||!c.available||CS.owned.includes(id))return;if(!spend(c.price)){popup('NOT ENOUGH CASH','bad');return;}CS.owned.push(id);saveCars();renderCarShop();renderWallet();popup(c.name+' added to your garage','good');});
 
-let JM={won:[],car:false,sel:false}; try{ Object.assign(JM,JSON.parse(localStorage.getItem('cgt_james'))||{}); }catch(e){}
-function saveJames(){ try{ store.set('cgt_james',JSON.stringify(JM)); }catch(e){} }
+let JM={won:[],car:false,sel:false}; try{ Object.assign(JM,JSON.parse(localStorage.getItem('cgt_james'))||{}); }catch(e){} delete JM.booted;
+function saveJames(){ try{ const o=Object.assign({},JM); delete o.booted; localStorage.setItem('cgt_james',JSON.stringify(o)); }catch(e){} }   // straight to localStorage: store.set skips saving in admin mode, where free drive lives
 function saveCars(){ try{store.set('cgt_cars',JSON.stringify(CS))}catch(e){} }
 var LAZY={}, _lzEvT=null;   // declared before applyCar: it runs once right below, before the lazy loaders are registered
 function applyCar(){ if(JM.sel&&!JM.booted) CS.sel='r34'; JM.booted=true; CARS.forEach(c=>{ c.root.visible=c.id===CS.sel; }); if(typeof lazyEnsure==='function'){ lazyEnsure(CS.sel); clearTimeout(_lzEvT); _lzEvT=setTimeout(()=>{ if(typeof lazyEvict==='function') lazyEvict(); },20000); } setExitMi(); try{ if(window.__paintReady){ applyPaint(paintDef(PS.sel)); $('paintSub').textContent=paintDef(PS.sel).name; if(typeof renderPaint==='function') renderPaint(true); } }catch(e){} }
@@ -7457,7 +7457,7 @@ function fdSoundOn(){
   try{ if(!radio.manualOff){ stopTitle(); rgInit(); if(!radio.on) setRadio(true); else if(radio.a.paused) radio.a.play().catch(()=>{}); rgResume(); } }catch(e){ console.warn('[free drive] radio',e); }
 }
 function fdSoundRestore(){ const s=FD.snd; FD.snd=null; if(!s) return; try{ if(!s.eng&&eng.on) setSound(false); if(!s.radio&&radio.on) setRadio(false); }catch(e){} }
-function fdExit(){ if(FD.race) fdRaceEnd();
+function fdExit(){ fdAdminClose(); if(FD.race) fdRaceEnd();
   if(!FD.on) return; fdMapClose(); fdRouteDrop(); FD.on=false;
   const p=FD.prev; scene.add(car); car.visible=p.carVis; car.position.copy(p.px); car.rotation.copy(p.rot);
   document.body.classList.remove('fd-on'); state=p.state; titleOn=p.titleOn; speed=p.speed; steer=p.steer; thrS=p.thrS; renderer.toneMappingExposure=p.tone;
@@ -7901,9 +7901,17 @@ const AERO_RACES=[
     talk:[['Lumi','I glow when I’m hopeful. You can’t see it right now because it’s daytime.'],['Lumi','Beat me and I’ll have to be hopeful even harder.']]},
   {id:'a5',name:'Green Horizon',laps:2,tod:19,fog:[300,1700],sky:'Aurora evening',skill:.99,pts:[[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,2030],[-430,2170],[430,2170],[560,2030]],
     talk:[['Cole','James says if we race enough, flying cars happen by themselves.'],['Cole','I’ve raced 900 times. Any day now.']]},
-  {id:'a6',name:'The Brighter Future',laps:0,tod:21,fog:[300,1700],sky:'Luminous night',skill:1.02,boss:true,
+  {id:'a6',name:'The Brighter Future',laps:0,tod:21,fog:[300,1700],sky:'Luminous night',skill:1.02,boss:true,lock:()=>!fdAeroOpen(),lockText:()=>'Beat the other five Aeros first ('+JM.won.filter(i=>i!=='a6').length+'/5)',
     pts:[[330,1230],[-430,1230],[-560,1370],[-560,1825],[0,1825],[0,1650],[-390,1650],[-390,1515],[290,1515],[290,1825],[560,1825],[560,1370],[430,1230]],
     talk:[['James','You beat all five. You understand what that means? The future is now slightly behind schedule.'],['James','My Skyline runs on optimism and a very large turbo.'],['James','Beat me and she’s yours. Lose, and you have to say something hopeful.']]}];
+/* Every campaign part registers here. Its races then get map icons, the generic lock check and the admin "unlock all races" automatically:
+   a locked race just needs  lock:()=>true-while-locked  (and optionally  lockText:()=>'why')  on its entry. */
+const FD_CAMPAIGNS=[{id:'aeros',name:'Part 1 · The Aeros',races:AERO_RACES}];
+const FD_ADMIN={unlockAll:false};   // free drive admin switches: this session only, never saved
+const fdAllRaces=()=>FD_RACES.concat(...FD_CAMPAIGNS.map(c=>c.races));
+const fdFindRace=id=>fdAllRaces().find(r=>r.id===id);
+const fdRaceLocked=R=>!FD_ADMIN.unlockAll&&typeof R.lock==='function'&&!!R.lock(R);
+const fdLockedRaces=()=>fdAllRaces().filter(r=>typeof r.lock==='function'&&r.lock(r));
 const AERO_WIN={a1:'Skye: “That was so refreshing! I lost, but cleanly.”',a2:'Marin: “The fish and I are proud of you.”',a3:'Fern: “You didn’t think about a tree, did you?”',a4:'Lumi: “I’m glowing. In a losing way.”',a5:'Cole: “901. It’s got to be soon.”',a6:'James: “Maybe the future was the car we gave away along the way. Take her.”'};
 const AERO_CSS='font:600 15px/1.45 "Segoe UI",Frutiger,Myriad,system-ui,sans-serif;color:#063a52;background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(170,232,255,.95) 48%,rgba(150,226,150,.95));border:2px solid #fff;border-radius:22px;box-shadow:0 8px 30px rgba(0,90,160,.45),inset 0 14px 18px rgba(255,255,255,.8);pointer-events:auto';
 const AERO_BTN='margin:8px 6px 0 0;padding:8px 18px;border:1px solid #fff;border-radius:20px;cursor:pointer;font:700 14px system-ui;color:#fff;background:linear-gradient(#8fe0ff,#1b8fd6 52%,#0b74bd 53%,#35b6ee);text-shadow:0 1px 2px #05466f';
@@ -7912,22 +7920,22 @@ function fdPanel(html){ let el=document.getElementById('fdAero'); if(!el){ el=do
   el.style.display=html?'block':'none'; el.innerHTML=html; FD.talking=!!html; }
 const fdBtn=(c,t,off)=>'<button type="button" data-c="'+c+'" style="'+AERO_BTN+(off?';filter:grayscale(1);opacity:.55':'')+'"'+(off?' disabled':'')+'>'+t+'</button>';
 const fdAeroOpen=()=>JM.won.filter(i=>i!=='a6').length>=5;
-function fdAeroTalk(id){ const R=AERO_RACES.find(r=>r.id===id); if(!R) return; if(R.boss&&!fdAeroOpen()){ fdPanel('<div style="font-size:20px;font-weight:800">🔒 James isn’t here yet</div><p>Beat the other five Aeros first ('+JM.won.filter(i=>i!=='a6').length+'/5). Their starting bubbles are on the map.</p>'+fdBtn('close','OK')); return; } fdAeroAct('talk:'+id+':0'); }
+function fdAeroTalk(id){ const R=fdFindRace(id); if(!R) return; if(fdRaceLocked(R)){ fdPanel('<div style="font-size:20px;font-weight:800">🔒 '+R.name+'</div><p>'+(R.lockText?R.lockText():'Locked.')+'</p>'+fdBtn('close','OK')); return; } fdAeroAct('talk:'+id+':0'); }
 function fdAeroAct(a){ const [k,id,n]=a.split(':'); if(k==='close') return fdPanel(''); if(k==='menu') return fdPanel(''); if(k==='go'){ fdPanel(''); return fdRaceStart(id); }
-  const R=AERO_RACES.find(r=>r.id===id), i=+n, [who,line]=R.talk[i], more=i<R.talk.length-1;
+  const R=fdFindRace(id), i=+n, [who,line]=R.talk[i], more=i<R.talk.length-1;
   fdPanel('<div style="display:flex;gap:12px;align-items:center"><div style="width:54px;height:54px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 8%,#8fe3ff 35%,#1f9ed8 70%,#3fbf5a);display:flex;align-items:center;justify-content:center;font:800 22px system-ui;color:#fff">'+who[0]+'</div><div style="font-size:19px;font-weight:800">'+who+' <small>· the Aeros</small></div></div><p>'+line+'</p>'+(more?fdBtn('talk:'+id+':'+(i+1),'Next'):fdBtn('go:'+id,'Race!'))+fdBtn('close','Not now')); }
 /* result of an Aeros race: races 1-5 need first place, the final only needs you ahead of James */
 function fdAeroResult(R,pos,time){ const boss=FD.traffic.list[0], won=R.boss?!(boss.done&&boss.done<time):pos===1;
   if(won&&!JM.won.includes(R.id)) JM.won.push(R.id);
   const unlock=won&&R.boss&&!JM.car; if(unlock) JM.car=true; saveJames();
   fdPanel('<div style="font-size:22px;font-weight:800">'+(won?'You win!':'The Aeros take it')+'</div><p>'+(won?AERO_WIN[R.id]:'“Don’t worry. Losing is just winning that hasn’t been upgraded yet.”')+'</p>'+(unlock?'<p style="font-size:18px">🚗 <b>Unlocked: James’ Nissan Skyline GT-R</b>. Pick it in the summit garage.</p>':'')+fdBtn('close','Drive')); }
-function fdRaceStart(id){ const R=FD_RACES.find(r=>r.id===id)||AERO_RACES.find(r=>r.id===id), P=fdRacePath(R), c=FD.c, S=c.S, W=FD.W; fdRaceEnd(); fdMapClose(); fdRouteDrop();
+function fdRaceStart(id){ const R=fdFindRace(id); if(!R) return; if(fdRaceLocked(R)){ fdMsg('RACE LOCKED',2); return; } const P=fdRacePath(R), c=FD.c, S=c.S, W=FD.W; fdRaceEnd(); fdMapClose(); fdRouteDrop();
   const put=(n,s,off)=>{ const a=fdAt(P,s), f=W.floorAt(a.x,a.z,n.y+2.5); n.x=a.x-a.tz*off; n.z=a.z+a.tx*off; n.yaw=Math.atan2(a.tx,a.tz); if(f) n.y=f.h; };
   const lat=S.mu*9.81*.95, V=[]; for(let i=0;i<P.X.length;i++){ const s=P.S[i], a=fdAt(P,s-10), b=fdAt(P,s+10), turn=Math.abs(Math.atan2(a.tx*b.tz-a.tz*b.tx,a.tx*b.tx+a.tz*b.tz)); V.push(Math.min(S.vcap*.95,Math.sqrt(lat*20/Math.max(turn,1e-3)))); }
   for(let k=0;k<3;k++){ const W0=V.slice(); for(let i=0;i<V.length;i++){ const a=W0[(i+V.length-1)%V.length], b=W0[(i+1)%V.length]; V[i]=Math.min(W0[i],(a+2*W0[i]+b)/4+0*1); } }   // round off the corner speeds
   for(let k=0;k<2;k++) for(let i=V.length-1;i>=0;i--){ const j=(i+1)%V.length; if(!P.loop&&j===0) continue; V[i]=Math.min(V[i],Math.sqrt(V[j]*V[j]+2*6.5*4)); }
   const T=FDC.makeTraffic(W,12), base=P.loop?0:96;   // room for the grid behind the line
-  T.list.forEach((n,i)=>{ n.s=base-8-((i/2)|0)*8; n.off=i%2?3.8:-3.8; n.v=0; n.y=-1.8; n.skill=R.boss&&i===0?1.04:(R.skill?R.skill-.05:.9)+((i*7)%12)*.0045*(R.skill?1:2.1); n.mode=0; n.done=0; n.vt=0; n.a=0; n.pitch=0; n.roll=0; n.ph=i*1.7; n.bias=((i*53)%7-3)*.45; n.react=.05+((i*37)%10)*.035; put(n,n.s,n.off); });
+  T.list.forEach((n,i)=>{ n.s=base-8-((i/2)|0)*8; n.off=i%2?3.8:-3.8; n.v=0; n.y=-1.8; n.skill=R.boss&&i===0?1.04:(i===0&&R.talk)?R.skill:(R.skill||.9)*(.87+.13*((i*7)%12)/11); n.mode=0; n.done=0; n.vt=0; n.a=0; n.ov=0; n.pitch=0; n.roll=0; n.ph=i*1.7; n.bias=((i*53)%7-3)*.7; n.react=.05+((i*37)%10)*.035; put(n,n.s,n.off); });
   const race=FD.race={R,P,base,count:3.99,time:0,cp:0,miss:0,step:P.total/Math.round(P.total/170),tod:FD.tod,fog:[FD.scene.fog.near,FD.scene.fog.far],put};
   race.ncp=Math.round(P.total/170); FD.traffic=T; race.V=V; race.pi=-1; race.ids=fdRivalIds(R); race.need=[...new Set(race.ids)]; race.up=0; race.wait=0; race.need.forEach(id=>{ try{ lazyEnsure(id); }catch(e){} });
   const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)), crs=(s0,s1)=>{ const a=fdAt(P,s0), b=fdAt(P,s1); return a.tx*b.tz-a.tz*b.tx; };
@@ -7935,21 +7943,21 @@ function fdRaceStart(id){ const R=FD_RACES.find(r=>r.id===id)||AERO_RACES.find(r
     for(const n of this.list){ if(n.mode){ n.mode=0; const a0=fdAt(P,n.s); n.off=FDC.clamp(-(n.x-a0.x)*a0.tz+(n.z-a0.z)*a0.tx,-6,6); n.v*=.7; }
       const a=fdAt(P,n.s), yaw0=n.yaw;
       if(race.time<n.react){ n.vx=n.vz=0; continue; }   // each driver reacts to the lights a little differently
-      const vg=n.done?0:V[a.i]*n.skill*(1+.012*Math.sin(race.time*.37+n.ph)); n.vt+=(vg-n.vt)*Math.min(1,dt*3);   // the target speed eases, it never snaps
+      const vg=n.done?0:V[a.i]*n.skill*(1+.012*Math.sin(race.time*.37+n.ph)+.045*Math.sin(n.s*.011+n.ph*2.3));   // each driver is better in different corners, so the pack spreads out n.vt+=(vg-n.vt)*Math.min(1,dt*3);   // the target speed eases, it never snaps
       const acc=Math.min(S.Flaunch/S.m,S.P/(S.m*Math.max(n.v,4)))*n.skill-.6*S.cda*n.v*n.v/S.m;
       let vt=n.vt, side=FDC.clamp(crs(n.s+10,n.s+36)*6,-3,3)+n.bias;   // take the inside of the corner, plus a personal lane
       for(const o of [...this.list,{s:race.prog,off:race.off,v:Math.abs(c.u),me:1}]){ const gap=o.s-n.s; if(o===n||gap<=0||gap>14||Math.abs(o.off-n.off)>2.4) continue; side=o.off>0?o.off-4:o.off+4; if(gap<8) vt=Math.min(vt,o.v+(gap-5)); }
-      n.off+=FDC.clamp((FDC.clamp(side,-6,6)-n.off)*Math.min(1,dt*1.7),-2.4*dt,2.4*dt);
+      n.ov+=((FDC.clamp(side,-6,6)-n.off)*5-n.ov*3.4)*dt; n.ov=FDC.clamp(n.ov,-3,3); n.off+=(n.ov+Math.sin(race.time*.8+n.ph*1.9)*.25)*dt;   // springy sideways motion with a little wander
       const want=FDC.clamp(vt-n.v,-7.5*dt,acc*dt)/dt; n.a+=(want-n.a)*Math.min(1,dt*6); n.v=Math.max(0,n.v+n.a*dt); n.s+=n.v*dt; if(n.s-base>=P.total) n.done=n.done||race.time;
-      put(n,n.s,n.off); const tgt=n.yaw, dy=wrap(tgt-yaw0); n.yaw=yaw0+dy*Math.min(1,dt*9);   // the nose follows the road with a little lag, like a real car
+      put(n,n.s,n.off); const tgt=n.yaw-Math.atan2(n.ov,Math.max(n.v,3)), dy=wrap(tgt-yaw0); n.yaw=yaw0+dy*Math.min(1,dt*6);   // the nose follows the road with a little lag, like a real car
       const k=Math.min(1,dt*6); n.pitch+=(FDC.clamp(n.a*.0028,-.03,.03)-n.pitch)*k; n.roll+=(FDC.clamp(dy/dt*n.v*.0032,-.05,.05)-n.roll)*k;
       n.vx=Math.sin(n.yaw)*n.v; n.vz=Math.cos(n.yaw)*n.v; } };
   fdRaceTraffic(); race.prog=base-8-6*8; race.off=0; race.grid=race.prog; fdRaceWarp(race.grid,0);
   const mat=o=>new THREE.MeshBasicMaterial({color:0x35e06a,transparent:true,opacity:o,side:THREE.DoubleSide,depthWrite:false});
   race.gates=[.45,.15].map(o=>{ const m=new THREE.Mesh(new THREE.CylinderGeometry(11,11,5,28,1,true),mat(o)); FD.scene.add(m); return m; });
   { const NL=56, g=new THREE.BufferGeometry(), idx=[]; for(let k=0;k<NL;k++){ const a=2*k; idx.push(a,a+1,a+2,a+1,a+3,a+2); }   // the driving line: a ribbon on the road ahead, aqua where you can push, yellow then red where the corner needs braking
-    g.setAttribute('position',new THREE.BufferAttribute(new Float32Array((NL+1)*6),3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color',new THREE.BufferAttribute(new Float32Array((NL+1)*6),3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
-    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})); m.frustumCulled=false; m.renderOrder=6; m.userData.NL=NL; FD.scene.add(m); race.line=m; }
+    g.setAttribute('position',new THREE.BufferAttribute(new Float32Array((NL+1)*6),3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color',new THREE.BufferAttribute(new Float32Array((NL+1)*8),4).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:1,depthWrite:false,side:THREE.DoubleSide,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})); m.frustumCulled=false; m.renderOrder=6; m.userData.NL=NL; FD.scene.add(m); race.line=m; }
   if(R.rain){ const g=new THREE.BufferGeometry(), p=new Float32Array(1800*6); for(let i=0;i<1800;i++){ const x=Math.random()*70-35, y=Math.random()*28, z=Math.random()*70-35; p.set([x,y,z,x,y-.8,z],i*6); } g.setAttribute('position',new THREE.BufferAttribute(p,3));
     race.rain=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xaec4d8,transparent:true,opacity:.5})); race.rain.frustumCulled=false; FD.scene.add(race.rain); }
   fdMsg(R.name.toUpperCase()+' · '+R.sky.toUpperCase(),2); }
@@ -7961,11 +7969,11 @@ function fdRaceHud(t){ let el=document.getElementById('fdRaceHud'); if(!el){ el=
 function fdRaceLine(r,c){ const P=r.P, N=P.X.length, m=r.line; if(!m) return; const NL=m.userData.NL, g=m.geometry, pa=g.attributes.position.array, ca=g.attributes.color.array, W=FD.W;
   let best=r.pi, bd=1e12; if(best>=0) for(let d=-30;d<=70;d++){ let i=best+d; if(P.loop) i=((i%N)+N)%N; else if(i<0||i>=N) continue; const e=(P.X[i]-c.x)**2+(P.Z[i]-c.z)**2; if(e<bd){ bd=e; r.pj=i; } } else bd=1e12;
   if(best<0||bd>2500){ bd=1e12; for(let i=0;i<N;i++){ const e=(P.X[i]-c.x)**2+(P.Z[i]-c.z)**2; if(e<bd){ bd=e; r.pj=i; } } } r.pi=r.pj;
-  const s0=P.S[r.pi]-6, sp=6, hw=1.5, V=r.V, u=Math.abs(c.u); let ly=c.y-c.S.hover;
+  const s0=P.S[r.pi]-6, sp=6, hw=1.25, V=r.V, u=Math.abs(c.u); let ly=c.y-c.S.hover;
   for(let k=0;k<=NL;k++){ let s=s0+k*sp; if(!P.loop) s=Math.min(Math.max(s,0),P.S[N-1]); const a=fdAt(P,s), f=W.floorAt(a.x,a.z,ly+3); if(f) ly=f.h; const y=ly+.16, d=Math.max(0,u-V[a.i]), t=Math.min(1,d/20), q=t<.5?t*2:(t-.5)*2;
     const R=t<.5?.25+.75*q:1, G=t<.5?.9+.05*q:.95-.75*q, B=t<.5?1-.8*q:.2-.1*q, o=k*6;
     pa[o]=a.x-a.tz*hw; pa[o+1]=y; pa[o+2]=a.z+a.tx*hw; pa[o+3]=a.x+a.tz*hw; pa[o+4]=y; pa[o+5]=a.z-a.tx*hw;
-    ca[o]=ca[o+3]=R; ca[o+1]=ca[o+4]=G; ca[o+2]=ca[o+5]=B; }
+    const o2=k*8, A=.3*Math.min(1,k/3)*(1-.8*k/NL); ca[o2]=ca[o2+4]=R; ca[o2+1]=ca[o2+5]=G; ca[o2+2]=ca[o2+6]=B; ca[o2+3]=ca[o2+7]=A; }
   g.attributes.position.needsUpdate=true; g.attributes.color.needsUpdate=true; m.visible=!r.end; }
 function fdRaceTick(dt){ const r=FD.race, c=FD.c; if(!r) return; const P=r.P;
   FD.tod=r.R.tod; FD.scene.fog.near=r.R.fog[0]; FD.scene.fog.far=r.R.fog[1];
@@ -7982,23 +7990,47 @@ function fdRaceTick(dt){ const r=FD.race, c=FD.c; if(!r) return; const P=r.P;
   if(dist(next)<15){ r.cp++; r.miss=0; if(r.cp>=r.ncp){ r.end=r.R.talk?2.5:7; const t=r.time.toFixed(2); fdRaceHud('FINISHED '+pos+' / 13 · '+t+' s'); if(r.R.talk) fdAeroResult(r.R,pos,r.time); return; } }
   if(!r.miss&&((r.cp+2<=r.ncp&&dist(after)<22)||dist(next)>r.step+90)) r.miss=5;
   if(r.miss){ r.miss-=dt; if(r.miss<=0){ r.miss=0; fdRaceWarp(gs(r.cp),0); } }
-  fdRaceHud(r.miss?'MISSED CHECKPOINT · RESET IN '+Math.ceil(r.miss):'POS '+pos+'/13 · '+(P.loop?'LAP '+Math.min(r.R.laps,1+Math.floor(r.cp*r.step/P.len))+'/'+r.R.laps+' · ':'')+'CP '+r.cp+'/'+r.ncp+' · '+r.time.toFixed(1)); }
+  fdRaceHud(r.miss?'MISSED CHECKPOINT · RESET IN '+Math.ceil(r.miss):'POS '+pos+'/13 · '+(P.loop?'LAP '+Math.min(r.R.laps,1+Math.floor(r.cp*r.step/P.len))+'/'+r.R.laps+' · ':'')+'C '+r.cp+'/'+r.ncp+' · '+r.time.toFixed(1)); }
 function fdFlag(g,x,y,r){ g.save(); g.translate(x,y); g.scale(r/10,r/10); g.fillStyle='#1fae4f'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke(); g.fillStyle='#fff'; for(let i=0;i<4;i++) for(let j=0;j<3;j++) if((i+j)%2===0) g.fillRect(-6+i*3,-4.5+j*3,3,3); g.restore(); }
 function fdAeroIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); const k=g.createRadialGradient(-4,-5,1,0,0,12); if(st===1){ k.addColorStop(0,'#fff'); k.addColorStop(1,'#9aa7ae'); } else { k.addColorStop(0,'#fff'); k.addColorStop(.35,'#8fe3ff'); k.addColorStop(.75,'#1f9ed8'); k.addColorStop(1,'#3fbf5a'); }
   g.fillStyle=k; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,11,0,7); g.fill(); g.stroke(); g.fillStyle='rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(-3.5,-5,4.5,2.4,-.5,0,7); g.fill();
   g.fillStyle=st===1?'#566':'#075a7e'; g.font='800 11px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(st===1?'🔒':st===2?'✓':'A',0,1.5); g.restore(); }
-const fdAeroState=R=>R.boss&&!fdAeroOpen()?1:JM.won.includes(R.id)?2:0;
-function fdRaceMarks(){ return FD_RACES.concat(AERO_RACES).map(R=>{ const P=fdRacePath(R), a=fdAt(P,P.loop?0:96); return {R,x:a.x,z:a.z}; }); }
+const fdAeroState=R=>fdRaceLocked(R)?1:JM.won.includes(R.id)?2:0;
+function fdRaceMarks(){ return fdAllRaces().map(R=>{ const P=fdRacePath(R), a=fdAt(P,P.loop?0:96); return {R,x:a.x,z:a.z}; }); }
 const fdMarkIcon=(g,m,x,y,r)=>m.R.talk?fdAeroIcon(g,x,y,r,fdAeroState(m.R)):fdFlag(g,x,y,r);
-function fdRaceCard(id){ const R=FD_RACES.find(q=>q.id===id)||AERO_RACES.find(q=>q.id===id);
-  if(R.talk){ const st=fdAeroState(R); return '<b>🫧 '+R.name+(st===2?' ✓':'')+'</b><span>The Aeros · '+(R.laps?R.laps+' lap'+(R.laps>1?'s':''):'Sprint')+' · '+R.sky+' · '+(st===1?'Locked: beat the first five Aeros':'12 rivals'+(R.boss?' · James waits at the front':''))+'</span><div>'+(st===1?'':'<button data-a="race" data-id="'+id+'">Talk &amp; race</button>')+'<button data-a="x" class="g">✕</button></div>'; }
+function fdRaceCard(id){ const R=fdFindRace(id);
+  if(R.talk){ const st=fdAeroState(R); return '<b>🫧 '+R.name+(st===2?' ✓':'')+'</b><span>The Aeros · '+(R.laps?R.laps+' lap'+(R.laps>1?'s':''):'Sprint')+' · '+R.sky+' · '+(st===1?'Locked · '+(R.lockText?R.lockText():''):'12 rivals'+(R.boss?' · James waits at the front':''))+'</span><div>'+(st===1?'':'<button data-a="race" data-id="'+id+'">Talk &amp; race</button>')+'<button data-a="x" class="g">✕</button></div>'; }
   return '<b>'+R.name+'</b><span>'+(R.laps?'Circuit · '+R.laps+' laps':'Point to point')+' · '+R.sky+' · 12 rivals</span><div><button data-a="race" data-id="'+id+'">Start race</button><button data-a="x" class="g">✕</button></div>'; }
 addEventListener('keydown',e=>{ if(!FD.on||FD.mapOpen||e.repeat||(e.code!=='Digit4'&&e.code!=='Numpad4')) return; if(FD.race){ fdRaceEnd(); fdMsg('RACE ABANDONED',2); return; }
   const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); if(m){ if(m.R.talk) fdAeroTalk(m.R.id); else fdRaceStart(m.R.id); } },true);
+/* ---------------- free drive admin panel (only while in free drive, only in admin mode) */
+const ADM_BTN='margin:4px 4px 0 0;padding:7px 12px;border:1px solid rgba(255,255,255,.3);border-radius:10px;cursor:pointer;font:700 12px system-ui;color:#fff;background:rgba(255,255,255,.12)';
+const admB=(a,t)=>'<button type="button" data-adm="'+a+'" style="'+ADM_BTN+'">'+t+'</button>';
+function fdAdminRender(){ const el=document.getElementById('fdAdm'); if(!el) return; const locked=fdLockedRaces().length, all=fdAllRaces().filter(r=>typeof r.lock==='function').length;
+  el.innerHTML='<div style="font:800 17px system-ui;margin-bottom:2px">Free Drive · Admin</div><div style="font-size:11px;opacity:.65;margin-bottom:10px">Wallet, time and unlocks last this session only. Campaign wins still save.</div>'
+   +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7">WALLET · '+money(wallet)+'</div>'+admB('cash:1000','+$10')+admB('cash:10000','+$100')+admB('cash:100000','+$1,000')+admB('cash:0','Empty')
+   +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7;margin-top:10px">WORLD</div>'+admB('time','Skip time +3 h')+admB('dist','Render distance')
+   +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7;margin-top:10px">CAMPAIGN</div>'
+   +FD_CAMPAIGNS.map(c=>'<div style="font-size:12px;margin-top:3px">'+c.name+' · '+c.races.filter(r=>JM.won.includes(r.id)).length+'/'+c.races.length+' won</div>').join('')
+   +admB('unlock',FD_ADMIN.unlockAll?'Re-lock races':'Unlock all races'+(locked?' ('+locked+' locked)':''))+(all?'':'')+admB(FD.admReset?'reset!':'reset','Reset campaign progress'+(FD.admReset?' – click again':''))
+   +'<div style="margin-top:12px;text-align:right">'+admB('close','Close')+'</div>'; }
+function fdAdminPanel(on){ if(!ADMIN||!FD.on) on=false; let el=document.getElementById('fdAdm');
+  if(!el){ if(!on) return; el=document.createElement('div'); el.id='fdAdm'; el.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);max-height:84vh;overflow:auto;padding:16px 18px;z-index:7;pointer-events:auto;color:#fff;background:rgba(9,14,24,.9);border:1px solid rgba(255,255,255,.22);border-radius:16px;backdrop-filter:blur(8px)';
+    document.getElementById('fdRoot').appendChild(el);
+    el.addEventListener('click',e=>{ const b=e.target.closest('[data-adm]'); if(!b) return; const [k,v]=b.dataset.adm.split(':'); b.blur();
+      if(k==='cash') setWallet(v==='0'?0:wallet+(+v)); else if(k==='time') fdSkipTime(); else if(k==='dist') fdCycleDist(); else if(k==='close') return fdAdminPanel(false);
+      else if(k==='unlock'){ fdAdminUnlockAllRaces(!FD_ADMIN.unlockAll); } else if(k==='reset'){ FD.admReset=1; } else if(k==='reset!'){ FD.admReset=0; JM.won=[]; JM.car=false; JM.sel=false; saveJames(); fdMsg('CAMPAIGN PROGRESS RESET',2); }
+      if(k!=='reset') FD.admReset=0; fdAdminRender(); }); }
+  el.style.display=on?'block':'none'; FD.admOpen=!!on; if(on) fdAdminRender(); }
+const fdAdminClose=()=>fdAdminPanel(false);
+/* future-proof: works from the registry, so races added by later campaign parts are covered with no change here */
+function fdAdminUnlockAllRaces(on){ FD_ADMIN.unlockAll=on!==false; const n=fdAllRaces().filter(r=>typeof r.lock==='function').length; fdMsg(FD_ADMIN.unlockAll?'ALL RACES UNLOCKED · '+n+' LOCKABLE':'RACES LOCKED AGAIN',2.2); return n; }
+function fdAdminButton(){ let b=document.getElementById('fdAdmBtn'); if(!b){ b=document.createElement('button'); b.id='fdAdmBtn'; b.type='button'; b.textContent='ADMIN · `'; b.style.cssText='position:absolute;right:16px;top:130px;pointer-events:auto;background:rgba(0,0,0,.5);color:#ff9d6e;border:1px solid rgba(255,255,255,.35);border-radius:999px;font:700 11px system-ui;letter-spacing:.12em;padding:7px 14px;cursor:pointer'; b.onclick=()=>{ b.blur(); fdAdminPanel(!FD.admOpen); }; document.getElementById('fdRoot').appendChild(b); } b.style.display=ADMIN?'':'none'; }
+addEventListener('keydown',e=>{ if(!FD.on||!ADMIN) return; if(e.code==='Backquote'){ e.preventDefault(); e.stopImmediatePropagation(); fdAdminPanel(!FD.admOpen); } else if(e.code==='Escape'&&FD.admOpen){ e.preventDefault(); e.stopImmediatePropagation(); fdAdminPanel(false); } },true);
 function fdFrame(rawDt){
   if(FD.on&&FD.c) fdGarageTick();
   if(FD.mapOpen){ fdPausedFrame(rawDt); return; }
-  if(FD.on&&FD.c&&FD.traffic){ if(FD.talking&&!FD.race){ FD.c.u*=.9; FD.c.v*=.9; } if(!FD.race){ fdDensityTick(rawDt); const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); fdRaceHud(m?'Press 4 to '+(m.R.talk?'talk · ':'race · ')+m.R.name:''); } fdRaceTick(Math.min(rawDt,.05)); fdTrapTick(Math.min(rawDt,.05)); fdDriftTick(Math.min(rawDt,.05)); }
+  if(FD.on&&FD.c&&FD.traffic){ fdAdminButton(); if(FD.talking&&!FD.race){ FD.c.u*=.9; FD.c.v*=.9; } if(!FD.race){ fdDensityTick(rawDt); const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); fdRaceHud(m?'Press 4 to '+(m.R.talk?'talk · ':'race · ')+m.R.name:''); } fdRaceTick(Math.min(rawDt,.05)); fdTrapTick(Math.min(rawDt,.05)); fdDriftTick(Math.min(rawDt,.05)); }
   const dt=Math.min(rawDt,.05), c=FD.c, W=FD.W, S=c.S, k=FD.k; FD.t+=dt;
   const pad=fdPad();
   // --- input shaping
@@ -8214,7 +8246,7 @@ function fdMapPickCard(){
   el.innerHTML=h; el.style.display='block'; fdMapPickPos();
 }
 function fdMapPickPos(){ const p=FD.pick, el=$('fdPick'), v=FD.mv; if(!p||el.style.display==='none') return; pl=p.place&&fdPlaces().find(q=>q.id===p.place), m=pl&&fdMarkPos(pl), sx=m?m.x:(p.x-v.x)*v.ppm+FD.mw/2, sy=m?m.y:(p.z-v.z)*v.ppm+FD.mh/2; el.style.left=FDC.clamp(sx-el.offsetWidth/2,8,FD.mw-el.offsetWidth-8)+'px'; el.style.top=FDC.clamp(sy-el.offsetHeight-22,8,FD.mh-el.offsetHeight-8)+'px'; }
-function fdMapAct(a){ if(a==='race'){ const id=FD.pick&&FD.pick.race; FD.pick=null; if(id){ if(AERO_RACES.some(r=>r.id===id)){ fdMapClose(); fdAeroTalk(id); } else fdRaceStart(id); } return; }
+function fdMapAct(a){ if(a==='race'){ const id=FD.pick&&FD.pick.race; FD.pick=null; if(id){ if((fdFindRace(id)||{}).talk){ fdMapClose(); fdAeroTalk(id); } else fdRaceStart(id); } return; }
   const p=FD.pick; if(a==='x'||!p){ FD.pick=null; fdMapPickCard(); return; }
   if(a==='travel'){ if(p.place) fdTravel(p.place); return; }
   if(a==='rm'){ const o=p.mark; if(o.dest){ FD.dest=FD.stops.pop()||null; } else FD.stops.splice(o.i,1); FD.pick=null; fdMapPickCard(); if(FD.dest) fdPlan(); else fdRouteClear(); return; }
