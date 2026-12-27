@@ -215,6 +215,11 @@
   #garage .gp{display:flex;flex-direction:column;pointer-events:auto;width:min(380px,100%);margin:12px;padding:16px;background:rgba(14,18,28,.9);border:1px solid rgba(255,255,255,.14);border-radius:18px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
   #gHead{display:flex;justify-content:space-between;align-items:baseline}#gHead h2{margin:0;font-size:22px;font-weight:600}
   #gCount{color:#7dffb0;font-weight:600;font-size:14px}
+  #gDiff{margin:10px 0 0;padding:10px 12px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.05)}
+  #gDiff .gdl{font-weight:600;font-size:14px}#gDiff .gdl small{display:block;opacity:.6;font-weight:400;font-size:12px;margin-top:1px}
+  #gDiff .gdb{display:flex;gap:6px;margin-top:8px}#gDiff .gdb button{flex:1}
+  #garage #gDiff .gdb button.on{background:linear-gradient(180deg,#a6ffc6 0%,#4ade80 100%)!important;border-color:#1c8a4a!important}
+  #gDiffT{margin:8px 0 0;font-size:12px;opacity:.75;line-height:1.35}
   #gList{flex:1;min-height:0;overflow:auto;margin:10px 0 12px;display:flex;flex-direction:column;gap:8px}
   .gcar{display:block;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:12px;color:#fff;font:inherit;padding:12px 14px;cursor:pointer}
   .gcar:hover{background:rgba(255,255,255,.1)}.gcar.eq{border-color:#7dffb0}
@@ -476,7 +481,7 @@
   </div>
   <div style="border-top:1px solid rgba(255,255,255,.14);padding-top:12px;margin:12px 0 10px">
     <div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.65;margin-bottom:8px">Force token spawn</div>
-    <div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap"><button class="admb" id="admTokRam" type="button">White Token (Ram)</button><button class="admb" id="admTokFiesta" type="button">Green Token (Ford)</button><button class="admb" id="admTokAccord" type="button">Grey Token (Accord)</button><button class="admb" id="admTokJet" type="button">Red Token (Scout's Ship)</button><button class="admb" id="admTokCcx" type="button">Silver Token (CCX)</button><button class="admb" id="admTokR34" type="button">Blue Token (R34)</button><button class="admb" id="admTokRaptor" type="button">Orange Token (Raptor)</button><button class="admb" id="admCoin" type="button">Gold Coin ($8)</button><button class="admb" id="admModU" type="button">Unlock Modifiers</button><button class="admb" id="admModAll" type="button">Unlock All Modifiers</button></div>
+    <div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap"><button class="admb" id="admTokRam" type="button">White Token (Ram)</button><button class="admb" id="admTokFiesta" type="button">Green Token (Ford)</button><button class="admb" id="admTokAccord" type="button">Grey Token (Accord)</button><button class="admb" id="admTokJet" type="button">Red Token (Scout's Ship)</button><button class="admb" id="admTokCcx" type="button">Silver Token (CCX)</button><button class="admb" id="admTokR34" type="button">Blue Token (R34)</button><button class="admb" id="admTokZ280" type="button">Orange Token (280Z)</button><button class="admb" id="admTokRaptor" type="button">Orange Token (Raptor)</button><button class="admb" id="admCoin" type="button">Gold Coin ($8)</button><button class="admb" id="admModU" type="button">Unlock Modifiers</button><button class="admb" id="admModAll" type="button">Unlock All Modifiers</button></div>
     <div class="nb" style="font-size:12px;opacity:.7;margin-top:6px">Places it in the next open lane ahead of you. Close this panel and drive into it.</div></div>
   <button id="admClose" style="background:#e8edf7;color:#0b0f16;border:0;border-radius:999px;font:inherit;font-weight:600;padding:9px 24px;cursor:pointer">Close</button></div></div>
 <div id="fps"></div>
@@ -531,7 +536,7 @@
 <div id="mods"><div class="mbox"><h1>Modifiers</h1><div class="msub" id="modSub"></div><div id="modList"></div><div class="mbtns"><button id="modBack" type="button">Back</button><button id="modGo" type="button">Start run</button></div></div></div>
 <div id="loadout"><div class="card"><h1>Run Loadout</h1><p>Equip any power-ups you own. Each equipped item is consumed when the run starts.</p><div id="loadRows"></div><div id="loadoutBtns"><button id="loadCancel" type="button">Back</button><button id="loadStart" type="button">Start run</button></div><div class="how" style="text-align:center">Press E during a run to activate Nitrous Oxide or Ghost Chassis. They cannot be equipped together. Insurance and x2 Points activate automatically.</div><div class="how" id="modHint" style="text-align:center;color:#ffd76a"></div></div></div>
 <div id="powerHud"></div>
-<div id="garage"><div class="gp"><div id="gHead"><h2>Garage</h2><div id="gCount"></div></div><div id="gList"></div><div><button id="gBack" type="button">Back</button></div></div></div>
+<div id="garage"><div class="gp"><div id="gHead"><h2>Garage</h2><div id="gCount"></div></div><div id="gDiff"><div class="gdl">Race AI difficulty<small>free-drive circuit races</small></div><div class="gdb"><button type="button" data-d="easy">Easy</button><button type="button" data-d="normal">Normal</button><button type="button" data-d="hard">Hard</button></div><p id="gDiffT"></p></div><div id="gList"></div><div><button id="gBack" type="button">Back</button></div></div></div>
 <div id="pops"></div><div id="flash"></div>
 <div id="touch"><div><button data-k="l">◀</button><button data-k="r">▶</button></div><div><button data-k="b">BRAKE</button><button data-k="g">GAS</button></div></div>
 <div id="showroom"><div class="srTop"><button id="srBack" type="button">← Back</button><div class="srName"><b id="srName"></b><small>Drag to look around · scroll or pinch to zoom · get close to a part for info</small></div><div class="srNav"><button id="srPrev" type="button">‹</button><button id="srNext" type="button">›</button></div></div><div id="srHots"></div><div id="srInfo"><h3 id="srIT"></h3><p id="srIX"></p><button id="srIC" type="button">Close</button></div></div>
@@ -1663,6 +1668,13 @@ for(let i=0;i<4;i++){const t=makeTraffic(true);respawn(t,true);trafficCars.push(
    shifts left/right from row to row, so threading the gaps means real lane changes. */
 /* adaptive difficulty: DIFF goes 0 -> 1 over the first DIFF_MILES of a run (updated every frame from `miles`).
    Early on most rows are empty or a single car; by DIFF=1 every row is two cars + a gap and walls appear at full rate. */
+/* Race AI difficulty for the free-drive circuit races that are not part of the campaign (set in the summit garage).
+   k: rivals' pace against the old field. up / dn: rubber band. Rivals ahead of the pack gain up to `up` more power and grip when you lead
+   them by `rng` m or more, and ease off by `dn` when they lead you by that much. Easy is how the races always were: no band. */
+const FD_DIFFS={easy:{name:'Easy',k:1,up:0,dn:0,rng:110,rate:.02,info:'The classic field. Rivals drive their own race and never adapt to you.'},
+  normal:{name:'Normal',k:1.02,up:.08,dn:.05,rng:110,rate:.02,info:'A tad harder. Rivals are a little quicker and use a gentle rubber band: lead them and they claw back.'},
+  hard:{name:'Hard',k:1.05,up:.20,dn:.07,rng:95,rate:.03,info:'Challenging. Rivals chase hard once you pull ahead, so the lead never feels safe, but an average car can still win.'}};
+let fdDiff='easy'; try{ const v=localStorage.getItem('cgt_fddiff'); if(FD_DIFFS[v]) fdDiff=v; }catch(e){}
 let DIFF=0, brkAssist=0, adminDifficulty=1, adminInfiniteClock=false; const DIFF_MILES=4;
 var m3Calm=0, jagEv=0;   // jagEv: 1 while the XKR is selected (twice as many random events)   // 1 while the M3 is selected: no reckless drivers
 var aeroDens=0, chDens=0;   // chDens: challenge-only traffic boost (the Train in Vain challenge)   // 1 while the Aero is selected (var: layoutRow runs before CS exists)
@@ -1876,7 +1888,7 @@ const enzoRoot=new THREE.Group(); car.add(enzoRoot); const enzoWheels=[];
 const viperRoot=new THREE.Group(); car.add(viperRoot); const viperWheels=[];
 const zondaRoot=new THREE.Group(); car.add(zondaRoot); const zondaWheels=[];
 const daytonaRoot=new THREE.Group(); car.add(daytonaRoot); const daytonaWheels=[];
-const tjetRoot=new THREE.Group(); car.add(tjetRoot); const aeroRoot=new THREE.Group(); car.add(aeroRoot); const aeroWheels=[]; const chironRoot=new THREE.Group(); car.add(chironRoot); const chironWheels=[]; const m3Root=new THREE.Group(); car.add(m3Root); const m3Wheels=[]; const xkrRoot=new THREE.Group(); car.add(xkrRoot); const xkrWheels=[]; const f360Root=new THREE.Group(); car.add(f360Root); const f360Wheels=[]; const ccxRoot=new THREE.Group(); car.add(ccxRoot); const ccxWheels=[]; const r34Root=new THREE.Group(); car.add(r34Root); const r34Wheels=[]; const raptorRoot=new THREE.Group(); car.add(raptorRoot); const raptorWheels=[]; const jetRoot=new THREE.Group(); car.add(jetRoot);
+const tjetRoot=new THREE.Group(); car.add(tjetRoot); const aeroRoot=new THREE.Group(); car.add(aeroRoot); const aeroWheels=[]; const chironRoot=new THREE.Group(); car.add(chironRoot); const chironWheels=[]; const m3Root=new THREE.Group(); car.add(m3Root); const m3Wheels=[]; const xkrRoot=new THREE.Group(); car.add(xkrRoot); const xkrWheels=[]; const f360Root=new THREE.Group(); car.add(f360Root); const f360Wheels=[]; const ccxRoot=new THREE.Group(); car.add(ccxRoot); const ccxWheels=[]; const r34Root=new THREE.Group(); car.add(r34Root); const r34Wheels=[]; const z280Root=new THREE.Group(); car.add(z280Root); const z280Wheels=[]; const raptorRoot=new THREE.Group(); car.add(raptorRoot); const raptorWheels=[]; const jetRoot=new THREE.Group(); car.add(jetRoot);
 const chargerRoot=new THREE.Group(); car.add(chargerRoot); const chargerWheels=[]; const nsxRoot=new THREE.Group(); car.add(nsxRoot); const nsxWheels=[];
 const priusRoot=new THREE.Group(); car.add(priusRoot); const priusWheels=[];
 const dawnRoot=new THREE.Group(); car.add(dawnRoot); const dawnWheels=[];
@@ -1907,10 +1919,10 @@ const c5Root=new THREE.Group(); car.add(c5Root); const c5Wheels=[]; var c5Pod={t
   betaRoot.traverse(m=>{ m.castShadow=castsShadow(m); });
 })();
 const fiestaRoot=new THREE.Group(), accordRoot=new THREE.Group(), ramRoot=new THREE.Group(); [fiestaRoot,accordRoot,ramRoot].forEach(r=>car.add(r));   // unlockable traffic cars, built from the traffic GLBs
-const CARS=[{id:'raptor',name:'2013 Ford F-150 SVT Raptor R',desc:'The off-road truck. Dirt trails are home turf.',root:raptorRoot},{id:'ccx',name:'2006 Koenigsegg CCX',desc:'806 hp Swedish hypercar. Your score is in the hands of fate.',root:ccxRoot},{id:'r34',name:'1999 Nissan Skyline GT-R (R34)',desc:'Godzilla. A crash costs a lot of clock, but never any points.',root:r34Root},{id:'f360',name:'1999 Ferrari 360 Modena',desc:'Mid-engine V8 berlinetta. Deal yourself the next event.',root:f360Root},{id:'xkr',name:'2009 Jaguar XKR',desc:'Supercharged British grand tourer. Things happen around it.',root:xkrRoot},{id:'m3',name:'1988 BMW M3 Evolution II',desc:'DTM homologation special. Keeps traffic honest.',root:m3Root},{id:'chiron',name:'Bugatti Chiron',desc:'1,479 hp. Keep it above 250.',root:chironRoot},{id:'aero',name:'SSC Ultimate Aero',desc:'Once the fastest production car on Earth.',root:aeroRoot},{id:'daytona',name:'Shelby Cobra Daytona',desc:'Le Mans-winning 1965 coupe in racing blue.',root:daytonaRoot},{id:'zonda',name:'Pagani Zonda R',desc:'Track-only V12 in bare carbon fibre.',root:zondaRoot},{id:'gt',name:'Porsche Carrera GT',desc:'The Star of this show.',root:gtRoot},{id:'beta',name:'Beta Car',desc:'Old traffic cars from testing builds!',root:betaRoot},{id:'enzo',name:'Ferrari Enzo',desc:'The V12 Red Baron!',root:enzoRoot},{id:'viper',name:'2013 SRT Viper GTS',desc:'American V10 muscle, venom included.',root:viperRoot},{id:'nsx',name:'2017 Acura NSX',desc:'Hybrid supercar. Pays you in gold.',root:nsxRoot},{id:'charger',name:'2013 Dodge Charger SRT8',desc:'Four doors. Zero apologies.',root:chargerRoot},{id:'fiesta',name:'Ford Fiesta Mk1',desc:'The 1976 supermini from the road, now behind the wheel.',root:fiestaRoot},{id:'accord',name:'Honda Accord',desc:'1996 family sedan. Dependable, and never a crash with its own.',root:accordRoot},{id:'jet',name:"Scout's Ship",desc:'Why is this even flying so low? Originally from roblox game Star Blox',root:jetRoot},{id:'tjet',name:"Toucs' Ship",desc:'A larger, bluer, much faster version of Scout\'s ship.',root:tjetRoot},{id:'c5',name:'2001 Chevrolet Corvette C5',desc:'America\'s sports car, with pop-up headlights. Pick your own soundtrack.',root:c5Root},{id:'ram',name:'Dodge Ram Rumble Bee',desc:'First-gen Ram with a Viper V10 shoved under the hood.',root:ramRoot},{id:'prius',name:'2012 Toyota Prius',desc:'Hypermiling hero. Cheap, calm and always prepared.',root:priusRoot},{id:'dawn',name:'2016 Rolls-Royce Dawn',desc:'Whispers past traffic. Pays double. Makes it rain.',root:dawnRoot},{id:'fulvia',name:'1971 Lancia Fulvia Rallye',desc:'Racing-red rally legend. Never loses grip in the rain.',root:fulviaRoot},{id:'l037',name:'1982 Lancia 037 Stradale',desc:'Mid-engined Group B homologation special. Sometimes the clock forgives a crash.',root:l037Root}];
+const CARS=[{id:'raptor',name:'2013 Ford F-150 SVT Raptor R',desc:'The off-road truck. Dirt trails are home turf.',root:raptorRoot},{id:'ccx',name:'2006 Koenigsegg CCX',desc:'806 hp Swedish hypercar. Your score is in the hands of fate.',root:ccxRoot},{id:'r34',name:'1999 Nissan Skyline GT-R (R34)',desc:'Godzilla. A crash costs a lot of clock, but never any points.',root:r34Root},{id:'z280',name:'1977 Datsun 280Z',desc:'A lucky classic. Every run rolls its own cash multiplier.',root:z280Root},{id:'f360',name:'1999 Ferrari 360 Modena',desc:'Mid-engine V8 berlinetta. Deal yourself the next event.',root:f360Root},{id:'xkr',name:'2009 Jaguar XKR',desc:'Supercharged British grand tourer. Things happen around it.',root:xkrRoot},{id:'m3',name:'1988 BMW M3 Evolution II',desc:'DTM homologation special. Keeps traffic honest.',root:m3Root},{id:'chiron',name:'Bugatti Chiron',desc:'1,479 hp. Keep it above 250.',root:chironRoot},{id:'aero',name:'SSC Ultimate Aero',desc:'Once the fastest production car on Earth.',root:aeroRoot},{id:'daytona',name:'Shelby Cobra Daytona',desc:'Le Mans-winning 1965 coupe in racing blue.',root:daytonaRoot},{id:'zonda',name:'Pagani Zonda R',desc:'Track-only V12 in bare carbon fibre.',root:zondaRoot},{id:'gt',name:'Porsche Carrera GT',desc:'The Star of this show.',root:gtRoot},{id:'beta',name:'Beta Car',desc:'Old traffic cars from testing builds!',root:betaRoot},{id:'enzo',name:'Ferrari Enzo',desc:'The V12 Red Baron!',root:enzoRoot},{id:'viper',name:'2013 SRT Viper GTS',desc:'American V10 muscle, venom included.',root:viperRoot},{id:'nsx',name:'2017 Acura NSX',desc:'Hybrid supercar. Pays you in gold.',root:nsxRoot},{id:'charger',name:'2013 Dodge Charger SRT8',desc:'Four doors. Zero apologies.',root:chargerRoot},{id:'fiesta',name:'Ford Fiesta Mk1',desc:'The 1976 supermini from the road, now behind the wheel.',root:fiestaRoot},{id:'accord',name:'Honda Accord',desc:'1996 family sedan. Dependable, and never a crash with its own.',root:accordRoot},{id:'jet',name:"Scout's Ship",desc:'Why is this even flying so low? Originally from roblox game Star Blox',root:jetRoot},{id:'tjet',name:"Toucs' Ship",desc:'A larger, bluer, much faster version of Scout\'s ship.',root:tjetRoot},{id:'c5',name:'2001 Chevrolet Corvette C5',desc:'America\'s sports car, with pop-up headlights. Pick your own soundtrack.',root:c5Root},{id:'ram',name:'Dodge Ram Rumble Bee',desc:'First-gen Ram with a Viper V10 shoved under the hood.',root:ramRoot},{id:'prius',name:'2012 Toyota Prius',desc:'Hypermiling hero. Cheap, calm and always prepared.',root:priusRoot},{id:'dawn',name:'2016 Rolls-Royce Dawn',desc:'Whispers past traffic. Pays double. Makes it rain.',root:dawnRoot},{id:'fulvia',name:'1971 Lancia Fulvia Rallye',desc:'Racing-red rally legend. Never loses grip in the rain.',root:fulviaRoot},{id:'l037',name:'1982 Lancia 037 Stradale',desc:'Mid-engined Group B homologation special. Sometimes the clock forgives a crash.',root:l037Root}];
 let CS={owned:['gt'],sel:'gt'};      // owned: car ids (the Carrera GT is always owned; the Beta Car is bought on the Black Market)
 try{ const j=JSON.parse(localStorage.getItem('cgt_cars','cgt_ch')||'null');
-  if(j&&Array.isArray(j.owned)){ CS.owned=['gt',...j.owned.filter(x=>x==='beta'||x==='enzo'||x==='viper'||x==='nsx'||x==='charger'||x==='zonda'||x==='daytona'||x==='aero'||x==='chiron'||x==='m3'||x==='xkr'||x==='f360'||x==='ccx'||x==='r34'||x==='raptor'||x==='fiesta'||x==='accord'||x==='ram'||x==='jet'||x==='tjet'||x==='prius'||x==='dawn'||x==='fulvia'||x==='l037'||x==='c5')]; if(CS.owned.includes(j.sel)) CS.sel=j.sel; } }catch(e){}
+  if(j&&Array.isArray(j.owned)){ CS.owned=['gt',...j.owned.filter(x=>x==='beta'||x==='enzo'||x==='viper'||x==='nsx'||x==='charger'||x==='zonda'||x==='daytona'||x==='aero'||x==='chiron'||x==='m3'||x==='xkr'||x==='f360'||x==='ccx'||x==='r34'||x==='z280'||x==='raptor'||x==='fiesta'||x==='accord'||x==='ram'||x==='jet'||x==='tjet'||x==='prius'||x==='dawn'||x==='fulvia'||x==='l037'||x==='c5')]; if(CS.owned.includes(j.sel)) CS.sel=j.sel; } }catch(e){}
 // Independent handling/performance profiles. The Carrera GT profile remains the original simulation.
 const CAR_STATS={
   gt:{topSpeedMph:205,zeroTo60:3.9,points:true,leaderboard:true},
@@ -1931,6 +1943,7 @@ const CAR_STATS={
   f360:{topSpeedMph:183,zeroTo60:4.4,points:true,leaderboard:true},
   ccx:{topSpeedMph:247,zeroTo60:3.1,points:true,leaderboard:true},
   raptor:{topSpeedMph:107,zeroTo60:5.6,points:true,leaderboard:true},
+  z280:{topSpeedMph:127,zeroTo60:8,points:true,leaderboard:true},
   r34:{topSpeedMph:162,zeroTo60:4.7,points:true,leaderboard:true},
   xkr:{topSpeedMph:175,zeroTo60:4.6,points:true,leaderboard:true},
   m3:{topSpeedMph:154,zeroTo60:6.3,points:true,leaderboard:true},
@@ -3074,6 +3087,18 @@ function syncR34Paint(){ const james=isJames();
     if(james) jamesWave(m,base,JAMES_INV); else { m.onBeforeCompile=base; m.customProgramCacheKey=()=>'r34'; m.needsUpdate=true; } }
   r34Root.traverse(o=>{ if(o.isMesh) o.onBeforeRender=()=>JAMES_INV.value.copy(r34Root.matrixWorld).invert(); });
   CAR_STATS.r34=Object.assign(CAR_STATS.r34,james?{topSpeedMph:196,zeroTo60:3.4}:{topSpeedMph:162,zeroTo60:4.7}); }
+/* 1977 Datsun 280Z (datsun280.glb): separate wheel nodes; the file's glow meshes (Material.007, the long headlight beams) are dropped */
+const Z280_LAMP=mkLamp(0,[0,0,0],[1,1,1],[0,0,0],[1,1,1]); Z280_LAMP.tri.value=1;
+const z280Patch=makePaintPatch(Z280_LAMP), z280PaintMats=[];
+function syncZ280Paint(){ for(const m of z280PaintMats){ const base=m._obc||(m._obc=m.onBeforeCompile); m.copy(M.paint); m.map=null; m.normalMap=null; m.clearcoatNormalMap=null; m.onBeforeCompile=base; m.needsUpdate=true; } }
+lazyCar('z280','datsun280.glb',gltf=>{
+  gcLoad(gltf,{tag:'Z280',root:z280Root,wheels:z280Wheels,paintMats:z280PaintMats,patch:z280Patch,sync:syncZ280Paint,wb:2.305,len:4.4,
+    rotY:sc=>{ const f=new THREE.Vector3(), b=new THREE.Vector3(); sc.traverse(o=>{ if(!o.isMesh||!/tyres/.test(o.name)) return; (/WheelF/.test(o.name)?f:b).add(new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).multiplyScalar(.5)); }); return -Math.atan2(f.x-b.x,f.z-b.z); },
+    kind:o=>{ const mn=o.userData.mn||'', n=o.name;
+      if(mn==='Material.007') return 'interior'; if(/caliper/.test(n)) return 'caliper'; if(/^Wheel.*tyres/.test(n)) return 'tire'; if(/^Wheel.*rim/.test(n)) return 'rim';
+      if(mn==='Material.001') return 'paint'; if(/glass/i.test(mn)) return 'window'; return ''; },
+    lamp:bb=>({hx:.6,hy:.66,hz:bb.max.z-.25,tx:.55,ty:.72,tz:bb.min.z+.1})});
+},undefined,err=>console.error('Could not load Datsun 280Z model',err));
 lazyCar('r34','nissan_skyline_r34_gt-r.glb',gltf=>{
   gcLoad(gltf,{tag:'R34',root:r34Root,wheels:r34Wheels,paintMats:r34PaintMats,patch:r34Patch,sync:syncR34Paint,wb:2.665,len:4.6,split:true,
     kind:o=>{ const mn=o.userData.mn||'';
@@ -3499,7 +3524,7 @@ var TC={on:false,park:false,fovNow:34,fade:0};
 let tStreak=0, weave=0, lastGap=-1, wasOff=false, nextBonus=100000, runT=0, bHeat=0, lastBT=-999, shopOpen=false, bmOpen=false, paintView=false, pvA=.6, titleOn=true, exZone=false, exitCash=0, camFrom=null;
 var MP={on:false,mode:'',link:false};   // multiplayer state (filled in by the multiplayer block near the end of the script)
 let state='menu', score=0, miles=0, mult=1, clean=0, timeLeft=180, soundAsked=false;
-const CAR_BONUS={raptor:'Baja Spec · Perfect Control and x1.5 Points on Dirt Trails',ccx:'Fortune · Random Score Multiplier Each Run, 0.5x (Unlucky) to 3x (Lucky)',r34:'Heavy Toll · A Crash Costs Triple Time (60 s) But No Score',f360:'Wildcard · Choose Your Next Event From 3 Random Cards',xkr:'Increased Events · Twice as Many Random Events',nsx:'Gold Coins ($35) Can Be Found on the Road',m3:'No Reckless Drivers · Close Passes Add +0.75 s',chiron:'x10 Score While Above 250 MPH',dawn:'x2 Cash-Out Money · x2 Rain Chance',c5:'Radio Pick · Choose Your Starting Music Track for Every Run (in the Garage)',l037:'1 in 5 Chance to Skip the Time Penalty on a Crash (Score Is Still Lost)',fulvia:'Perfect Traction in Rain · Slight Speed Boost in Sun · x1.5 Time Bonuses',prius:'Free Power-Up Every Run: Nitrous or Insurance (your choice) · +15 s Starting Time · x1.5 Time Bonuses',jet:'Flies Above Traffic · No Exit · Unranked · Red Token Reward',fiesta:'Immune to Crashes With Other Fiestas',accord:'Immune to Crashes With Other Accords',ram:'Immune to Crashes With Other Rams',aero:'Reduced Traffic Density',daytona:'1 in 10 Chance to Double Each Time Bonus',zonda:'Exits Every 5 Miles Instead of 10',gt:'No Bonus, Starter Car',enzo:'Less Score Lost in Crashes',viper:'2 Uses of Single-Use Power-Ups',charger:'+30 Seconds Starting Time & Only −10 s per Crash'};
+const CAR_BONUS={raptor:'Baja Spec · Perfect Control and x1.5 Points on Dirt Trails',ccx:'Fortune · Random Score Multiplier Each Run, 0.5x (Unlucky) to 3x (Lucky)',z280:'Fair Deal · Random Cash Multiplier Each Run, x0.55 to x1.55',r34:'Heavy Toll · A Crash Costs Triple Time (60 s) But No Score',f360:'Wildcard · Choose Your Next Event From 3 Random Cards',xkr:'Increased Events · Twice as Many Random Events',nsx:'Gold Coins ($35) Can Be Found on the Road',m3:'No Reckless Drivers · Close Passes Add +0.75 s',chiron:'x10 Score While Above 250 MPH',dawn:'x2 Cash-Out Money · x2 Rain Chance',c5:'Radio Pick · Choose Your Starting Music Track for Every Run (in the Garage)',l037:'1 in 5 Chance to Skip the Time Penalty on a Crash (Score Is Still Lost)',fulvia:'Perfect Traction in Rain · Slight Speed Boost in Sun · x1.5 Time Bonuses',prius:'Free Power-Up Every Run: Nitrous or Insurance (your choice) · +15 s Starting Time · x1.5 Time Bonuses',jet:'Flies Above Traffic · No Exit · Unranked · Red Token Reward',fiesta:'Immune to Crashes With Other Fiestas',accord:'Immune to Crashes With Other Accords',ram:'Immune to Crashes With Other Rams',aero:'Reduced Traffic Density',daytona:'1 in 10 Chance to Double Each Time Bonus',zonda:'Exits Every 5 Miles Instead of 10',gt:'No Bonus, Starter Car',enzo:'Less Score Lost in Crashes',viper:'2 Uses of Single-Use Power-Ups',charger:'+30 Seconds Starting Time & Only −10 s per Crash'};
 const puMax=()=>CS.sel==='viper'?2:1, puLeft=u=>puMax()>1?' ('+(puMax()-u)+' LEFT)':'';
 const startBonus=()=>CH.active?0:CS.sel==='charger'?30:CS.sel==='prius'?15:0, crashKeep=()=>(CS.sel==='enzo'?.6:1)*(modHas('brittle')?2:1)*(modHas('costly')?3:1)*(modHas('stakes')?1000:1), crashTime=()=>(modHas('brittle')?2:1)*(modHas('timemoney')?3:1)*(CH.active?(CH.def.pen||10)*(CS.sel==='r34'?3:1):CS.sel==='charger'?10:CS.sel==='r34'?60:20);   // seconds lost per crash (Charger: half)
 var chironX10=false;
@@ -3545,7 +3570,9 @@ renderHS();
 const CASH_ON_TIMEOUT=false, centsFor=sc=>Math.floor(sc/200)*(CS.sel==='dawn'?2:1), money=c=>'$'+(c/100).toFixed(2);
 let wallet=0; try{ wallet=Math.max(0,Math.floor(+localStorage.getItem('cgt_cash')||0)); }catch(e){}
 function renderWallet(){ if(typeof powerView!=='undefined'&&powerView&&document.getElementById('powerWallet')) renderPowerups(); { const e=document.getElementById('tWal'); if(e) e.textContent=money(wallet); } $('walV').textContent=money(wallet); $('wal2').textContent='Wallet '+money(wallet); { const e=document.getElementById('wal3'); if(e) e.textContent='Wallet '+money(wallet); } if(bmOpen) renderBM(); }
-function addCash(c){ wallet+=c; try{store.set('cgt_cash',String(wallet))}catch(e){} renderWallet(); }
+var zMult=1;
+function rollZ(){ zMult=Math.round((.55+Math.random())*100)/100; if(CS.sel!=='z280') return; const t='CASH x'+zMult.toFixed(2); setTimeout(()=>{ try{ if(FD.on) fdMsg('280Z · '+t,2.5); else if(state==='run') popup(t+' THIS RUN',zMult>=1?'good':'bad'); }catch(e){} },900); }
+function addCash(c){ if(CS.sel==='z280'&&c>0) c=Math.round(c*zMult); wallet+=c; try{store.set('cgt_cash',String(wallet))}catch(e){} renderWallet(); return c; }
 function setShop(on){ const ret=!on&&shopOpen&&window.__fdBack; if(ret) setTimeout(fdEnter,0); shopOpen=on; if(!on){ leavePaint(); if(bmOpen) setBM(false); } $('shop').classList.toggle('show',on); if(on){ /* Open the shop landing view; submenus appear only after their tab is clicked. */ if(paintView) leavePaint(); setPowerView(false); setCarsView(false); $('paintPanel').style.display='none'; $('powerPanel').style.display='none'; $('carsPanel').style.display='none'; renderPowerups(); } renderWallet(); syncMenuMusic(); }
 // Power-ups are purchased individually and consumed at run start when equipped.
 const POWERUPS=[
@@ -3562,7 +3589,7 @@ function savePU(){try{store.set('cgt_powerups',JSON.stringify(PU));}catch(e){}}
 let priusFree='nitrous'; try{ if(localStorage.getItem('cgt_prius_free')==='insurance') priusFree='insurance'; }catch(e){}   // Prius bonus: which free power-up to take each run
 let powerView=false,loadoutOpen=false,runPU={insurance:false,nitrous:false,double:false,ghost:false,rocket:false},insuranceSpent=0,nitrousLeft=0,nitrousUsed=0,ghostLeft=0,ghostUsed=0,rocketCooldown=0,rocketMesh=null,rocketExplosion=null;
 function ghostVisual(active){
-  const root=CS.sel==='c5'?c5Root:CS.sel==='raptor'?raptorRoot:CS.sel==='ccx'?ccxRoot:CS.sel==='r34'?r34Root:CS.sel==='f360'?f360Root:CS.sel==='xkr'?xkrRoot:CS.sel==='m3'?m3Root:CS.sel==='chiron'?chironRoot:CS.sel==='dawn'?dawnRoot:CS.sel==='fulvia'?fulviaRoot:CS.sel==='l037'?l037Root:CS.sel==='prius'?priusRoot:CS.sel==='aero'?aeroRoot:CS.sel==='daytona'?daytonaRoot:CS.sel==='zonda'?zondaRoot:CS.sel==='beta'?betaRoot:CS.sel==='enzo'?enzoRoot:CS.sel==='viper'?viperRoot:CS.sel==='nsx'?nsxRoot:CS.sel==='charger'?chargerRoot:CS.sel==='fiesta'?fiestaRoot:CS.sel==='accord'?accordRoot:CS.sel==='ram'?ramRoot:CS.sel==='jet'?jetRoot:gtRoot;
+  const root=CS.sel==='c5'?c5Root:CS.sel==='raptor'?raptorRoot:CS.sel==='ccx'?ccxRoot:CS.sel==='r34'?r34Root:CS.sel==='z280'?z280Root:CS.sel==='f360'?f360Root:CS.sel==='xkr'?xkrRoot:CS.sel==='m3'?m3Root:CS.sel==='chiron'?chironRoot:CS.sel==='dawn'?dawnRoot:CS.sel==='fulvia'?fulviaRoot:CS.sel==='l037'?l037Root:CS.sel==='prius'?priusRoot:CS.sel==='aero'?aeroRoot:CS.sel==='daytona'?daytonaRoot:CS.sel==='zonda'?zondaRoot:CS.sel==='beta'?betaRoot:CS.sel==='enzo'?enzoRoot:CS.sel==='viper'?viperRoot:CS.sel==='nsx'?nsxRoot:CS.sel==='charger'?chargerRoot:CS.sel==='fiesta'?fiestaRoot:CS.sel==='accord'?accordRoot:CS.sel==='ram'?ramRoot:CS.sel==='jet'?jetRoot:gtRoot;
   root.traverse(o=>{ if(!o.isMesh)return;
     if(active){ if(!o.userData._ghostOriginal){ o.userData._ghostOriginal=o.material; const cloneMat=m=>{const c=m.clone();c.transparent=true;c.opacity=Math.min(c.opacity===undefined?1:c.opacity,.32);c.depthWrite=false;return c;}; o.material=Array.isArray(o.material)?o.material.map(cloneMat):cloneMat(o.material); } }
     else if(o.userData._ghostOriginal){ if(Array.isArray(o.material))o.material.forEach(m=>m.dispose&&m.dispose());else if(o.material.dispose)o.material.dispose();o.material=o.userData._ghostOriginal;delete o.userData._ghostOriginal; }
@@ -3647,7 +3674,7 @@ let garageOpen=false;
 function renderGarage(){
   const own=CARS.filter(c=>CS.owned.includes(c.id));
   $('gCount').textContent=own.length+(own.length===1?' car':' cars');
-  $('gList').innerHTML=own.map(c=>{ const spec=c.id==='raptor'?'107 MPH · ~5.6 s 0–60 · 411 hp 6.2L V8 · perfect grip and x1.5 points on dirt trails':c.id==='ccx'?'247 MPH · ~3.1 s 0–60 · 806 hp 4.7L supercharged V8 · random score multiplier 0.5x–3x each run':c.id==='r34'?'162 MPH · ~4.7 s 0–60 · 2.6L twin-turbo I6 · crashes cost triple time but no score':c.id==='f360'?'183 MPH · ~4.4 s 0–60 · 395 hp 3.6L V8 · pick your next event from 3 cards':c.id==='xkr'?'175 MPH · ~4.6 s 0–60 · 510 hp supercharged V8 · twice as many events':c.id==='m3'?'154 MPH · ~6.3 s 0–60 · 235 hp 2.5L I4 · no reckless drivers · close passes +0.75 s':c.id==='chiron'?'261 MPH · ~2.4 s 0–60 · 1,479 hp quad-turbo W16 · x10 score above 250 mph':c.id==='dawn'?'155 MPH · ~4.9 s 0–60 · 563 hp twin-turbo V12 · x2 cash-out · x2 rain chance':c.id==='c5'?'172 MPH · ~4.8 s 0–60 · 345 hp 5.7L LS1 V8 · pop-up headlights · choose your starting track in the Garage':c.id==='l037'?'134 MPH · ~6.8 s 0–60 · 205 hp supercharged I4 · 20% chance to skip the crash time penalty':c.id==='fulvia'?'109 MPH · ~9.3 s 0–60 · 115 hp V4 · no traction loss in rain · speed boost in sun · x1.5 time bonuses':c.id==='prius'?'112 MPH · ~10.0 s 0–60 · 134 hp hybrid · free power-up each run':c.id==='fiesta'?'120 MPH · ~8.0 s 0–60 · immune to Fiesta traffic':c.id==='accord'?'145 MPH · ~6.5 s 0–60 · immune to Accord traffic':c.id==='ram'?'165 MPH · ~4.8 s 0–60 · V10 · immune to Ram traffic':c.id==='beta'?'310 MPH · ~1 s 0–60 · impact immunity · UNRANKED':c.id==='enzo'?'217 MPH · ~3.3 s 0–60 · 650 hp V12':c.id==='tjet'?'1,600 MPH · ~0.5 s 0–60 · flies over traffic · UNRANKED':c.id==='jet'?'800 MPH · ~0.5 s 0–60 · flies over traffic · UNRANKED':c.id==='aero'?'257 MPH · ~2.8 s 0–60 · 1,046 hp twin-turbo V8':c.id==='daytona'?'198 MPH · ~4.0 s 0–60 · 385 hp V8':c.id==='zonda'?'233 MPH · ~2.7 s 0–60 · 749 hp V12':c.id==='viper'?'206 MPH · ~3.5 s 0–60 · 640 hp V10':c.id==='nsx'?'191 MPH · ~2.9 s 0–60 · 573 hp hybrid V6':c.id==='charger'?'175 MPH · ~4.4 s 0–60 · 470 hp HEMI V8':'205 MPH · ~3.9 s 0–60 · standard scoring'; return '<button type="button" class="gcar'+(CS.sel===c.id&&!(c.id==='r34'&&JM.sel)&&!(c.id==='raptor'&&JM.selH)&&!(c.id==='ccx'&&JM.selM)?' eq':'')+'" data-id="'+c.id+'"><span class="gn">'+c.name+'</span><span class="gd">'+c.desc+'<br><small>'+spec+'</small></span><span class="gb">'+(CAR_BONUS[c.id]||'')+'</span><span class="gs">'+(CS.sel===c.id&&!(c.id==='r34'&&JM.sel)&&!(c.id==='ccx'&&JM.selM)?'Selected':'Select')+'</span></button>'; }).join('');
+  $('gList').innerHTML=own.map(c=>{ const spec=c.id==='raptor'?'107 MPH · ~5.6 s 0–60 · 411 hp 6.2L V8 · perfect grip and x1.5 points on dirt trails':c.id==='ccx'?'247 MPH · ~3.1 s 0–60 · 806 hp 4.7L supercharged V8 · random score multiplier 0.5x–3x each run':c.id==='z280'?'127 MPH · ~8 s 0–60 · 2.8L fuel-injected I6 · random cash multiplier x0.55–x1.55 each run':c.id==='r34'?'162 MPH · ~4.7 s 0–60 · 2.6L twin-turbo I6 · crashes cost triple time but no score':c.id==='f360'?'183 MPH · ~4.4 s 0–60 · 395 hp 3.6L V8 · pick your next event from 3 cards':c.id==='xkr'?'175 MPH · ~4.6 s 0–60 · 510 hp supercharged V8 · twice as many events':c.id==='m3'?'154 MPH · ~6.3 s 0–60 · 235 hp 2.5L I4 · no reckless drivers · close passes +0.75 s':c.id==='chiron'?'261 MPH · ~2.4 s 0–60 · 1,479 hp quad-turbo W16 · x10 score above 250 mph':c.id==='dawn'?'155 MPH · ~4.9 s 0–60 · 563 hp twin-turbo V12 · x2 cash-out · x2 rain chance':c.id==='c5'?'172 MPH · ~4.8 s 0–60 · 345 hp 5.7L LS1 V8 · pop-up headlights · choose your starting track in the Garage':c.id==='l037'?'134 MPH · ~6.8 s 0–60 · 205 hp supercharged I4 · 20% chance to skip the crash time penalty':c.id==='fulvia'?'109 MPH · ~9.3 s 0–60 · 115 hp V4 · no traction loss in rain · speed boost in sun · x1.5 time bonuses':c.id==='prius'?'112 MPH · ~10.0 s 0–60 · 134 hp hybrid · free power-up each run':c.id==='fiesta'?'120 MPH · ~8.0 s 0–60 · immune to Fiesta traffic':c.id==='accord'?'145 MPH · ~6.5 s 0–60 · immune to Accord traffic':c.id==='ram'?'165 MPH · ~4.8 s 0–60 · V10 · immune to Ram traffic':c.id==='beta'?'310 MPH · ~1 s 0–60 · impact immunity · UNRANKED':c.id==='enzo'?'217 MPH · ~3.3 s 0–60 · 650 hp V12':c.id==='tjet'?'1,600 MPH · ~0.5 s 0–60 · flies over traffic · UNRANKED':c.id==='jet'?'800 MPH · ~0.5 s 0–60 · flies over traffic · UNRANKED':c.id==='aero'?'257 MPH · ~2.8 s 0–60 · 1,046 hp twin-turbo V8':c.id==='daytona'?'198 MPH · ~4.0 s 0–60 · 385 hp V8':c.id==='zonda'?'233 MPH · ~2.7 s 0–60 · 749 hp V12':c.id==='viper'?'206 MPH · ~3.5 s 0–60 · 640 hp V10':c.id==='nsx'?'191 MPH · ~2.9 s 0–60 · 573 hp hybrid V6':c.id==='charger'?'175 MPH · ~4.4 s 0–60 · 470 hp HEMI V8':'205 MPH · ~3.9 s 0–60 · standard scoring'; return '<button type="button" class="gcar'+(CS.sel===c.id&&!(c.id==='r34'&&JM.sel)&&!(c.id==='raptor'&&JM.selH)&&!(c.id==='ccx'&&JM.selM)?' eq':'')+'" data-id="'+c.id+'"><span class="gn">'+c.name+'</span><span class="gd">'+c.desc+'<br><small>'+spec+'</small></span><span class="gb">'+(CAR_BONUS[c.id]||'')+'</span><span class="gs">'+(CS.sel===c.id&&!(c.id==='r34'&&JM.sel)&&!(c.id==='ccx'&&JM.selM)?'Selected':'Select')+'</span></button>'; }).join('');
   c5TrackUI();
   if(JM.harv) $('gList').insertAdjacentHTML('beforeend','<button type="button" class="gcar'+(isHarv()?' eq':'')+'" data-id="harv" style="background:linear-gradient(#26262c,#0b0b0e 62%,#8a1010);color:#fff;border-radius:10px;padding:10px;text-align:left"><b>'+(isHarv()?'✓ ':'')+'Harv\u2019s Ford F-150 Raptor</b><br><small>Black with jagged red decals · tuned for free drive</small></button>');
   if(JM.madd) $('gList').insertAdjacentHTML('beforeend','<button type="button" class="gcar'+(isMaddie()?' eq':'')+'" data-id="mccx" style="background:linear-gradient(#4a0a18,#2a0410 60%,#5b1f8f);color:#fff;border-radius:10px;padding:10px;text-align:left"><b>'+(isMaddie()?'✓ ':'')+'Maddie\u2019s Koenigsegg CCX</b><br><small>Dark red with purple highlights · 278 MPH · 2.6 s 0–60 · more grip</small></button>');
@@ -3663,8 +3690,10 @@ function c5TrackUI(){   /* Corvette bonus: choose which song starts each run */
 document.addEventListener('change',e=>{ if(e.target&&e.target.id==='c5Sel'){ try{ localStorage.setItem('cgt_c5_track',e.target.value); }catch(err){} } });
 function setGarage(on){
   if(on===garageOpen) return; if(!on&&window.__fdBack) setTimeout(fdEnter,0); garageOpen=on; shopOpen=on; paintView=on;
-  document.body.classList.toggle('pv',on); $('garage').classList.toggle('show',on); if(on) renderGarage();
+  document.body.classList.toggle('pv',on); $('garage').classList.toggle('show',on); if(on){ renderGarage(); fdDiffSync(); }
 }
+function fdDiffSync(){ document.querySelectorAll('#gDiff .gdb button').forEach(b=>b.classList.toggle('on',b.dataset.d===fdDiff)); const t=$('gDiffT'); if(t) t.textContent=FD_DIFFS[fdDiff].info; }
+$('gDiff').addEventListener('click',e=>{ const b=e.target.closest('button[data-d]'); if(!b||!FD_DIFFS[b.dataset.d]) return; fdDiff=b.dataset.d; store.set('cgt_fddiff',fdDiff); fdDiffSync(); });
 $('gList').addEventListener('click',e=>{ const b=e.target.closest('.gcar'); if(!b||!CS.owned.includes(b.dataset.id)) return; CS.sel=b.dataset.id; saveCars(); applyCar(); renderGarage(); });
 $('gList').addEventListener('click',e=>{ const b=e.target.closest('.gcar'); if(!b) return; const james=b.dataset.id==='jr34', harv=b.dataset.id==='harv', madd=b.dataset.id==='mccx'; if(!james&&!harv&&!madd&&!CS.owned.includes(b.dataset.id)) return;
   JM.sel=james; JM.selH=harv; JM.selM=madd; if(james) CS.sel='r34'; if(harv) CS.sel='raptor'; if(madd) CS.sel='ccx'; JM.booted=true; saveJames(); saveCars(); applyCar(); syncRaptorPaint(); syncCcxPaint(); renderGarage(); });
@@ -3703,6 +3732,7 @@ function stockDef(){ const b={id:'stock',grp:'special',price:0};
   if(CS.sel==='enzo') return Object.assign(b,{name:'Factory Default (Rosso Corsa)',c:'#c1121f',fin:'gloss'});
   if(CS.sel==='raptor') return Object.assign(b,{name:'Factory Default (Race Red)',c:'#8a0d14',fin:'gloss'});
   if(CS.sel==='ccx') return Object.assign(b,{name:'Factory Default (Koenigsegg Silver)',c:'#c3c7cc',fin:'metal'});
+  if(CS.sel==='z280') return Object.assign(b,{name:'Factory Default (Sunset Orange)',c:'#c8581a',fin:'metal'});
   if(CS.sel==='r34') return Object.assign(b,{name:'Factory Default (Bayside Blue)',c:'#0c3aa0',fin:'pearl'});
   if(CS.sel==='f360') return Object.assign(b,{name:'Factory Default (Blu Tour de France)',c:'#2347a6',fin:'metal'});
   if(CS.sel==='xkr') return Object.assign(b,{name:'Factory Default (Azure Blue)',c:'#1c8fe0',fin:'gloss'});
@@ -3734,7 +3764,7 @@ function applyPaint(d){ const f=FIN[d.fin]||FIN.gloss, m=M.paint;
   const dual=d.id==='dualpaint', f2=dual?(FIN[d.fin2]||FIN.metal):f;
   PAINT_U.dualOn.value=dual?1:0; PAINT_U.dualColor.value.set(dual?d.c2:'#000000'); PAINT_U.dualRough.value=f2.r; PAINT_U.dualMetal.value=f2.m; PAINT_U.dualCC.value=Q.coat?f2.cc:0; PAINT_U.dualCCR.value=f2.ccr;
   if(dual&&m.clearcoat===0&&PAINT_U.dualCC.value>0) m.clearcoat=.001;   // keep the clearcoat code path compiled so the other side can use it
-  m.onBeforeCompile=paintPatchCarrera; m.customProgramCacheKey=PAINT_KEY; m.needsUpdate=true; syncEnzoPaint(); syncZondaPaint(); syncCobraPaint(); syncAeroPaint(); syncChironPaint(); syncM3Paint(); syncXkrPaint(); syncF360Paint(); syncCcxPaint(); syncR34Paint(); syncRaptorPaint(); syncC5Paint(); syncFulviaPaint(d); }   // [fix] the Raptor was never re-synced here, so it kept its first colour whatever you picked
+  m.onBeforeCompile=paintPatchCarrera; m.customProgramCacheKey=PAINT_KEY; m.needsUpdate=true; syncEnzoPaint(); syncZondaPaint(); syncCobraPaint(); syncAeroPaint(); syncChironPaint(); syncM3Paint(); syncXkrPaint(); syncF360Paint(); syncCcxPaint(); syncR34Paint(); syncZ280Paint(); syncRaptorPaint(); syncC5Paint(); syncFulviaPaint(d); }   // [fix] the Raptor was never re-synced here, so it kept its first colour whatever you picked
 const dotCss=d=>d.fin==='carbon'?'repeating-linear-gradient(45deg,#1b1d21 0 3px,#33363c 3px 6px)':d.id==='scoutpaint'?"repeating-linear-gradient(45deg,rgba(40,110,35,.25) 0 4px,transparent 4px 8px),#398b35":d.fin==='chrome'?'linear-gradient(135deg,#fff,#8f97a4 45%,#f6f8fb)':'radial-gradient(circle at 30% 28%,rgba(255,255,255,'+(d.fin==='matte'?.12:.5)+'),transparent 40%),'+d.c;
 function spend(c){ if(wallet<c) return false; wallet-=c; try{store.set('cgt_cash',String(wallet))}catch(e){} renderWallet(); return true; }
 function renderPaint(keepScroll){
@@ -3782,7 +3812,7 @@ function startRun(){ if(typeof arcReset==='function') arcReset();
   setExitMi();
   ghostLeft=0;ghostUsed=0;ghostVisual(false);runPU={insurance:false,nitrous:false,double:false,ghost:false,rocket:false};rocketCooldown=0;clearRocket();const freePU=CS.sel==='prius'?priusFree:null; for(const p of POWERUPS){if(p.id==='rocket'){if(PU.rocketUnlocked&&PU.equipped.rocket)runPU.rocket=true;}else if(PU.equipped[p.id]&&(PU.stock[p.id]||0)>0){runPU[p.id]=true;if(p.id!==freePU)PU.stock[p.id]--;}PU.equipped[p.id]=false;}if(runPU.rocket){runPU={insurance:false,nitrous:false,double:false,ghost:false,rocket:true};}else if(freePU&&!(freePU==='nitrous'&&runPU.ghost)){runPU[freePU]=true;}savePU();insuranceSpent=0;nitrousLeft=0;nitrousUsed=0;$('powerHud').classList.remove('show');
   biomeBase=dist; biomeSeed=Math.random(); _bc=[0]; _lastBi=-1;      // biomes restart: open highway first, then a fresh random order
-  leaveTitle(); goView('chase'); modsBegin(); if(window.__rainLock===undefined) rainPlan(); state='run'; syncMenuMusic(); score=0; rollCcx(); miles=0; mult=1; clean=0; timeLeft=Math.min(RUN_T,TIME_CAP)+startBonus(); speed=20; yaw=0; px=0; vl=0; steer=0; inv=2.5;
+  leaveTitle(); goView('chase'); modsBegin(); if(window.__rainLock===undefined) rainPlan(); state='run'; syncMenuMusic(); score=0; rollCcx(); rollZ(); miles=0; mult=1; clean=0; timeLeft=Math.min(RUN_T,TIME_CAP)+startBonus(); speed=20; yaw=0; px=0; vl=0; steer=0; inv=2.5;
   runDist=0; exitT=0; $('cine').classList.remove('on'); $('cineCap').classList.remove('in'); firstCam=true;
   trafficCars.forEach(t=>{ if(t.oncoming){ respawn(t,true); t.g.visible=true; } }); ROW_GAP=rowGapFor(CS.sel)*(modHas('tight')?.7:modHas('wide')?1.3:1); resetRows(); weave=0; tStreak=0; lastGap=-1; nextBonus=100000; runT=0; bHeat=0; lastBT=-999; evReset(); fixGear(); $('ov').classList.add('hide');
   if(!eng.on&&!eng.manualOff) setSound(true);
@@ -3826,7 +3856,7 @@ function startExit(E){
   if(CH.active){ chExit(E); return; }
   if(!CAR_STATS[CS.sel].leaderboard) return; // no cash-out or banking for the Beta Car
   modsOnExit();
-  state='exit'; exitAt=E; exitT=0; exitCash=Math.round(centsFor(Math.floor(score))*modCash()); addCash(exitCash); recordRun(); modsEnd();
+  state='exit'; exitAt=E; exitT=0; exitCash=addCash(Math.round(centsFor(Math.floor(score))*modCash())); recordRun(); modsEnd();
   mult=1; weave=0; shake=0; inv=0;
   camFrom={p:camera.position.clone(),l:_lk.clone(),fov:camera.fov};
   trafficCars.forEach(t=>{ t.g.visible=false; });
@@ -3990,7 +4020,7 @@ eng.rpm=Math.max(ECFG.idle,ECFG.ratio[eng.gear]*speed);
 const CAR_PHYS={c5:{fk:.94,cdA:1.3,gk:.95},nsx:{fk:1.36,cdA:1.08,gk:1.1},dawn:{fk:.79,cdA:1.3,gk:.95},fulvia:{fk:.43,cdA:.68,gk:1.95},l037:{fk:.56,cdA:.75,gk:1.6},   // fulvia: tuned with the same model (headless sim) so 0-60 ~ 9.3 s, top speed ~ 109 mph
      // dawn: heavy (2.56 t) – estimated from Charger tuning for 0-60 ~4.9 s, ~155 mph
   prius:{fk:.4,cdA:.72,gk:1.9},   // prius: tuned (headless sim of this model) so 0-60 = 10.0 s, top speed = 112 mph
-  jet:{fk:1.4,cdA:.45,gk:.82},tjet:{fk:1.4,cdA:.45,gk:.82},fiesta:{fk:.49,cdA:.6,gk:1.77},accord:{fk:.61,cdA:.75,gk:1.45},ram:{fk:.8,cdA:1.1,gk:1.27},aero:{fk:1.4,cdA:.45,gk:.82},chiron:{fk:1.5,cdA:.45,gk:.8},m3:{fk:.6,cdA:.7,gk:1.4},xkr:{fk:.8,cdA:.9,gk:1.2},f360:{fk:.85,cdA:.9,gk:.95},ccx:{fk:1.2,cdA:.45,gk:.85},raptor:{fk:.68,cdA:1.4,gk:2},r34:{fk:.8,cdA:.8,gk:1.3},daytona:{fk:1.02,cdA:.7,gk:.95},zonda:{fk:1.3,cdA:.65,gk:.9},gt:{fk:1,cdA:.83,gk:1},enzo:{fk:1.18,cdA:.84,gk:.95},viper:{fk:1.12,cdA:.9,gk:.95},charger:{fk:.88,cdA:1.02,gk:.95}};
+  jet:{fk:1.4,cdA:.45,gk:.82},tjet:{fk:1.4,cdA:.45,gk:.82},fiesta:{fk:.49,cdA:.6,gk:1.77},accord:{fk:.61,cdA:.75,gk:1.45},ram:{fk:.8,cdA:1.1,gk:1.27},aero:{fk:1.4,cdA:.45,gk:.82},chiron:{fk:1.5,cdA:.45,gk:.8},m3:{fk:.6,cdA:.7,gk:1.4},xkr:{fk:.8,cdA:.9,gk:1.2},f360:{fk:.85,cdA:.9,gk:.95},ccx:{fk:1.2,cdA:.45,gk:.85},raptor:{fk:.68,cdA:1.4,gk:2},r34:{fk:.8,cdA:.8,gk:1.3},z280:{fk:.7,cdA:.8,gk:1.2},daytona:{fk:1.02,cdA:.7,gk:.95},zonda:{fk:1.3,cdA:.65,gk:.9},gt:{fk:1,cdA:.83,gk:1},enzo:{fk:1.18,cdA:.84,gk:.95},viper:{fk:1.12,cdA:.9,gk:.95},charger:{fk:.88,cdA:1.02,gk:.95}};
 /* Per-car handling, from road-test numbers for the real cars (Car and Driver / Motor Trend / manufacturer data, rounded):
    lat = skidpad lateral grip (g)        brk = average 60-0 mph braking (g; 60-0 ft ~ 120/g)       wb = wheelbase (m)
    tau = tyre-lag / response multiplier (<1 = turns in sharply, >1 = slow and heavy: mass, overhang, soft tyres)
@@ -4006,6 +4036,7 @@ const CAR_HANDLING={
   aero:   {lat:1.00,brk:1.05,wb:2.70,tau:.90,df:.12,ov:.06,st:1.00},   // SSC Ultimate Aero: RWD, 1000+ hp, skittish on the throttle
   ccx:    {lat:1.10,brk:1.20,wb:2.66,tau:.88,df:.20,ov:.03,st:1.00},   // Koenigsegg CCX: light, ~1.1 g
   f360:   {lat:.96, brk:1.11,wb:2.60,tau:.85,df:0,  ov:.03,st:1.00},   // Ferrari 360 Modena: ~0.95 g, 1.4 t aluminium, very responsive
+  z280:   {lat:.90, brk:.95,wb:2.305,tau:1.0,df:0, ov:.04,st:1.02},
   r34:    {lat:.95, brk:1.07,wb:2.665,tau:.95,df:0, ov:-.04,st:1.00},  // Nissan Skyline GT-R R34: ATTESA AWD, grips harder on the throttle
   nsx:    {lat:1.02,brk:1.20,wb:2.63,tau:.90,df:.05,ov:-.03,st:1.00},  // 2017 NSX: hybrid AWD torque vectoring, ~1.0 g
   viper:  {lat:.98, brk:1.20,wb:2.51,tau:.90,df:.05,ov:.12,st:1.00},   // 2013 Viper GTS: short wheelbase, 640 hp RWD: eager to oversteer
@@ -4037,7 +4068,7 @@ function applyCarPhysics(){
 }
 /* Dirt trail grip: DIRT_LOSS is "how much worse than a dry road" in rain-equivalent units (the rain model above scales lateral grip -7 %, braking -8 %, tyre lag +20 % per 1.0).
    Rally-bred / all-wheel-drive / tall cars are negative (a little BETTER than on tarmac), road-only supercars up to +.8 (roughly a heavy shower), so nobody is ever in real trouble. */
-const DIRT_LOSS={c5:.55,fulvia:-.4,l037:-.35,ram:-.3,r34:-.25,fiesta:-.1,nsx:.1,m3:.15,accord:.1,charger:.3,prius:.35,xkr:.4,chiron:.45,daytona:.5,dawn:.5,gt:.6,viper:.6,f360:.6,ccx:.6,raptor:-1,enzo:.7,zonda:.75,aero:.8};
+const DIRT_LOSS={c5:.55,fulvia:-.4,l037:-.35,ram:-.3,r34:-.25,z280:.2,fiesta:-.1,nsx:.1,m3:.15,accord:.1,charger:.3,prius:.35,xkr:.4,chiron:.45,daytona:.5,dawn:.5,gt:.6,viper:.6,f360:.6,ccx:.6,raptor:-1,enzo:.7,zonda:.75,aero:.8};
 const dirtLoss=()=>BW.w[8]*(DIRT_LOSS[CS.sel]||0);
 const slipK=()=>rainK*(CS.sel==='fulvia'?0:1)+dirtLoss()+(modHas('ice')?.45:0);
 const dirtDrive=()=>(1-.06*dirtLoss())*(modHas('weak')?.82:modHas('boost')?1.12:1);      // the same surface also trims (or adds to) traction-limited drive force by up to ~5 %
@@ -4287,7 +4318,7 @@ updateChBadge();
    (random type among the ones you don't own yet) in its empty gap lane. White = Ram, green = Ford Fiesta, grey = Honda Accord. Red = Fighter Jet (1 in 8000 per row, only once Scout's tip jar is filled).
    Ability: each of these cars is immune to crashes with traffic of its own model (sameKindTraffic). Player models are cloned from the traffic GLBs. */
 const TP=[{id:'fiesta',root:fiestaRoot},{id:'accord',root:accordRoot},{id:'ram',root:ramRoot}], tpWheels=[[],[],[]], TP_KIND={fiesta:0,accord:1,ram:2};
-const TOK_INFO={raptor:{color:'#ff7a1a',letter:'T',name:'Ford F-150 SVT Raptor R'},ccx:{color:'#d5d9de',letter:'K',name:'Koenigsegg CCX'},r34:{color:'#2a63ff',letter:'G',name:'Nissan Skyline GT-R (R34)'},ram:{color:'#ffffff',letter:'R',name:'Dodge Ram Rumble Bee'},fiesta:{color:'#35d36b',letter:'F',name:'Ford Fiesta Mk1'},accord:{color:'#9aa0a8',letter:'A',name:'Honda Accord'},jet:{color:'#e0242b',letter:'J',name:"Scout's Ship"}};
+const TOK_INFO={raptor:{color:'#ff7a1a',letter:'T',name:'Ford F-150 SVT Raptor R'},ccx:{color:'#d5d9de',letter:'K',name:'Koenigsegg CCX'},z280:{color:'#e8741e',letter:'Z',name:'Datsun 280Z'},r34:{color:'#2a63ff',letter:'G',name:'Nissan Skyline GT-R (R34)'},ram:{color:'#ffffff',letter:'R',name:'Dodge Ram Rumble Bee'},fiesta:{color:'#35d36b',letter:'F',name:'Ford Fiesta Mk1'},accord:{color:'#9aa0a8',letter:'A',name:'Honda Accord'},jet:{color:'#e0242b',letter:'J',name:"Scout's Ship"}};
 function sameKindTraffic(t){ const k=TP_KIND[CS.sel]; return k!==undefined&&t.type===k; }
 function buildTrafficPlayer(i){
   const d=TRAFFIC_MODELS[i], P=TP[i]; if(!d||!d.tpl||P.built) return; P.built=true;
@@ -4324,8 +4355,8 @@ function tokenOnRow(r,chain,wall){
   if(TOK&&TOK.row===r){ TOK.row=null; TOK.mesh.visible=false; }               // that row was recycled
   if(wall||CH.active||adminTrafficDisabled||titleOn||(TOK&&TOK.row)) return;
   if(tipGoalReached&&!CS.owned.includes('jet')&&Math.random()<1/8000){ spawnToken('jet',r); return; }   // red token: only after Scout's tip jar is full, 1 in 8000 per row
-  const rare=['ccx','r34','raptor'].filter(k=>!CS.owned.includes(k)); if(rare.length&&Math.random()<1/2000*(rare.length<3?1:1)){ spawnToken(rare[(Math.random()*rare.length)|0],r); return; }   /* hypercar tokens: 2.5x rarer than the traffic-car tokens */
-  const left=Object.keys(TOK_INFO).filter(k=>k!=='jet'&&k!=='ccx'&&k!=='r34'&&k!=='raptor'&&!CS.owned.includes(k)); if(!left.length) return;
+  const rare=['ccx','r34','raptor','z280'].filter(k=>!CS.owned.includes(k)); if(rare.length&&Math.random()<1/2000*(rare.length<3?1:1)){ spawnToken(rare[(Math.random()*rare.length)|0],r); return; }   /* hypercar tokens: 2.5x rarer than the traffic-car tokens */
+  const left=Object.keys(TOK_INFO).filter(k=>k!=='jet'&&k!=='ccx'&&k!=='r34'&&k!=='raptor'&&k!=='z280'&&!CS.owned.includes(k)); if(!left.length) return;
   if(Math.random()<1/800) spawnToken(left[(Math.random()*left.length)|0],r);
 }
 function tokenTick(dt){
@@ -4663,6 +4694,7 @@ $('admTokAccord').addEventListener('click',()=>{ if(ADMIN) forceToken('accord');
 $('admTokJet').addEventListener('click',()=>{ if(ADMIN) forceToken('jet'); });
 $('admTokCcx').addEventListener('click',()=>{ if(ADMIN) forceToken('ccx'); });
 $('admTokRaptor').addEventListener('click',()=>{ if(ADMIN) forceToken('raptor'); });
+$('admTokZ280').addEventListener('click',()=>{ if(ADMIN) forceToken('z280'); });
 $('admTokR34').addEventListener('click',()=>{ if(ADMIN) forceToken('r34'); });
 $('admCoin').addEventListener('click',()=>{ if(ADMIN) forceCoin(); });
 $('admModU').addEventListener('click',()=>{ if(!ADMIN) return; MD.exits=Math.max(MD.exits,3); modsRecheck(); modsHint(); popup('MODIFIERS UNLOCKED ('+MD.un.length+'/'+MOD_ORDER.length+')','good'); });
@@ -4836,6 +4868,7 @@ const PROF={
   nsx:    {nf:3,seq:[0,1],spread:.1, pipe:.9,  res:.6, ik:1,  br:1.1, vol:.95, idle:900, red:7500,tb:.4,ev:.5},
   prius:  {nf:2,seq:[0,0],spread:.1, pipe:.7,  res:.4, ik:.6, br:.6,  vol:.55,idle:1000,red:5200,ev:1},
   ccx:    {nf:4,seq:XP8,  spread:.1, pipe:1.15,res:.7, ik:1.25,br:.9, vol:1.0, idle:950, red:7200,tb:.2},
+  z280:   {nf:3,seq:[0,0],spread:.12,pipe:.9, res:.7, ik:1.1, br:.95,vol:.9, idle:800, red:6500,tb:0},
   r34:    {nf:3,seq:[0,0],spread:.1, pipe:.8,  res:.6, ik:1.3, br:1.05,vol:.95, idle:800, red:8000,tb:.7},
   f360:   {nf:4,seq:XP8,  spread:.1, pipe:1.1, res:.7, ik:1,  br:.95, vol:1.0, idle:900, red:8200},
   xkr:    {nf:4,seq:XP8,  spread:.14,pipe:1.0, res:.62,ik:1,  br:.9,  vol:1.05,idle:750, red:6500},
@@ -5180,7 +5213,7 @@ function cvMake(id){
   const m=c.root.clone(true), rm=[]; m.visible=true;
   /* wheels: the car's spin/steer objects are tracked by reference in its wheel array, so find their counterparts in the clone (clone(true) copies the tree 1:1, same order) and drive those */
   const src=[], dst=[]; c.root.traverse(o=>src.push(o)); m.traverse(o=>dst.push(o));
-  const WL={gt:wheels,enzo:enzoWheels,viper:viperWheels,nsx:nsxWheels,charger:chargerWheels,zonda:zondaWheels,daytona:daytonaWheels,m3:m3Wheels,xkr:xkrWheels,f360:f360Wheels,ccx:ccxWheels,r34:r34Wheels,raptor:raptorWheels,chiron:chironWheels,aero:aeroWheels,prius:priusWheels,dawn:dawnWheels,fulvia:fulviaWheels,l037:l037Wheels,c5:c5Wheels}[id]||[], cw=[];
+  const WL={gt:wheels,enzo:enzoWheels,viper:viperWheels,nsx:nsxWheels,charger:chargerWheels,zonda:zondaWheels,daytona:daytonaWheels,m3:m3Wheels,xkr:xkrWheels,f360:f360Wheels,ccx:ccxWheels,r34:r34Wheels,z280:z280Wheels,raptor:raptorWheels,chiron:chironWheels,aero:aeroWheels,prius:priusWheels,dawn:dawnWheels,fulvia:fulviaWheels,l037:l037Wheels,c5:c5Wheels}[id]||[], cw=[];
   const at=o=>{ const i=o&&src.length===dst.length?src.indexOf(o):-1; return i>=0?dst[i]:null; };
   for(const w of WL){ const sp=at(w.spin||w.pivot), st=at(w.steer||w.tp); if(!sp) continue; if(st) st.rotation.y=0; if(!w.spin) sp.rotation.y=0; cw.push({sp,r:w.r||.33,angle:0}); }   // convoy cars drive straight: drop the steering the original had when it was cloned
   m.traverse(o=>{ if(o.isLight||o.isSprite) rm.push(o); }); rm.forEach(o=>{ if(o.parent) o.parent.remove(o); });
@@ -6237,6 +6270,7 @@ function animWheels(dt){
     w.pd=(w.pd+TREAD.wc*Math.tanh(speed/w.r/TREAD.wc)*dt)%TAU; (w.front?enzoPh.F:enzoPh.R).value.set(w.angle%TAU,w.pd); }
   enzoTreadUniforms.omega.value=w0; }
   if(ccxRoot.visible) for(let _wi=0,_ws=ccxWheels,w;_wi<_ws.length&&((w=_ws[_wi]),true);_wi++){ w.angle+=speed/w.r*dt; w.spin.rotation.x=w.angle; if(w.front) w.steer.rotation.y=sa; }
+  if(z280Root.visible) for(const w of z280Wheels){ w.angle+=speed/w.r*dt; w.spin.rotation.x=w.angle; if(w.front) w.steer.rotation.y=sa; }
   if(r34Root.visible) for(let _wi=0,_ws=r34Wheels,w;_wi<_ws.length&&((w=_ws[_wi]),true);_wi++){ w.angle+=speed/w.r*dt; w.spin.rotation.x=w.angle; if(w.front) w.steer.rotation.y=sa; }
   if(c5Root.visible){ for(let _wi=0,_ws=c5Wheels,w;_wi<_ws.length&&((w=_ws[_wi]),true);_wi++){ w.angle+=speed/w.r*dt; w.spin.rotation.x=w.angle; if(w.front) w.steer.rotation.y=sa; } c5Update(dt); }
   if(raptorRoot.visible) for(let _wi=0,_ws=raptorWheels,w;_wi<_ws.length&&((w=_ws[_wi]),true);_wi++){ w.angle+=speed/w.r*dt; w.spin.rotation.x=w.angle; if(w.front) w.steer.rotation.y=sa; }
@@ -6350,7 +6384,7 @@ const SPECS={
   gt:{d:'R',wf:.42,m:1380},enzo:{d:'R',wf:.44,m:1365},viper:{d:'R',wf:.49,m:1560},charger:{d:'R',wf:.55,m:1840},nsx:{d:'A',wf:.42,m:1725},prius:{d:'F',wf:.58,m:1380},
   dawn:{d:'R',wf:.52,m:2560},fulvia:{d:'F',wf:.60,m:980},l037:{d:'R',wf:.40,m:1170},c5:{d:'R',wf:.51,m:1450},zonda:{d:'R',wf:.44,m:1250},daytona:{d:'R',wf:.51,m:1150},
   aero:{d:'R',wf:.43,m:1400},chiron:{d:'A',wf:.42,m:1995},f360:{d:'R',wf:.43,m:1390},ccx:{d:'R',wf:.45,m:1280},raptor:{d:'A',wf:.56,m:2500,tall:1,mu:.92},
-  r34:{d:'A',wf:.55,m:1540},xkr:{d:'R',wf:.53,m:1750},m3:{d:'R',wf:.52,m:1200},fiesta:{d:'F',wf:.58,m:800},accord:{d:'F',wf:.60,m:1250},ram:{d:'R',wf:.55,m:2200,tall:1,mu:.95},
+  r34:{d:'A',wf:.55,m:1540},z280:{d:'R',wf:.52,m:1270},xkr:{d:'R',wf:.53,m:1750},m3:{d:'R',wf:.52,m:1200},fiesta:{d:'F',wf:.58,m:800},accord:{d:'F',wf:.60,m:1250},ram:{d:'R',wf:.55,m:2200,tall:1,mu:.95},
   beta:{d:'R',wf:.47,m:1400},jet:{d:'A',wf:.5,m:2200},tjet:{d:'A',wf:.5,m:2200}
 };
 const MPH_CAP=175;
@@ -7537,7 +7571,7 @@ function fdStart(){
   FD.prev={state,titleOn,speed,steer,thrS,carVis:car.visible,parent:car.parent,tone:renderer.toneMappingExposure,px:car.position.clone(),rot:car.rotation.clone()};
   fdInjectUI(); fdSetDist(fdDistLoad()); FD.clockKey=null; for(const m of GLOW_MATS){ m.uniforms.uOff.value.fill(0); m.uniforms.uOffY.value.fill(0); }
   const dim=fdMeasureCar(); const S=FDC.makeSpec(CS.sel,CAR_STATS[CS.sel]||CAR_STATS.gt,dim.len,dim.wid); if(isJames()||isHarv()){ S.P*=1.35; S.mu*=1.1; S.Flaunch*=1.2; } if(isHarv()) S.vcap*=1.5; if(isMaddie()){ S.P*=1.35; S.mu*=1.12; S.Flaunch*=1.2; S.vcap*=1.15; } FD.S=S;
-  const sp=window.__fdBack||FD.W.spawn(); window.__fdBack=null; FD.c=FDC.newCar(S,sp.x,sp.z,sp.yaw); FD.W.refY=sp.y; FD.c.y=FD.c.yVis=FD.W.groundH(sp.x,sp.z)+S.hover; FD.safe=[]; FD.safeT=0; FD.camYInit=false;
+  if(!window.__fdBack) rollZ(); const sp=window.__fdBack||FD.W.spawn(); window.__fdBack=null; FD.c=FDC.newCar(S,sp.x,sp.z,sp.yaw); FD.W.refY=sp.y; FD.c.y=FD.c.yVis=FD.W.groundH(sp.x,sp.z)+S.hover; FD.safe=[]; FD.safeT=0; FD.camYInit=false;
   FD.camYaw=sp.yaw; FD.camY=1.4; FD.was=null; FD.drag=null; FD.onIsle=false; FD.helpT=12; FD.steerIn=0; FD.thr=0; FD.brk=0; FD.acc=0; FD.k={}; FD.view=0; FD.t=0; FD.msg=''; FD.fov=60;
   fdMapClose(); fdRouteDrop(); fdMapPanel();
   FD.race=null; FD.traffic=FDC.makeTraffic(FD.W,FD_DENSITY[gfxMode][1]); FD.perf={t:0,n:0,hold:0}; FD.traffic.init(sp.x,sp.z); fdClearNpcMeshes(); FD.traffic.list.forEach(n=>FD.npcMeshes.push(fdMakeNpcMesh(n)));
@@ -7966,6 +8000,10 @@ function fdJumpCard(id){ const J=FDC.ISLE.JUMPS.find(q=>q.id===id), list=fdJumpS
 /* ---------------- campaign races: set sky, grid of 12 rivals, ordered checkpoints (miss one: 5 s to go back, then you are reset) */
 const FD_RACES=[{id:'ring',name:'North Ring Circuit',laps:2,tod:21.5,fog:[300,1700],rain:false,sky:'Clear night'},
   {id:'cross',name:'Glitzside Crosstown',laps:0,tod:17.8,fog:[60,650],rain:true,sky:'Rainy dusk'},
+  /* more free-drive races (not part of the campaign). Routes follow the roads: the west road, the highway north from the south district, and the east side */
+  {id:'west',name:'Westside Run',laps:0,skill:.86,tod:7.2,fog:[200,1400],rain:false,sky:'Golden sunrise',pts:[[-774,-680],[-776,-680],[-778,-667],[-786,-655],[-798,-642],[-829,-598],[-835,-574],[-836,-552],[-839,-543],[-840,-523],[-844,-511],[-844,-481],[-848,-464],[-849,-421],[-851,-407],[-852,-362],[-855,-335],[-856,-247],[-854,-82],[-825,-14],[-804,7],[-766,34],[-754,46],[-745,50],[-632,52],[-542,54],[-483,76],[-471,79],[-456,81],[-448,86],[-423,90],[-400,103],[-367,113],[-356,119],[-323,129],[-313,135],[-299,140],[-289,141],[-282,143],[-260,144],[-248,147],[-198,148],[-180,149],[-164,155],[-147,169],[-121,196],[-101,227],[-97,241],[-95,271],[-88,287],[-80,300],[-66,314],[-42,332],[-27,336],[-10,335],[-1,331],[13,321],[36,313],[49,312],[61,314],[73,324],[86,330],[98,332],[107,328],[116,319],[119,312],[120,300]]},
+  {id:'main',name:'Mainline Express',laps:0,skill:.82,tod:13.5,fog:[300,1700],rain:false,sky:'Bright midday',pts:[[304,1220],[302,1230],[295,1232],[281,1229],[266,1228],[246,1229],[232,1232],[217,1229],[203,1228],[153,1232],[86,1231],[59,1228],[46,1229],[34,1232],[22,1231],[12,1224],[8,1212],[5,1175],[4,1117],[1,997],[-0.0,702],[-1,645],[-5,610],[-8,601],[-7,584],[41,484],[45,457],[48,448],[67,424],[77,405],[81,380],[90,362],[94,345],[113,322],[119,314],[125,296],[132,283],[139,252],[155,233],[159,224],[161,217],[180,188],[186,174],[189,144],[193,133],[208,116],[224,104],[241,86],[247,78],[251,69],[252,47],[247,23],[241,12],[239,-3],[233,-21],[231,-36],[228,-40]]},
+  {id:'east',name:'Eastside Sprint',laps:0,skill:.86,tod:18.6,fog:[300,1700],rain:false,sky:'Orange dusk',pts:[[1224,120],[1223,135],[1204,161],[1188,197],[1185,209],[1184,219],[1177,237],[1176,247],[1169,265],[1168,275],[1160,293],[1159,303],[1153,326],[1152,344],[1148,361],[1149,406],[1153,420],[1165,444],[1171,452],[1172,459],[1171,448],[1157,428],[1149,407],[1148,365],[1152,333],[1150,313],[1146,307],[1136,306],[1056,304],[989,305],[959,308],[940,312],[933,315],[922,329],[919,348],[903,379],[878,406],[855,426],[848,429],[832,439],[822,440],[804,447],[769,449],[743,459],[724,460],[721,467],[711,473],[686,490],[658,518],[642,537],[613,551],[604,553],[593,559],[579,564],[569,565],[516,583],[506,584],[497,588],[485,589],[478,592],[463,592],[454,596],[419,600],[406,594],[397,582],[392,565],[391,553],[385,529],[383,495],[373,472],[371,460],[364,442],[363,432],[361,428],[356,401],[348,383],[345,369],[342,326],[330,307],[327,288],[324,279],[318,271],[299,251],[277,239],[250,233],[191,229],[182,226],[177,217],[177,194],[186,171],[189,146],[193,133],[208,116],[224,104],[240,88],[246,80],[250,71],[260,60]]},
   /* two laps of Monza's Grand Prix circuit (not part of the campaign): start straight, both chicanes, the Lesmos, Ascari, the Parabolica */
   {id:'monza',name:'Monza Grand Prix',laps:2,tod:15,fog:[600,2600],rain:false,sky:'Italian afternoon',monza:true,pts:[[171,-1983],[40,-1981],[-60,-1980],[-120,-1979],[-180,-1977],[-288,-1977],[-300,-1979],[-324,-1978],[-366,-1980],[-485,-1990],[-496,-1986],[-509,-1973],[-515,-1971],[-596,-1989],[-608,-1987],[-626,-1972],[-637,-1966],[-787,-1966],[-816,-1971],[-840,-1970],[-864,-1973],[-910,-1984],[-950,-1998],[-992,-2022],[-1021,-2043],[-1052,-2071],[-1086,-2112],[-1108,-2148],[-1130,-2198],[-1198,-2545],[-1214,-2651],[-1216,-2656],[-1220,-2661],[-1226,-2663],[-1249,-2667],[-1254,-2670],[-1262,-2679],[-1372,-2919],[-1377,-2948],[-1375,-2966],[-1368,-2989],[-1356,-3010],[-1338,-3026],[-1318,-3038],[-1295,-3044],[-1142,-3074],[-1106,-3075],[-1082,-3071],[-1065,-3065],[-1050,-3056],[-1027,-3036],[-983,-2972],[-873,-2822],[-823,-2755],[-786,-2715],[-358,-2330],[-331,-2307],[-321,-2301],[-309,-2300],[-256,-2310],[-238,-2310],[-220,-2307],[-203,-2301],[-183,-2288],[-174,-2280],[-155,-2257],[-150,-2253],[-132,-2251],[-7,-2250],[11,-2247],[71,-2250],[845,-2244],[863,-2242],[880,-2238],[900,-2225],[912,-2211],[918,-2201],[923,-2190],[926,-2172],[925,-2149],[919,-2125],[913,-2109],[900,-2088],[879,-2067],[836,-2035],[809,-2022],[757,-2008],[737,-1996],[725,-1993],[665,-1991],[635,-1991],[624,-1993],[613,-1989],[421,-1983]]}];
 function fdRacePath(R){ if(R.path) return R.path; let P, loop=R.laps>0;
@@ -8322,16 +8360,16 @@ function fdBump(a,b){
 }
 /* rubber band (Red Cowboys): "lead" is how many metres you are ahead of this rider. Ahead of them, they find up to 22% more power
    and some grip; well behind them, they ease off a little so you can reel them in */
-function fdRubber(n,lead){ const k=FDC.clamp((lead-10)/110,-1,1), want=1+(k>0?(n.tough?.28:.22)*k:(n.boss?.04:.1)*(n.tough?.5:1)*k);   // tough = Mad Theatrics: they chase harder and wait less
-  n.boost=(n.boost||1)+(want-(n.boost||1))*.02;
+function fdRubber(n,lead){ const D=n.rub, k=FDC.clamp((lead-10)/(D?D.rng:110),-1,1), want=D?1+(k>0?D.up:D.dn)*k:1+(k>0?(n.tough?.28:.22)*k:(n.boss?.04:.1)*(n.tough?.5:1)*k);   // tough = Mad Theatrics: they chase harder and wait less. n.rub: free-drive race difficulty
+  n.boost=(n.boost||1)+(want-(n.boost||1))*(D?D.rate:.02);
   const q=n.boost, B=n.base, S=n.spec; S.P=B.P*q; S.Flaunch=B.Flaunch*q; S.mu=B.mu*(1+(q-1)*.7); S.vcap=B.vcap*q; n.rb=Math.sqrt(S.mu/B.mu)*(q>1?1+(q-1)*.15:q); }
 /* rival cars for one race. Crew and street rivals get your car's performance, scaled by how good they are. A boss drives their own
    car - James his Skyline - never slower than yours, with the grip, braking and line of an expert */
 function fdRaceField(W,R,race,mine,ids){
   const count=R.boss?1:12, T=FDC.makeTraffic(W,count), P=race.P;
-  race.line0=fdRacingLine(W,P,4.5);
+  race.line0=fdRacingLine(W,P,4.5); const DF=FD_RACES.includes(R)?FD_DIFFS[fdDiff]:null;   // difficulty applies to the non-campaign races only
   T.list.forEach((n,i)=>{
-    const boss=!!R.boss, cow=R.crew==='cow', mad=R.crew==='mad', k=boss?(mad?1.14:cow?1.1:1.08):i===0&&R.talk?R.skill:(R.skill||.9)*(mad?.95+.06*((i*7)%12)/11:cow?.92+.08*((i*7)%12)/11:.88+.12*((i*7)%12)/11);
+    const boss=!!R.boss, cow=R.crew==='cow', mad=R.crew==='mad', k=(boss?(mad?1.14:cow?1.1:1.08):i===0&&R.talk?R.skill:(R.skill||.9)*(mad?.95+.06*((i*7)%12)/11:cow?.92+.08*((i*7)%12)/11:.88+.12*((i*7)%12)/11))*(DF?DF.k:1);
     let spec;
     if(boss&&mad){ const t=FDC.makeSpec(ids[0],CAR_STATS[ids[0]],4.3,2); spec=Object.assign({},mine,{hover:0,len:t.len,wid:t.wid}); spec.P*=1.58; spec.mu*=1.2; spec.Flaunch*=1.34; spec.vcap*=1.1; }   // Maddie keeps pace with whatever you bring, and then some
     else if(boss&&cow){ const t=FDC.makeSpec(ids[0],CAR_STATS[ids[0]],5.4,2.1); spec=Object.assign({},mine,{hover:0,len:t.len,wid:t.wid}); spec.P*=1.45; spec.mu*=1.14; spec.Flaunch*=1.25; spec.vcap*=1.07; }   // Harvey's horse keeps pace with whatever you bring
@@ -8339,7 +8377,7 @@ function fdRaceField(W,R,race,mine,ids){
     else { spec=Object.assign({},mine,{hover:0}); spec.P*=k; spec.Flaunch*=k; }
     n.spec=spec; n.boss=boss; n.len=spec.len; n.done=0; n.side=0; n.ph=i*1.7; n.react=boss?.08:.1+((i*37)%10)*.035;
     n.V=fdSpeedProfile(P,race.line0,spec,spec.mu*9.81*(boss?(mad?2.05:1.9):(mad?1.19:1.12)*k*k)*(R.rain?.78:1),boss?(mad?17:15):(mad?10:9)*k);
-    n.base=cow||mad?{P:spec.P,Flaunch:spec.Flaunch,mu:spec.mu,vcap:spec.vcap}:null; n.tough=mad; n.rb=1;
+    n.base=cow||mad||(DF&&DF.up>0)?{P:spec.P,Flaunch:spec.Flaunch,mu:spec.mu,vcap:spec.vcap}:null; n.tough=mad; n.rb=1; n.rub=DF&&DF.up>0?DF:null;
   });
   T.collide=function(c){ let hit=0; const L=this.list;
     for(let i=0;i<L.length;i++){ hit=Math.max(hit,fdBump(c,L[i].c)); for(let j=i+1;j<L.length;j++) fdBump(L[i].c,L[j].c); }
@@ -8426,7 +8464,7 @@ const fdRaceGo=locked=>(locked?'':'<span>Drive to the marker and press 4</span>'
 function fdRaceCard(id){ const R=fdFindRace(id);
   if(R.showcase){ const st=fdAeroState(R); return '<b>'+(R.plane?'📦 ':'🇮🇹 ')+R.name+(st===2?' ✓':'')+'</b><span>Showcase · You vs '+(R.plane?'the Cargo Plane · North District':'the Frecce Tricolori')+' · '+R.sky+(st===1?' · '+R.lockText():'')+'</span>'+fdRaceGo(st===1); }
   if(R.talk){ const st=fdAeroState(R); return '<b>'+fdCrew(R).icon+' '+R.name+(st===2?' ✓':'')+'</b><span>'+fdCrew(R).name+' · '+(R.laps?R.laps+' lap'+(R.laps>1?'s':''):'Sprint')+' · '+R.sky+' · '+(st===1?'Locked · '+(R.lockText?R.lockText():''):'12 rivals'+(R.boss?' · '+fdCrew(R).boss+' waits at the front':''))+'</span>'+fdRaceGo(st===1); }
-  return '<b>'+R.name+'</b><span>'+(R.laps?'Circuit · '+R.laps+' laps':'Point to point')+' · '+R.sky+' · 12 rivals</span>'+fdRaceGo(false); }
+  return '<b>'+R.name+'</b><span>'+(R.laps?'Circuit · '+R.laps+' laps':'Point to point')+' · '+R.sky+' · 12 rivals'+(FD_RACES.includes(R)?' · AI '+FD_DIFFS[fdDiff].name+' (change it in the summit garage)':'')+'</span>'+fdRaceGo(false); }
 /* races only start by driving up to the marker and pressing 4 (called from the free drive key handler, which keeps the key to itself) */
 function fdRaceKey(){ if(FD.race){ fdRaceEnd(); fdMsg('RACE ABANDONED',2); return; }
   const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); if(m){ if(m.R.talk) fdAeroTalk(m.R.id); else fdRaceStart(m.R.id); } }
@@ -8880,7 +8918,7 @@ function frame(){
   animWheels(dt);
   car.rotation.set(-Math.atan(roadSlopeAt(0))-accS*.0022+Math.sin(time*1.3)*.0006*gauss(speed,0,30)+JMP.pitch,yaw,ayS*.0035+JMP.jr,'YXZ');   // arcade jumps: pitch + barrel roll
   car.position.set(px,yAt(0)+JMP.y+Math.sin(time*9.3)*.0012*gauss(speed,0,30)+Math.sin(time*2.1)*.0015,0);
-  car.updateMatrixWorld(true); if(PAINT_U.dualOn.value>.5||PAINT_U.stripe.value>.5||enzoRoot.visible||zondaRoot.visible||daytonaRoot.visible||aeroRoot.visible||chironRoot.visible||m3Root.visible||xkrRoot.visible||f360Root.visible||ccxRoot.visible||r34Root.visible||raptorRoot.visible||c5Root.visible) PAINT_U.carInv.value.copy(car.matrixWorld).invert();   // car-space axes for dual paint, Viper stripes and lamp glow, from THIS frame's pose (was one frame stale)
+  car.updateMatrixWorld(true); if(PAINT_U.dualOn.value>.5||PAINT_U.stripe.value>.5||enzoRoot.visible||zondaRoot.visible||daytonaRoot.visible||aeroRoot.visible||chironRoot.visible||m3Root.visible||xkrRoot.visible||f360Root.visible||ccxRoot.visible||r34Root.visible||z280Root.visible||raptorRoot.visible||c5Root.visible) PAINT_U.carInv.value.copy(car.matrixWorld).invert();   // car-space axes for dual paint, Viper stripes and lamp glow, from THIS frame's pose (was one frame stale)
   blob.position.set(px,.012,-.1); blob.rotation.z=yaw;
 
   // follow camera
