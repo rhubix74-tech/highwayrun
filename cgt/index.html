@@ -67,10 +67,17 @@
   .cols h3{margin:0 0 4px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.6;font-weight:600}
   .cols ol{margin:0;padding-left:18px;font-size:14px;font-variant-numeric:tabular-nums}.cols li.e{opacity:.4}
   #goBtn{background:#e8edf7;color:#0b0f16;border:0;border-radius:999px;font:inherit;font-weight:600;padding:10px 26px;cursor:pointer;margin-top:4px}
+  #stn{background:rgba(255,255,255,.12);border:0;border-radius:999px;color:#fff;font:600 11px/1 system-ui;letter-spacing:.02em;padding:5px 10px;cursor:pointer;white-space:nowrap}#stn:hover{background:rgba(255,255,255,.22)}#stn:focus-visible{outline:2px solid #fff;outline-offset:3px}
   #rad,#nxt,#addm{background:none;border:0;color:#fff;font:inherit;cursor:pointer;display:flex;align-items:center;gap:8px;padding:0}
   #rad svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #rad .x{opacity:1}#rad[aria-pressed=true] .x{opacity:0}#nxt,#addm{opacity:.75;font-size:15px}
   #rad:focus-visible,#nxt:focus-visible,#addm:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:999px}
+  #stCard{position:fixed;left:22px;top:36%;z-index:61;pointer-events:none;opacity:0;transform:translateX(-14px);transition:opacity .9s ease,transform .45s ease;text-shadow:0 1px 8px rgba(0,0,0,.85);font-family:system-ui,sans-serif;max-width:min(340px,60vw)}
+  #stCard.on{opacity:1;transform:none;transition:opacity .25s ease,transform .35s ease}
+  #stCard .lg{display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 8px;border-radius:7px;font:italic 900 15px/1 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;box-shadow:0 2px 12px rgba(0,0,0,.45);text-shadow:none;transform:skewX(-8deg)}
+  #stCard .lg svg{width:20px;height:20px;flex:none;transform:skewX(8deg)}
+  #stCard .tt{margin-top:7px;font-size:17px;font-weight:700;color:#fff;letter-spacing:.01em}
+  #stCard .ar{margin-top:1px;font-size:13px;font-weight:500;color:#e3e8f2;opacity:.9}
   #np{font-size:12px;opacity:.8;max-width:260px;margin:2px 0 0 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .how{margin-top:14px;font-size:12px;opacity:.65;line-height:1.6}
   #touch{display:none;position:fixed;left:10px;right:10px;bottom:70px;justify-content:space-between;pointer-events:none}
@@ -427,6 +434,7 @@
 })();
 </script>
 
+<div id="stCard"><div class="lg" id="stLg"></div><div class="tt" id="stTt"></div><div class="ar" id="stAr"></div></div>
 <div id="hud"><b id="kmh">0</b><span>mph</span><div id="eng">G3 · 900 rpm</div><div id="clk"></div><div id="np"></div></div>
 <div id="gauge"><svg viewBox="0 0 300 300" aria-label="Speed and revs">
   <circle cx="150" cy="150" r="146" fill="rgba(8,11,18,.38)"/>
@@ -547,10 +555,10 @@
   <div class="cols"><div><h3>Top points</h3><ol id="hsP"></ol></div><div><h3>Top miles</h3><ol id="hsM"></ol></div></div>
   <div id="wal"><small>WALLET</small><span id="walV">$0.00</span></div>
   <div class="btns"><button id="goBtn">Start run</button><button id="shopBtn">Shop</button><button id="garageBtn">Garage</button><button id="chBtn">Challenges</button><button id="menuBtn">Main menu</button></div>
-  <div class="how">W/↑ gas · S/↓ brake · A D / ←→ steer · Space handbrake<br>Speed earns points · thread the open gaps in each row of traffic<br>Zig-zag between gaps to build WEAVE combos · crashes and shoulders cost you<br>Curves push you outward: counter-steer · now and then traffic blocks every lane: brake and let it string out · every 100,000 pts = +10 s<br>Exits every 10 miles (5 in the Zonda R): take one from the right lane to end the run early and bank your points (100,000 pts = $5). Time-out or Esc forfeits them<br>E activate equipped power-up (RPG fires rocket) · C camera · M engine · R radio · N next · Esc ends run</div></div></div>
+  <div class="how">W/↑ gas · S/↓ brake · A D / ←→ steer · Space handbrake<br>Speed earns points · thread the open gaps in each row of traffic<br>Zig-zag between gaps to build WEAVE combos · crashes and shoulders cost you<br>Curves push you outward: counter-steer · now and then traffic blocks every lane: brake and let it string out · every 100,000 pts = +10 s<br>Exits every 10 miles (5 in the Zonda R): take one from the right lane to end the run early and bank your points (100,000 pts = $5). Time-out or Esc forfeits them<br>E activate equipped power-up (RPG fires rocket) · C camera · M engine · R radio · N next · 1 / 2 radio station · Esc ends run</div></div></div>
 <div id="ui">
   <div class="panel"><button id="snd" aria-pressed="false" title="Engine sound (M)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg><span id="sndl">Engine off</span></button></div>
-  <div class="panel"><button id="rad" aria-pressed="false" title="Radio (R)"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/><path class="x" d="M3 3l18 18"/></svg><span id="radl">Radio off</span></button><button id="nxt" title="Next track (N)">⏭</button><button id="addm" title="Add your own songs">＋</button><input type="file" id="addf" accept="audio/*" multiple hidden></div>
+  <div class="panel"><button id="rad" aria-pressed="false" title="Radio (R)"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/><path class="x" d="M3 3l18 18"/></svg><span id="radl">Radio off</span></button><button id="stn" title="Station (keys 1 / 2)"></button><button id="nxt" title="Next track (N)">⏭</button><button id="addm" title="Add your own songs">＋</button><input type="file" id="addf" accept="audio/*" multiple hidden></div>
   <div class="panel"><button id="gfxBtn" title="Graphics mode (G)">Gfx</button></div>
   <div class="panel seg" id="views">
     <button data-v="chase" class="on">Chase</button><button data-v="side">Side</button><button data-v="front">Front</button>
@@ -3591,6 +3599,7 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyG'){ if(!bootCombo()&&!inRun()) cycleGfx(); }
   else if(e.code==='KeyR'){ if(!inRun()) toggleRadio(); }
   else if(e.code==='KeyN'){ if(!inRun()) skipTrack(); }
+  else if((e.code==='Digit1'||e.code==='Digit2'||e.code==='Numpad1'||e.code==='Numpad2')&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat) stepStation(/1$/.test(e.code)?-1:1);   // radio station: 1 = previous, 2 = next (works while driving too)
   else if(e.code==='KeyC'){ if(renderEX||bootCombo()) return; const n=Object.keys(VIEWS2); goView(n[(n.indexOf(view)+1)%n.length]); }
 });
 addEventListener('keyup',e=>{keys[e.code]=false});
@@ -5087,24 +5096,33 @@ function engineTick(dt){
    Default songs: audio1-15.mp3 in the same folder as index.html. Add more by appending to RADIO (or use the + button). */
 /* g = loudness correction in dB so every song plays as loud as Liberate (measured: integrated LUFS, Liberate = -9.1).
    Songs you add with + are measured in the browser and corrected the same way. */
+const STATIONS=[{n:'Action Max'},{n:'Melodic Groove'},{n:"Groove 'n' Snark"}];   // s on a song = its station; songs without s (the ones you add with +) play on every station
 const RADIO=[
- {f:'audio15.mp3',t:'You',a:'Lane 8',d:214,g:9.2},
- {f:'audio16.mp3',t:'Pyramid',a:'Astral',d:316,g:0},
- {f:'audio14.mp3',t:'Ingrid Is a Hybrid',a:'Dusky',d:257,g:3.8},
- {f:'audio13.mp3',t:'Hydra',a:'Fred V & Grafix',d:246,g:2.3},
- {f:'audio12.mp3',t:'Paddling Out',a:'Miike Snow',d:223,g:-2.1},
- {f:'audio11.mp3',t:'Chromatically',a:'Haywyre',d:198,g:0},
- {f:'audio10.mp3',t:'A Moment Apart',a:'ODESZA',d:240,g:0},
- {f:'audio9.mp3',t:"It's Tricky",a:'Run-DMC',d:184,g:0},
- {f:'audio8.mp3',t:'Train in Vain',a:'The Clash',d:180,g:0},
- {f:'audio7.mp3',t:'The Power (feat. Dizzee Rascal)',a:'DJ Fresh',d:167,g:0},
- {f:'audio6.mp3',t:'Turbo Fire',a:'TANTRON x Nakamura Minami',d:195,g:15.2},
- {f:'audio5.mp3',t:'Route 174',a:'Metrik',d:220,g:4.9},
- {f:'audio4.mp3',t:'Sunrise',a:'Fred V & Grafix',d:590,g:3.2},
- {f:'audio3.mp3',t:'Constellations',a:'Fred V & Grafix',d:277,g:-1.2},
- {f:'audio2.mp3',t:'Liberate',a:'Eric Prydz',d:164,g:0},
- {f:'audio1.mp3',t:'Everyday (Netsky VIP Remix)',a:'Rusko',d:249,g:-2.0}];
-const radio={a:new Audio(),on:false,cur:null,hist:[]}, npEl=$('np'), radBtn=$('rad');
+ /* Station 1 · Action Max */
+ {f:'audio13.mp3',t:'Hydra',a:'Fred V & Grafix',d:246,g:2.3,s:0},
+ {f:'audio4.mp3',t:'Sunrise',a:'Fred V & Grafix',d:590,g:3.2,s:0},
+ {f:'audio3.mp3',t:'Constellations',a:'Fred V & Grafix',d:277,g:-1.2,s:0},
+ {f:'audio5.mp3',t:'Route 174',a:'Metrik',d:220,g:4.9,s:0},
+ {f:'audio1.mp3',t:'Everyday (Netsky VIP Remix)',a:'Rusko',d:249,g:-2.0,s:0},
+ {f:'audio7.mp3',t:'The Power (feat. Dizzee Rascal)',a:'DJ Fresh',d:167,g:0,s:0},
+ /* Station 2 · Melodic Groove */
+ {f:'audio15.mp3',t:'You',a:'Lane 8',d:214,g:9.2,s:1},
+ {f:'audio16.mp3',t:'Pyramid',a:'Astral',d:316,g:0,s:1},
+ {f:'audio14.mp3',t:'Ingrid Is a Hybrid',a:'Dusky',d:257,g:3.8,s:1},
+ {f:'audio12.mp3',t:'Paddling Out',a:'Miike Snow',d:223,g:-2.1,s:1},
+ {f:'audio11.mp3',t:'Chromatically',a:'Haywyre',d:198,g:0,s:1},
+ {f:'audio10.mp3',t:'A Moment Apart',a:'ODESZA',d:240,g:0,s:1},
+ {f:'audio2.mp3',t:'Liberate',a:'Eric Prydz',d:164,g:0,s:1},
+ /* Station 3 · Groove 'n' Snark */
+ {f:'audio9.mp3',t:"It's Tricky",a:'Run-DMC',d:184,g:0,s:2},
+ {f:'audio8.mp3',t:'Train in Vain',a:'The Clash',d:180,g:0,s:2},
+ {f:'audio6.mp3',t:'Turbo Fire',a:'TANTRON x Nakamura Minami',d:195,g:15.2,s:2},
+ {f:'doitbetter.mp3',t:'Do It Better',a:'The Blah Blah Blahs',d:153,g:7.3,s:2},
+ {f:'macintosh.mp3',t:'Macintosh',a:'Leslie Wai',d:249,g:2.2,s:2},
+ {f:'showmeasign.mp3',t:'Show Me a Sign',a:'Modestep',d:271,g:.1,s:2},
+ {f:'runaway.mp3',t:'Runaway (U & I)',a:'Galantis',d:227,g:.6,s:2}];
+const radio={a:new Audio(),on:false,cur:null,hist:[],st:0}, npEl=$('np'), radBtn=$('rad'), stnBtn=$('stn');
+try{ radio.st=Math.max(0,Math.min(STATIONS.length-1,parseInt(localStorage.getItem('cgt_station'))||0)); }catch(e){}
 const RADIO_VOL=.7, REF_RMS_DB=-9.35;   // REF_RMS_DB: Liberate measured with measureDb() below (used for songs you add)
 radio.a.crossOrigin='anonymous'; radio.a.preload='auto'; radio.a.volume=RADIO_VOL;
 /* the radio goes through WebAudio (gain per song + a limiter) so quiet songs can be boosted past element.volume=1.
@@ -5134,7 +5152,7 @@ async function measureDb(file){   // gated mean-square level in dB (400 ms block
   }catch(e){ return null; }
 }
 function nextTrack(){
-  const ok0=RADIO.filter(t=>!t.bad); if(!ok0.length) return null;
+  const ok0=RADIO.filter(t=>!t.bad&&(t.s===undefined||t.s===radio.st)); if(!ok0.length) return null;   // only the tuned station (songs you added with + are on all of them)
   const _now=Date.now(), _cool=ok0.filter(t=>!(t.retryAt>_now)), ok=_cool.length?_cool:ok0;   // tracks that just failed rest for 30 s, then come back
   const fresh=ok.filter(t=>!radio.hist.includes(t)), pool=fresh.length?fresh:ok;
   let r=Math.random()*pool.reduce((n,t)=>n+1/t.d,0), pick=pool[pool.length-1];
@@ -5142,19 +5160,39 @@ function nextTrack(){
   radio.hist.push(pick); while(radio.hist.length>Math.min(2,ok.length-1)) radio.hist.shift();
   return pick;
 }
+const ST_LOGO=[
+ {bg:'linear-gradient(135deg,#ff3d1f,#ffb300)',ic:'<path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="#fff"/>'},                                              // Action Max: bolt
+ {bg:'linear-gradient(135deg,#00b8a9,#7b4dff)',ic:'<path d="M2 12c2.5-6 4.5-6 6 0s3.5 6 6 0 3.5-6 6 0" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>'},   // Melodic Groove: wave
+ {bg:'linear-gradient(135deg,#ff4fa3,#ffc400)',ic:'<path d="M4 4h16a2 2 0 012 2v9a2 2 0 01-2 2h-8l-5 4v-4H4a2 2 0 01-2-2V6a2 2 0 012-2z" fill="#fff"/><circle cx="8" cy="10.5" r="1.3" fill="#e0287f"/><circle cx="12" cy="10.5" r="1.3" fill="#e0287f"/><circle cx="16" cy="10.5" r="1.3" fill="#e0287f"/>'}];   // Groove 'n' Snark: speech bubble
+let stCardT=0;
+function stShow(t){   // station logo / song title / artist, fades out after a few seconds
+  const c=$('stCard'); if(!c||titleOn||!t) return;
+  const si=t.s!==undefined?t.s:radio.st, L=ST_LOGO[si]||ST_LOGO[0];
+  $('stLg').style.background=L.bg; $('stLg').innerHTML='<svg viewBox="0 0 24 24">'+L.ic+'</svg><span></span>'; $('stLg').lastChild.textContent=STATIONS[si].n;
+  $('stTt').textContent=t.t; $('stAr').textContent=t.a||'';
+  c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+  clearTimeout(stCardT); stCardT=setTimeout(()=>c.classList.remove('on'),5200);
+}
+function stHide(){ clearTimeout(stCardT); const c=$('stCard'); if(c) c.classList.remove('on'); }
 function playTrack(t){
   if(!t){ npEl.textContent='No music found — put audio1–11.mp3 next to index.html'; return; }
   rgInit(); rgApply(t); rgResume();
   if(radio.a.__retryReset) radio.a.__retryReset();
   radio.cur=t; radio.a.src=t.u||encodeURI(t.f); radio.a.play().catch(()=>{});   // may be blocked until the first key press / click
-  npEl.textContent='♪ '+t.t+(t.a?' — '+t.a:'');
+  npEl.textContent='♪ '+t.t+(t.a?' — '+t.a:''); stShow(t);
 }
 function skipTrack(){ if(radio.on) playTrack(nextTrack()); }
+function stnLabel(){ if(stnBtn){ stnBtn.textContent=STATIONS[radio.st].n; stnBtn.title='Station '+(radio.st+1)+' of '+STATIONS.length+' (keys 1 / 2)'; } }
+function stepStation(d){
+  radio.st=(radio.st+d+STATIONS.length)%STATIONS.length; try{ store.set('cgt_station',radio.st); }catch(e){} radio.hist.length=0; stnLabel();
+  if(titleOn){ return; }                                   // title screen: just remember the station
+  radio.manualOff=false; if(!radio.on) setRadio(true); else playTrack(nextTrack());   // turning the dial also switches the radio on
+}
 function setRadio(on){
   soundAsked=true; radio.on=on;
   radBtn.setAttribute('aria-pressed',on); $('radl').textContent=on?'Radio on':'Radio off';
   if(on){ rgResume(); if(radio.cur&&radio.a.src) radio.a.play().catch(()=>{}); else playTrack(nextTrack()); }
-  else{ radio.a.pause(); npEl.textContent=''; }
+  else{ radio.a.pause(); npEl.textContent=''; stHide(); }
 }
 function toggleRadio(){ radio.manualOff=radio.on; setRadio(!radio.on); }
 function toggleEngine(){ eng.manualOff=eng.on; setSound(!eng.on); }
@@ -5166,6 +5204,7 @@ __retryMedia(radio.a,{giveUpAfter:3,
   onGiveUp:src=>{ const t=radio.cur; if(t){ if(/^blob:/.test(src)) t.bad=true; else t.retryAt=Date.now()+30000; } skipTrack(); }});   // retry the same song 3x (switching mirror), then try another and come back to this one later
 radBtn.addEventListener('click',toggleRadio);
 $('nxt').addEventListener('click',skipTrack);
+stnBtn.addEventListener('click',()=>stepStation(1)); stnLabel();
 $('addm').addEventListener('click',()=>$('addf').click());
 $('addf').addEventListener('change',e=>{
   for(const f of e.target.files){
@@ -5207,7 +5246,7 @@ if(!titleOn) setRadio(true);
 playTitle();
 document.addEventListener('visibilitychange',syncMenuMusic);
 function unlockAudio(e){
-  if(e.code==='KeyM'||e.code==='KeyR'||e.code==='KeyN'||(e.target.closest&&e.target.closest('#ui'))) return;
+  if(e.code==='KeyM'||e.code==='KeyR'||e.code==='KeyN'||/^(Digit|Numpad)[12]$/.test(e.code)||(e.target.closest&&e.target.closest('#ui'))) return;
   if(titleOn&&state!=='run'&&state!=='exit'){ if(titleA.paused) playTitle(); if(!titleA.paused){ removeEventListener('keydown',unlockAudio); removeEventListener('pointerdown',unlockAudio); } return; }
   if(!radio.manualOff){ if(!radio.on) setRadio(true); else if(radio.a.paused) radio.a.play().catch(()=>{}); }
   if(!eng.on&&!eng.manualOff) setSound(true);
@@ -7142,7 +7181,7 @@ function fdTex(c,rep,aniso){ const t=new THREE.CanvasTexture(c); t.encoding=THRE
 function fdInjectUI(){
   if(document.getElementById('fdRoot')) return;
   const st=document.createElement('style'); st.textContent=`
-  body.fd-on>*:not(canvas):not(#fdRoot):not(script):not(style){display:none!important}
+  body.fd-on>*:not(canvas):not(#fdRoot):not(#stCard):not(script):not(style){display:none!important}
   #fdRoot{position:fixed;inset:0;display:none;pointer-events:none;z-index:30;font-family:system-ui,Segoe UI,Roboto,sans-serif;color:#fff;user-select:none}
   body.fd-on #fdRoot{display:block}
   #fdSpd{position:absolute;right:26px;bottom:20px;text-align:right;text-shadow:0 2px 10px rgba(0,0,0,.65)}
@@ -7214,7 +7253,7 @@ function fdInjectUI(){
    <button type="button" id="fdWx">WEATHER</button>
    <div id="fdMsg"></div>
    <div id="fdSpd"><div><b id="fdMph">0</b><i>MPH</i></div><div id="fdGear">N</div><div id="fdRev"><div id="fdRevB"></div></div></div>
-   <div id="fdHelp"><kbd>W</kbd>/<kbd>S</kbd> gas / brake·reverse &nbsp; <kbd>A</kbd>/<kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake<br><kbd>C</kbd> camera &nbsp; <kbd>V</kbd> render distance &nbsp; <kbd>H</kbd> skip time &nbsp; <kbd>P</kbd> weather &nbsp; <kbd>B</kbd> look back &nbsp; drag to look around &nbsp; <kbd>R</kbd> reset to road &nbsp; <kbd>Esc</kbd> exit · gamepad works too<br><kbd>M</kbd> engine sound &nbsp; <kbd>T</kbd> radio &nbsp; <kbd>N</kbd> next song &nbsp; <kbd>E</kbd> map &amp; route<br><small>Map: “nfs undercover ds - metropolis” by amogusstrikesback2 (Sketchfab), CC BY 4.0, rescaled</small></div>
+   <div id="fdHelp"><kbd>W</kbd>/<kbd>S</kbd> gas / brake·reverse &nbsp; <kbd>A</kbd>/<kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake<br><kbd>C</kbd> camera &nbsp; <kbd>V</kbd> render distance &nbsp; <kbd>H</kbd> skip time &nbsp; <kbd>P</kbd> weather &nbsp; <kbd>B</kbd> look back &nbsp; drag to look around &nbsp; <kbd>R</kbd> reset to road &nbsp; <kbd>Esc</kbd> exit · gamepad works too<br><kbd>M</kbd> engine sound &nbsp; <kbd>T</kbd> radio &nbsp; <kbd>N</kbd> next song &nbsp; <kbd>1</kbd>/<kbd>2</kbd> radio station &nbsp; <kbd>E</kbd> map &amp; route<br><small>Map: “nfs undercover ds - metropolis” by amogusstrikesback2 (Sketchfab), CC BY 4.0, rescaled</small></div>
     <div id="fdNav"><canvas id="fdNavArrow" width="96" height="96"></canvas><div><div id="fdNavDist"></div><div id="fdNavTxt"></div><div id="fdNavSub"></div></div></div>
     <div id="fdMapOv"><canvas id="fdBig"></canvas>
       <div id="fdMapHd">MAP · <span>DRAG</span> TO PAN · <span>SCROLL</span> TO ZOOM · <span>CLICK</span> A ROAD TO SET A ROUTE</div>
@@ -7943,7 +7982,7 @@ function fdGarageTick(){ const el=fdGarageUI(), near=fdNearGarage(); if(!near) F
 addEventListener('keydown',e=>{ if(!FD.on) return; 
   if((e.code==='Digit3'||e.code==='Numpad3')&&!e.repeat&&fdNearGarage()){ FD.garMenu=!FD.garMenu; FD.k={}; e.preventDefault(); e.stopImmediatePropagation(); return; } if(e.ctrlKey||e.metaKey||e.altKey||/^F\d+$/.test(e.code)) return; e.stopImmediatePropagation(); if(FD_PREVENT[e.code]) e.preventDefault();
   if(e.repeat) return; if(FD.mapOpen){ fdMapKey(e.code); return; } FD.k[e.code]=true; if(e.code==='KeyE'){ fdMapOpen(); return; } if(e.code==='Digit4'||e.code==='Numpad4'){ fdRaceKey(); return; }
-  if(e.code==='Escape'||e.code==='Backspace') fdExit(); else if(e.code==='KeyC') FD.view=(FD.view+1)%3; else if(e.code==='KeyR') fdReset(); else if(e.code==='KeyM') toggleEngine(); else if(e.code==='KeyT') toggleRadio(); else if(e.code==='KeyN') skipTrack(); else if(e.code==='KeyV') fdCycleDist(); else if(e.code==='KeyH') fdSkipTime(); else if(e.code==='KeyP') fdCycleWeather(); },true);
+  if(e.code==='Escape'||e.code==='Backspace') fdExit(); else if(e.code==='KeyC') FD.view=(FD.view+1)%3; else if(e.code==='KeyR') fdReset(); else if(e.code==='KeyM') toggleEngine(); else if(e.code==='KeyT') toggleRadio(); else if(e.code==='KeyN') skipTrack(); else if(/^(Digit|Numpad)[12]$/.test(e.code)) stepStation(/1$/.test(e.code)?-1:1); else if(e.code==='KeyV') fdCycleDist(); else if(e.code==='KeyH') fdSkipTime(); else if(e.code==='KeyP') fdCycleWeather(); },true);
 addEventListener('keyup',e=>{ if(!FD.on) return; FD.k[e.code]=false; e.stopImmediatePropagation(); },true);
 addEventListener('blur',()=>{ FD.k={}; });
 function fdReset(){ const c=FD.c, W=FD.W; let p=FD.safe&&FD.safe[0];   // a spot on solid ground from a couple of seconds ago
