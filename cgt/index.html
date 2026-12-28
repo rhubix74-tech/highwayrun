@@ -453,7 +453,7 @@
   <div class="best">Clean streak <span id="nextB">0</span></div>
   <div class="ex">EXIT in <span id="gExit">10.00</span> mi · cash out <span id="gCash">$0.00</span></div>
   <div class="best">Best <span id="bestP">0</span> pts · <span id="bestM">0.0</span> mi</div></div>
-<div id="title"><div id="tcFade"></div><div id="tcLogo"><span class="l2">Highway Run</span><span class="l3">Press start</span></div><div id="tmenu"><button class="tb" id="tStart"><span>Start run</span></button><button class="tb alt" id="tChal"><span>Challenges<small id="tChalV"></small></span></button><button class="tb alt" id="tShop"><span>Shop<small id="tWal">$0.00</small></span></button><button class="tb alt" id="tGarage"><span>Garage</span></button><button class="tb alt" id="tShow"><span>Showroom</span></button><button class="tb alt" id="tGfx"><span>Settings<small id="tGfxV"></small></span></button><button class="tb alt" id="tLb"><span>Leaderboards<small id="tLbV"></small></span></button><button class="tb alt" id="tHelp"><span>Scores &amp; help</span></button></div></div>
+<div id="title"><div id="tcFade"></div><div id="tcLogo"><span class="l2">Highway Run</span><span class="l3">Press start</span></div><div id="tmenu"><button class="tb" id="tStart"><span>Start run</span></button><button class="tb alt" id="tFreeDrive"><span>Free Drive</span></button><button class="tb alt" id="tChal"><span>Challenges<small id="tChalV"></small></span></button><button class="tb alt" id="tShop"><span>Shop<small id="tWal">$0.00</small></span></button><button class="tb alt" id="tGarage"><span>Garage</span></button><button class="tb alt" id="tShow"><span>Showroom</span></button><button class="tb alt" id="tGfx"><span>Settings<small id="tGfxV"></small></span></button><button class="tb alt" id="tLb"><span>Leaderboards<small id="tLbV"></small></span></button><button class="tb alt" id="tHelp"><span>Scores &amp; help</span></button></div></div>
 <div id="cine"><div class="bar top"></div><div class="bar bot"></div><div class="cap" id="cineCap"></div></div>
 <button id="admBtn" hidden>ADMIN</button>
 <div id="adm"><div class="card"><h1>Admin</h1><p>Edit wallet · nothing is saved while admin mode is on</p><div id="admW" class="nb"></div>
@@ -3753,7 +3753,7 @@ $('gList').addEventListener('click',e=>{ const b=e.target.closest('.gcar'); if(!
 $('gList').addEventListener('click',e=>{ const b=e.target.closest('.gcar'); if(!b) return; const james=b.dataset.id==='jr34', harv=b.dataset.id==='harv', madd=b.dataset.id==='mccx', amy=b.dataset.id==='az280', tyl=b.dataset.id==='tp72'; if(!james&&!harv&&!madd&&!amy&&!tyl&&b.dataset.id!=='df360'&&!CS.owned.includes(b.dataset.id)) return;
   JM.sel=james; JM.selH=harv; JM.selM=madd; JM.selA=amy; JM.selT=tyl; JM.selD=b.dataset.id==='df360'; if(JM.selD) CS.sel='f360'; if(tyl) CS.sel='p72'; if(amy) CS.sel='z280'; if(james) CS.sel='r34'; if(harv) CS.sel='raptor'; if(madd) CS.sel='ccx'; JM.booted=true; saveJames(); saveCars(); applyCar(); syncRaptorPaint(); syncCcxPaint(); syncZ280Paint(); syncP72Paint(); syncF360Paint(); renderGarage(); });
 $('gBack').addEventListener('click',()=>setGarage(false));
-$('garageBtn').addEventListener('click',()=>setGarage(true)); $('tGarage').addEventListener('click',()=>setGarage(true));
+$('garageBtn').addEventListener('click',()=>setGarage(true)); $('tGarage').addEventListener('click',()=>setGarage(true)); $('tFreeDrive').addEventListener('click',()=>fdEnter());
 $('smile').addEventListener('click',()=>{ const a=prompt('ask me:'); if(a===null) return; if(a.trim().toLowerCase()==='anything') setBM(true); else alert('wrong answer'); });
 $('bmClose').addEventListener('click',()=>setBM(false));
 $('shopBtn').addEventListener('click',()=>setShop(true)); $('shopClose').addEventListener('click',()=>setShop(false));
@@ -7203,7 +7203,6 @@ function fdInjectUI(){
   #fdRev{width:min(300px,52vw);height:8px;background:rgba(255,255,255,.16);border-radius:6px;margin:8px 0 0 auto;overflow:hidden}
   #fdRev div{height:100%;width:0;background:linear-gradient(90deg,#6fd0ff,#fff 70%,#ff4d4d);border-radius:6px}
   #fdTag{position:absolute;left:50%;top:12px;transform:translateX(-50%);font:700 11px system-ui;letter-spacing:.22em;background:rgba(0,0,0,.45);padding:6px 14px;border-radius:999px;backdrop-filter:blur(4px)}
-  #fdTag span{color:#ffd24d}
   #fdHelp{position:absolute;left:18px;bottom:14px;font:600 12px/1.5 system-ui;opacity:.82;text-shadow:0 1px 6px #000;max-width:46vw;transition:opacity .6s}
   #fdHelp kbd{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);border-radius:5px;padding:0 5px;font:700 11px system-ui}
   #fdMapW{position:absolute;left:18px;top:18px;width:176px;height:176px;border-radius:50%;overflow:hidden;border:3px solid rgba(255,255,255,.75);box-shadow:0 4px 18px rgba(0,0,0,.5);background:#222}
@@ -7211,13 +7210,11 @@ function fdInjectUI(){
   #fdMsg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font:800 26px system-ui;letter-spacing:.06em;text-shadow:0 3px 14px rgba(0,0,0,.7);opacity:0;transition:opacity .25s;text-align:center}
   #fdExit{position:absolute;right:16px;top:14px;pointer-events:auto;background:rgba(0,0,0,.5);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;font:700 12px system-ui;letter-spacing:.12em;padding:8px 16px;cursor:pointer}
   #fdExit:hover{background:rgba(180,20,20,.75)}
-  #fdWx{position:absolute;right:16px;top:132px;pointer-events:auto;background:rgba(0,0,0,.5);color:#bfe0ff;border:1px solid rgba(255,255,255,.35);border-radius:999px;font:700 11px system-ui;letter-spacing:.12em;padding:7px 14px;cursor:pointer}
-  #fdClock{position:absolute;right:16px;top:92px;pointer-events:auto;background:rgba(0,0,0,.5);color:#ffd98a;border:1px solid rgba(255,255,255,.35);border-radius:999px;font:800 13px system-ui;letter-spacing:.08em;font-variant-numeric:tabular-nums;padding:7px 14px;cursor:pointer}
+  #fdWx{position:absolute;right:16px;top:132px;pointer-events:none;background:rgba(0,0,0,.5);color:#bfe0ff;border:1px solid rgba(255,255,255,.35);border-radius:999px;font:700 11px system-ui;letter-spacing:.12em;padding:7px 14px;cursor:default}
+  #fdClock{position:absolute;right:16px;top:92px;pointer-events:none;background:rgba(0,0,0,.5);color:#ffd98a;border:1px solid rgba(255,255,255,.35);border-radius:999px;font:800 13px system-ui;letter-spacing:.08em;font-variant-numeric:tabular-nums;padding:7px 14px;cursor:default}
   #fdDist{position:absolute;right:16px;top:54px;pointer-events:auto;background:rgba(0,0,0,.5);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;font:700 11px system-ui;letter-spacing:.12em;padding:7px 14px;cursor:pointer}
   #fdSlide{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);font:900 20px system-ui;letter-spacing:.2em;color:#ffd24d;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .15s}
   #fdESC{position:absolute;left:50%;bottom:calc(16% + 30px);transform:translateX(-50%);font:800 12px system-ui;letter-spacing:.18em;color:#9fe7ff;opacity:0;transition:opacity .15s;text-shadow:0 1px 6px #000}
-  #fdSecret{display:block;margin:12px auto 0;background:none;border:0;color:#fff;opacity:.1;font:700 10px system-ui;letter-spacing:.2em;cursor:pointer;padding:6px 10px;transition:opacity .2s}
-  #fdSecret:hover{opacity:.95;color:#ffd24d}
   #fdNav{position:absolute;left:50%;top:46px;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:rgba(9,14,24,.76);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:8px 20px 8px 10px;backdrop-filter:blur(6px);min-width:250px;box-shadow:0 6px 22px rgba(0,0,0,.4)}
   #fdNav.on{display:flex}
   #fdNavArrow{width:58px;height:58px;flex:none}
@@ -7257,15 +7254,15 @@ function fdInjectUI(){
   #fdPick div{display:flex;gap:6px}
   `; document.head.appendChild(st);
   const d=document.createElement('div'); d.id='fdRoot'; d.innerHTML=`
-   <div id="fdTag">FREE DRIVE <span>· PROTOTYPE</span></div>
+   <div id="fdTag">FREE DRIVE</div>
    <div id="fdMapW"><canvas id="fdMap" width="352" height="352"></canvas></div>
    <button id="fdExit" type="button">EXIT · ESC</button>
    <button type="button" id="fdDist">VIEW</button>
-   <button type="button" id="fdClock" title="Skip ahead 3 hours (H)"></button>
-   <button type="button" id="fdWx">WEATHER</button>
+   <div id="fdClock" aria-label="World time"></div>
+   <div id="fdWx" aria-label="Weather status">WEATHER</div>
    <div id="fdMsg"></div>
    <div id="fdSpd"><div><b id="fdMph">0</b><i>MPH</i></div><div id="fdGear">N</div><div id="fdRev"><div id="fdRevB"></div></div></div>
-   <div id="fdHelp"><kbd>W</kbd>/<kbd>S</kbd> gas / brake·reverse &nbsp; <kbd>A</kbd>/<kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake<br><kbd>C</kbd> camera &nbsp; <kbd>V</kbd> render distance &nbsp; <kbd>H</kbd> skip time &nbsp; <kbd>P</kbd> weather &nbsp; <kbd>B</kbd> look back &nbsp; drag to look around &nbsp; <kbd>R</kbd> reset to road &nbsp; <kbd>Esc</kbd> exit · gamepad works too<br><kbd>M</kbd> engine sound &nbsp; <kbd>T</kbd> radio &nbsp; <kbd>N</kbd> next song &nbsp; <kbd>1</kbd>/<kbd>2</kbd> radio station &nbsp; <kbd>E</kbd> map &amp; route<br><small>Map: “nfs undercover ds - metropolis” by amogusstrikesback2 (Sketchfab), CC BY 4.0, rescaled</small></div>
+   <div id="fdHelp"><kbd>W</kbd>/<kbd>S</kbd> gas / brake·reverse &nbsp; <kbd>A</kbd>/<kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake<br><kbd>C</kbd> camera &nbsp; <kbd>V</kbd> render distance &nbsp; <kbd>B</kbd> look back &nbsp; drag to look around &nbsp; <kbd>R</kbd> reset to road &nbsp; <kbd>Esc</kbd> exit · gamepad works too<br><kbd>M</kbd> engine sound &nbsp; <kbd>T</kbd> radio &nbsp; <kbd>N</kbd> next song &nbsp; <kbd>1</kbd>/<kbd>2</kbd> radio station &nbsp; <kbd>E</kbd> map &amp; route<br><small>Map: “nfs undercover ds - metropolis” by amogusstrikesback2 (Sketchfab), CC BY 4.0, rescaled</small></div>
     <div id="fdNav"><canvas id="fdNavArrow" width="96" height="96"></canvas><div><div id="fdNavDist"></div><div id="fdNavTxt"></div><div id="fdNavSub"></div></div></div>
     <div id="fdMapOv"><canvas id="fdBig"></canvas>
       <div id="fdMapHd">MAP · <span>DRAG</span> TO PAN · <span>SCROLL</span> TO ZOOM · <span>CLICK</span> A ROAD TO SET A ROUTE</div>
@@ -7275,21 +7272,14 @@ function fdInjectUI(){
   document.body.appendChild(d);
   $('fdExit').addEventListener('click',()=>fdExit());
   $('fdDist').addEventListener('click',e=>{ e.currentTarget.blur(); fdCycleDist(); });
-  $('fdClock').addEventListener('click',e=>{ e.currentTarget.blur(); fdSkipTime(); });
-  $('fdWx').addEventListener('click',e=>{ e.currentTarget.blur(); fdCycleWeather(); });
   fdMapWire();
-  // secret admin button (nearly invisible until hovered)
-  const sb=document.createElement('button'); sb.id='fdSecret'; sb.type='button'; sb.textContent='· · ·'; sb.title='';
-  sb.addEventListener('mouseenter',()=>{ if(!FD.status) sb.textContent='FREE DRIVE · PROTOTYPE'; }); sb.addEventListener('mouseleave',()=>{ if(!FD.status) sb.textContent='· · ·'; });
-  sb.addEventListener('click',()=>fdEnter());
-  const close=$('admClose'); close.parentNode.insertBefore(sb,close.nextSibling);
 }
 
 /* ---------- city map (metropolis.glb) ---------- */
 const FD_MAP={url:'metropolis.glb', scale:.6, cx:-436.97, cz:277.28};   // model units -> metres, and the model point that becomes the world origin
 const FD_KIND={'mat_4.030':0,'mat_4.030_2':0,'mat_4.030_23':0,'mat_4.030_28':0,'mat_4.030_32':0,'mat_4.030_37':0,'mat_4.030_48':0,'mat_4.030_1':5,'mat_4.030_15':5,'mat_4.030_0':1,'mat_4.030_38':1,'mat_4.030_41':2,'mat_4.030_35':3,'mat_4.030_3':4,'mat_4.030_10':4,'mat_4.030_25':4,'mat_4.030_39':4,'glitz_ad':4,'glitz_line':0};
 /* says what free drive is doing on the button itself: ordinary popups are hidden behind the admin panel */
-function fdStatus(text,bad){ const b=document.getElementById('fdSecret'); FD.status=text||''; if(b){ b.textContent=text||'· · ·'; b.style.cssText=text?'opacity:1;white-space:normal;max-width:100%;'+(bad?'color:#ff8a8a':''):''; } }
+function fdStatus(text,bad){ const b=document.getElementById('tFreeDrive'); FD.status=text||''; if(b){ const label=b.querySelector('span'); if(label) label.textContent=text||'Free Drive'; b.style.color=bad?'#b30d0d':''; b.title=text||'Enter Free Drive'; } }
 function fdFail(what,e){ console.error('[free drive] '+what,e); fdStatus('Free drive: '+what+(e&&e.message?' ('+e.message+')':'')+'. Click to try again.',true); }
 function fdLoadMap(then){
   if(FD.map) return then();
@@ -7681,7 +7671,7 @@ function fdWeatherTick(c,dt){
   if(Q.drops){ const d=smooth(.1,.7,X.drop); PAINT_U.dropK.value=d; M.paint.clearcoatNormalScale.set(d*1.1,d*1.1); M.glass.normalScale.set(d*1.3,d*1.3); }
   if(k>.02&&!X.audio) fdRainSoundInit();
   if(X.audio){ const t=X.audio.ctx.currentTime; X.audio.out.gain.setTargetAtTime(Math.pow(k,.8)*(.75+Math.min(.35,Math.abs(c.u)/150))*(covered?.45:1),t,.15); X.audio.roof.frequency.setTargetAtTime(covered?900:16000,t,.1); }
-  const b=document.getElementById('fdWx'), txt='WEATHER '+(race?'RACE':FD_WX_NAMES[X.mode])+(k>.05?' · RAINING':'')+' · P'; if(b&&b.textContent!==txt) b.textContent=txt;
+  const b=document.getElementById('fdWx'), txt='WEATHER '+(race?'RACE':FD_WX_NAMES[X.mode])+(k>.05?' · RAINING':''); if(b&&b.textContent!==txt) b.textContent=txt;
 }
 
 /* ---------- NPC meshes (clones of the highway traffic models, no road-bend shader) ---------- */
@@ -7996,7 +7986,7 @@ function fdGarageTick(){ const el=fdGarageUI(), near=fdNearGarage(); if(!near) F
 addEventListener('keydown',e=>{ if(!FD.on) return; 
   if((e.code==='Digit3'||e.code==='Numpad3')&&!e.repeat&&fdNearGarage()){ FD.garMenu=!FD.garMenu; FD.k={}; e.preventDefault(); e.stopImmediatePropagation(); return; } if(e.ctrlKey||e.metaKey||e.altKey||/^F\d+$/.test(e.code)) return; e.stopImmediatePropagation(); if(FD_PREVENT[e.code]) e.preventDefault();
   if(e.repeat) return; if(FD.mapOpen){ fdMapKey(e.code); return; } FD.k[e.code]=true; if(e.code==='KeyE'){ fdMapOpen(); return; } if(e.code==='Digit4'||e.code==='Numpad4'){ fdRaceKey(); return; }
-  if(e.code==='Escape'||e.code==='Backspace') fdExit(); else if(e.code==='KeyC') FD.view=(FD.view+1)%3; else if(e.code==='KeyR') fdReset(); else if(e.code==='KeyM') toggleEngine(); else if(e.code==='KeyT') toggleRadio(); else if(e.code==='KeyN') skipTrack(); else if(/^(Digit|Numpad)[12]$/.test(e.code)) stepStation(/1$/.test(e.code)?-1:1); else if(e.code==='KeyV') fdCycleDist(); else if(e.code==='KeyH') fdSkipTime(); else if(e.code==='KeyP') fdCycleWeather(); },true);
+  if(e.code==='Escape'||e.code==='Backspace') fdExit(); else if(e.code==='KeyC') FD.view=(FD.view+1)%3; else if(e.code==='KeyR') fdReset(); else if(e.code==='KeyM') toggleEngine(); else if(e.code==='KeyT') toggleRadio(); else if(e.code==='KeyN') skipTrack(); else if(/^(Digit|Numpad)[12]$/.test(e.code)) stepStation(/1$/.test(e.code)?-1:1); else if(e.code==='KeyV') fdCycleDist(); },true);
 addEventListener('keyup',e=>{ if(!FD.on) return; FD.k[e.code]=false; e.stopImmediatePropagation(); },true);
 addEventListener('blur',()=>{ FD.k={}; });
 function fdReset(){ const c=FD.c, W=FD.W; let p=FD.safe&&FD.safe[0];   // a spot on solid ground from a couple of seconds ago
@@ -8815,7 +8805,7 @@ const admB=(a,t)=>'<button type="button" data-adm="'+a+'" style="'+ADM_BTN+'">'+
 function fdAdminRender(){ const el=document.getElementById('fdAdm'); if(!el) return; const locked=fdLockedRaces().length, all=fdAllRaces().filter(r=>typeof r.lock==='function').length;
   el.innerHTML='<div style="font:800 17px system-ui;margin-bottom:2px">Free Drive · Admin</div><div style="font-size:11px;opacity:.65;margin-bottom:10px">Wallet, time and unlocks last this session only. Campaign wins still save. Build '+FD_BUILD+'</div>'
    +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7">WALLET · '+money(wallet)+'</div>'+admB('cash:1000','+$10')+admB('cash:10000','+$100')+admB('cash:100000','+$1,000')+admB('cash:0','Empty')
-   +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7;margin-top:10px">WORLD</div>'+admB('time','Skip time +3 h')+admB('dist','Render distance')+'<div style="font-size:11px;opacity:.65;margin-top:6px">Race barriers removed: '+(FD.barriersCut||0)+' triangles'+(FD.barrierInfo?' ('+FD.barrierInfo+')':'')+'</div>'
+   +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7;margin-top:10px">WORLD</div>'+admB('time','Skip time +3 h')+admB('weather','Weather · '+FD_WX_NAMES[FD_WX.mode]+' (cycle)')+admB('dist','Render distance')+'<div style="font-size:11px;opacity:.65;margin-top:6px">Race barriers removed: '+(FD.barriersCut||0)+' triangles'+(FD.barrierInfo?' ('+FD.barrierInfo+')':'')+'</div>'
    +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7;margin-top:10px">CAMPAIGN</div>'
    +FD_CAMPAIGNS.map(c=>{ const won=c.races.filter(r=>JM.won.includes(r.id)).length, lk=c.races.filter(r=>typeof r.lock==='function'&&r.lock(r)).length, st=lk===0?'open':lk===c.races.length?'🔒 locked':'🔒 '+lk+' locked';
       return '<div style="font-size:12px;margin-top:5px">'+c.name+' · '+won+'/'+c.races.length+' won · '+st+(won?' '+admB('clear:'+c.id,'Clear wins'):'')+'</div>'; }).join('')
@@ -8825,7 +8815,7 @@ function fdAdminPanel(on){ if(!ADMIN||!FD.on) on=false; let el=document.getEleme
   if(!el){ if(!on) return; el=document.createElement('div'); el.id='fdAdm'; el.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);max-height:84vh;overflow:auto;padding:16px 18px;z-index:7;pointer-events:auto;color:#fff;background:rgba(9,14,24,.9);border:1px solid rgba(255,255,255,.22);border-radius:16px;backdrop-filter:blur(8px)';
     document.getElementById('fdRoot').appendChild(el);
     el.addEventListener('click',e=>{ const b=e.target.closest('[data-adm]'); if(!b) return; const [k,v]=b.dataset.adm.split(':'); b.blur();
-      if(k==='cash') setWallet(v==='0'?0:wallet+(+v)); else if(k==='time') fdSkipTime(); else if(k==='dist') fdCycleDist(); else if(k==='close') return fdAdminPanel(false);
+      if(k==='cash') setWallet(v==='0'?0:wallet+(+v)); else if(k==='time') fdSkipTime(); else if(k==='weather') fdCycleWeather(); else if(k==='dist') fdCycleDist(); else if(k==='close') return fdAdminPanel(false);
       else if(k==='verify'){ fdAdminPanel(false); fdVerifyRaces(); return; }
       else if(k==='unlock'){ fdAdminUnlockAllRaces(!FD_ADMIN.unlockAll); } else if(k==='clear'){ const C=FD_CAMPAIGNS.find(c=>c.id===v); if(C){ JM.won=JM.won.filter(i=>!C.races.some(r=>r.id===i)); saveJames(); fdMsg('CLEARED SAVED WINS · '+C.name.toUpperCase(),2.2); } } else if(k==='reset'){ FD.admReset=1; } else if(k==='reset!'){ FD.admReset=0; JM.won=[]; JM.tyler=false; JM.selT=false; JM.car=false; JM.sel=false; JM.harv=false; JM.selH=false; JM.madd=false; JM.selM=false; JM.amy=false; JM.selA=false; JM.darius=false; JM.selD=false; saveJames(); syncRaptorPaint(); syncCcxPaint(); fdMsg('CAMPAIGN PROGRESS RESET',2); }
       if(k!=='reset') FD.admReset=0; fdAdminRender(); }); }
