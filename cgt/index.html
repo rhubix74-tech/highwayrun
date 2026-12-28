@@ -7478,7 +7478,9 @@ function fdBuildWorld(){
   const isle=fdAddIsland(FD.map), all=fdPrepMap(FD.map), sc=new THREE.Scene(); FD.scene=sc;
   const cityN=all.kinds.length; if(MZ.root){ fdAddMonza(all); fdAddLink(all,sc); }
   const cut=MZ.root?fdInTheWay(all,cityN):new Set(), data={tris:[],kinds:[],faces:[],owner:[]}, from=[]; let cityTris=0;
-  { const names=new Set(); let n=0; for(let t=0;t<isle.cityTris&&t<all.kinds.length;t++) if(all.kinds[t]===5){ cut.add(t); n++; names.add(all.faces[t].name); }
+  { const names=new Set(); let n=0; for(let t=0;t<isle.cityTris&&t<all.kinds.length;t++) if(all.kinds[t]===5){ const o=t*9, mx=(all.tris[o]+all.tris[o+3]+all.tris[o+6])/3, mz=(all.tris[o+2]+all.tris[o+5]+all.tris[o+8])/3;
+      if((mx<-100&&mz<-100)||(mx<-470&&mz<90)) continue;   // the ocean loop keeps its borders
+      cut.add(t); n++; names.add(all.faces[t].name); }
     FD.barriersCut=n; FD.barrierMats=[...names]; FD.barrierInfo=FD.barrierMats.join(' · '); console.info('[free drive] removed '+n+' barrier triangles ('+FD.barrierInfo+')'); }
   for(let t=0;t<all.kinds.length;t++){ if(cut.has(t)) continue; for(let k=0;k<9;k++) data.tris.push(all.tris[t*9+k]); data.kinds.push(all.kinds[t]); data.faces.push(all.faces[t]); data.owner.push(all.owner[t*2],all.owner[t*2+1]); from.push(t); if(t<isle.cityTris) cityTris++; }
   fdFillBarrierSlots(all,cut,data,sc);
@@ -8784,16 +8786,76 @@ function fdAdminRender(){ const el=document.getElementById('fdAdm'); if(!el) ret
    +'<div style="font:800 11px system-ui;letter-spacing:.1em;opacity:.7;margin-top:10px">CAMPAIGN</div>'
    +FD_CAMPAIGNS.map(c=>{ const won=c.races.filter(r=>JM.won.includes(r.id)).length, lk=c.races.filter(r=>typeof r.lock==='function'&&r.lock(r)).length, st=lk===0?'open':lk===c.races.length?'🔒 locked':'🔒 '+lk+' locked';
       return '<div style="font-size:12px;margin-top:5px">'+c.name+' · '+won+'/'+c.races.length+' won · '+st+(won?' '+admB('clear:'+c.id,'Clear wins'):'')+'</div>'; }).join('')
-   +admB('unlock',FD_ADMIN.unlockAll?'Re-lock races':'Unlock all races'+(locked?' ('+locked+' locked)':''))+(all?'':'')+admB(FD.admReset?'reset!':'reset','Reset campaign progress'+(FD.admReset?' – click again':''))
+   +admB('verify','Test every race is beatable')+admB('unlock',FD_ADMIN.unlockAll?'Re-lock races':'Unlock all races'+(locked?' ('+locked+' locked)':''))+(all?'':'')+admB(FD.admReset?'reset!':'reset','Reset campaign progress'+(FD.admReset?' – click again':''))
    +'<div style="margin-top:12px;text-align:right">'+admB('close','Close')+'</div>'; }
 function fdAdminPanel(on){ if(!ADMIN||!FD.on) on=false; let el=document.getElementById('fdAdm');
   if(!el){ if(!on) return; el=document.createElement('div'); el.id='fdAdm'; el.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);max-height:84vh;overflow:auto;padding:16px 18px;z-index:7;pointer-events:auto;color:#fff;background:rgba(9,14,24,.9);border:1px solid rgba(255,255,255,.22);border-radius:16px;backdrop-filter:blur(8px)';
     document.getElementById('fdRoot').appendChild(el);
     el.addEventListener('click',e=>{ const b=e.target.closest('[data-adm]'); if(!b) return; const [k,v]=b.dataset.adm.split(':'); b.blur();
       if(k==='cash') setWallet(v==='0'?0:wallet+(+v)); else if(k==='time') fdSkipTime(); else if(k==='dist') fdCycleDist(); else if(k==='close') return fdAdminPanel(false);
+      else if(k==='verify'){ fdAdminPanel(false); fdVerifyRaces(); return; }
       else if(k==='unlock'){ fdAdminUnlockAllRaces(!FD_ADMIN.unlockAll); } else if(k==='clear'){ const C=FD_CAMPAIGNS.find(c=>c.id===v); if(C){ JM.won=JM.won.filter(i=>!C.races.some(r=>r.id===i)); saveJames(); fdMsg('CLEARED SAVED WINS · '+C.name.toUpperCase(),2.2); } } else if(k==='reset'){ FD.admReset=1; } else if(k==='reset!'){ FD.admReset=0; JM.won=[]; JM.tyler=false; JM.selT=false; JM.car=false; JM.sel=false; JM.harv=false; JM.selH=false; JM.madd=false; JM.selM=false; JM.amy=false; JM.selA=false; JM.darius=false; JM.selD=false; saveJames(); syncRaptorPaint(); syncCcxPaint(); fdMsg('CAMPAIGN PROGRESS RESET',2); }
       if(k!=='reset') FD.admReset=0; fdAdminRender(); }); }
   el.style.display=on?'block':'none'; FD.admOpen=!!on; if(on) fdAdminRender(); }
+/* ---------------- beatability test (admin): every race is driven with no rendering, using the game's own rival physics, rubber banding
+   and contact, against a reference driver in the car you have selected. PASS = the reference wins with at least FD_MARGIN to spare */
+const FD_MARGIN=.04, FD_SIM_DT=1/120;
+const FD_REF=[{n:'strong',lat:1.6,brk:13},{n:'expert',lat:1.95,brk:16},{n:'careful',lat:1.3,brk:11}];   // cornering (x grip) and braking the reference asks for
+function* fdSimRace(R,mine,ref){
+  const W=FD.W, P=fdRacePath(R), base=P.loop?0:96, race={R,P,base,count:0,time:0};
+  const T=R.showcase?{list:[],update(){},collide(){}}:fdRaceField(W,R,race,mine,R.boss?[fdLeadCar(R)]:fdRivalIds(R));
+  if(R.showcase) race.line0=fdRacingLine(W,P,4.5);
+  const clock=R.showcase?fdShowClock(W,P,mine,base,R.slack).T:0;
+  const a=fdAt(P,base), g=W.floorAt(a.x,a.z,8), gy=g?g.h:-1.8, grid=R.showcase?base:R.boss?base-8:base-56, off=R.boss?3.8:0;
+  T.list.forEach((n,i)=>{ n.y=gy; fdAiPlace(W,P,n,base-8-((i/2)|0)*8,i%2?3.8:-3.8); });
+  const me={spec:Object.assign({},mine,{hover:0}),boss:true,react:.25,side:0,ph:0,rb:1,y:gy,done:0};
+  me.V=fdSpeedProfile(P,race.line0,me.spec,me.spec.mu*9.81*ref.lat*(R.rain?.78:1),ref.brk);
+  fdAiPlace(W,P,me,grid,off); race.prog=me.s; race.off=me.off;
+  let rival=Infinity, mineT=0, stuck=0, k=0;
+  const limit=P.total/8+30;   // nobody should need longer than this
+  while(race.time<limit){
+    race.time+=FD_SIM_DT; T.update(FD_SIM_DT);
+    const c=me.c; FDC.stepCar(c,fdAiDrive(W,race,me,T.list.length?T.list:[],FD_SIM_DT),FD_SIM_DT,W); fdAiTrack(P,me); T.collide(c);
+    const f=W.floorAt(c.x,c.z,c.y+1.2); stuck=(race.time>3&&Math.abs(c.u)<2)||Math.abs(me.off)>16?stuck+FD_SIM_DT:0;
+    if(stuck>2.2||(f&&f.k===3&&!c.air)){ const at=me.s; fdAiPlace(W,P,me,at,race.line0.O[fdAt(P,at).i]); me.c.u=8; stuck=0; FD.c=me.c; }
+    race.prog=me.s; race.off=me.off;
+    for(const n of T.list) if(n.done&&n.done<rival) rival=n.done;
+    if(!mineT&&me.s-base>=P.total) mineT=race.time;
+    if(mineT&&(R.showcase||rival<Infinity||race.time>mineT*1.15)) break;
+    if(!mineT&&rival<Infinity&&race.time>rival*1.25) break;
+    if(++k%60===0) yield me.c;
+  }
+  if(R.showcase) rival=clock;
+  return {mine:mineT||Infinity,rival,spare:mineT?(Math.min(rival,mineT*1.15)-mineT)/mineT:-1};
+}
+/* runs one simulation in short slices so the page stays responsive; the player's car and the weather are put back after every slice */
+function fdSimSlices(R,mine,ref){ return new Promise((done,fail)=>{ const it=fdSimRace(R,mine,ref); let ghost=null;
+  const slice=()=>{ if(!FD.on||FD.verifyStop) return done(null);
+    const keep={c:FD.c,y:FD.W.refY,k:FD_WX.k,d:FD_WX.drop}; if(ghost) FD.c=ghost; FD_WX.k=FD_WX.drop=R.rain?.9:0;
+    let q, err=null; try{ if(!ghost) FD.c=Object.assign({},keep.c,{u:0}); const t=performance.now(); do q=it.next(); while(!q.done&&(ghost=FD.c=q.value)&&performance.now()-t<24); }catch(e){ err=e; }
+    FD.c=keep.c; FD.W.refY=keep.y; FD_WX.k=keep.k; FD_WX.drop=keep.d;
+    if(err) return fail(err); if(q.done) return done(q.value); setTimeout(slice,0); };
+  slice(); }); }
+function fdVerifyPanel(html){ let el=document.getElementById('fdVerify'); if(!el){ el=document.createElement('div'); el.id='fdVerify'; el.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,94vw);max-height:84vh;overflow:auto;padding:14px 16px;z-index:8;pointer-events:auto;color:#fff;background:rgba(8,12,20,.95);border-radius:14px;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;user-select:text';
+    document.getElementById('fdRoot').appendChild(el); el.addEventListener('click',e=>{ if(e.target.dataset.v){ FD.verifyStop=true; el.style.display='none'; } }); }
+  el.style.display='block'; el.innerHTML='<button type="button" data-v="x" style="float:right">Stop / close</button>'+html; }
+async function fdVerifyRaces(){
+  if(FD.verifying||FD.race||!ADMIN) return; FD.verifying=true; FD.verifyStop=false;
+  const mine=Object.assign({},FD.c.S), list=fdAllRaces(), rows=[], car=(CARS.find(v=>v.id===CS.sel)||{}).name||CS.sel;
+  const head=()=>'BEATABILITY · '+car+' · AI '+FD_DIFFS[fdDiff].name+' (street races) · margin '+FD_MARGIN*100+'%\n';
+  try{ for(let i=0;i<list.length&&!FD.verifyStop;i++){ const R=list[i];
+      fdVerifyPanel(head()+'Testing '+(i+1)+'/'+list.length+' · '+R.name+'\n\n'+rows.join('\n'));
+      if(R.monza&&!MZ.root){ rows.push('SKIP   '+R.name+' (Monza not loaded)'); continue; }
+      let best=null;
+      try{ for(const ref of FD_REF){ const r=await fdSimSlices(R,mine,ref); if(!r) break; if(!best||r.spare>best.spare) best=Object.assign(r,{ref:ref.n}); if(best.spare>=FD_MARGIN) break; }
+        if(!best) break;
+        const v=best.spare>=FD_MARGIN?'PASS ':best.spare>=0?'TIGHT':'FAIL ', t=x=>x===Infinity?'—':x.toFixed(1)+'s';
+        rows.push(v+'  '+R.name+' · you '+t(best.mine)+' vs '+t(best.rival)+' ('+(best.mine===Infinity?'no finish':(best.spare>=.15?'15%+':(best.spare*100).toFixed(1)+'%'))+', '+best.ref+')');
+      }catch(e){ console.error(e); rows.push('ERROR  '+R.name+' · '+e.message); } }
+    const n=t=>rows.filter(r=>r.startsWith(t)).length;
+    if(!FD.verifyStop) fdVerifyPanel(head()+n('PASS')+' pass · '+n('TIGHT')+' tight · '+n('FAIL')+' fail · '+n('ERROR')+' error · '+n('SKIP')+' skipped\n\n'+rows.join('\n'));
+    console.info(head()+rows.join('\n'));
+  } finally{ FD.verifying=false; } }
 const fdAdminClose=()=>fdAdminPanel(false);
 /* future-proof: works from the registry, so races added by later campaign parts are covered with no change here */
 function fdAdminUnlockAllRaces(on){ FD_ADMIN.unlockAll=on!==false; const n=fdAllRaces().filter(r=>typeof r.lock==='function').length; fdMsg(FD_ADMIN.unlockAll?'ALL RACES UNLOCKED · '+n+' LOCKABLE':'RACES LOCKED AGAIN',2.2); return n; }
