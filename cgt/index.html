@@ -8155,22 +8155,30 @@ function fdRoadFit(P,W,R){ if(P.fit||R.monza||!W||!W.floorAt) return P; P.fit=1;
     if(L) for(const w of L){ if(w.y1<h+.45||w.y0>h+1.45) continue; const sx=w.x1-w.x0, sz=w.z1-w.z0, t=Math.max(0,Math.min(1,((x-w.x0)*sx+(z-w.z0)*sz)/(sx*sx+sz*sz||1))); if(Math.hypot(x-w.x0-sx*t,z-w.z0-sz*t)<1) return null; } return h; };
   const f0=W.floorAt(P.X[0],P.Z[0],8); let y=f0?f0.h:-1.8, side=1;
   for(let i=0;i<N;i++){ let h=clear(P.X[i],P.Z[i],y); if(h!==null){ ys[i]=y=h; continue; } bad++; let ok=false;
-    for(let d=.8;d<=14&&!ok;d+=.8) for(const sd of [side,-side]){ h=clear(P.X[i]+nx[i]*d*sd,P.Z[i]+nz[i]*d*sd,y); if(h!==null){ dev[i]=d*sd; side=sd; ys[i]=y=h; ok=true; maxd=Math.max(maxd,d); break; } }
+    for(let d=.8;d<=7&&!ok;d+=.8) for(const sd of [side,-side]){ h=clear(P.X[i]+nx[i]*d*sd,P.Z[i]+nz[i]*d*sd,y); if(h!==null){ dev[i]=d*sd; side=sd; ys[i]=y=h; ok=true; maxd=Math.max(maxd,d); break; } }
     if(!ok){ left++; ys[i]=y; } }
   P.fitInfo={bad,left,maxd:+maxd.toFixed(1)};
   if(!bad||bad>N*.5) return P;   // already clear, or not a road route at all
   // ease the sideways shifts in and out so the line stays smooth, keeping only smoothed values that are still clear road
-  for(let pass=0;pass<4;pass++){ const nd=Float32Array.from(dev); for(let i=0;i<N;i++){ let near=false; for(let k=-4;k<=4;k++){ let j=i+k; if(P.loop) j=(j+N)%N; else if(j<0||j>=N) continue; if(dev[j]!==0){ near=true; break; } } if(!near) continue;
+  for(let pass=0;pass<10;pass++){ const nd=Float32Array.from(dev); for(let i=0;i<N;i++){ let near=false; for(let k=-10;k<=10;k++){ let j=i+k; if(P.loop) j=(j+N)%N; else if(j<0||j>=N) continue; if(dev[j]!==0){ near=true; break; } } if(!near) continue;
       const a=P.loop?(i+N-1)%N:Math.max(0,i-1), b=P.loop?(i+1)%N:Math.min(N-1,i+1), d2=(dev[a]+2*dev[i]+dev[b])/4; if(clear(P.X[i]+nx[i]*d2,P.Z[i]+nz[i]*d2,ys[i])!==null) nd[i]=d2; } dev.set(nd); }
   for(let i=0;i<N;i++){ P.X[i]+=nx[i]*dev[i]; P.Z[i]+=nz[i]*dev[i]; }
   for(let i=1;i<N;i++) P.S[i]=P.S[i-1]+Math.hypot(P.X[i]-P.X[i-1],P.Z[i]-P.Z[i-1]);
   P.len=P.S[N-1]+(P.loop?Math.hypot(P.X[0]-P.X[N-1],P.Z[0]-P.Z[N-1]):0); P.total=P.loop?P.len*R.laps:P.len-96;
   console.info('[free drive] route fit '+R.id+': '+bad+' off-road samples, '+left+' could not be fixed, max shift '+maxd.toFixed(1)+' m'); return P; }
+/* road layers (k=0 floors) stacked at a point, so overpasses and bridges can be told apart */
+function fdRoadLayers(W,x,z){ const out=[]; let maxY=1e9; for(let l=0;l<6;l++){ const f=W.floorAt(x,z,maxY); if(!f) break; if(f.k===0) out.push(f.h); maxY=f.h-2.5; } return out; }
+function fdCornerClear(W,x,z,yref){ let best=null; for(const h of fdRoadLayers(W,x,z)) if(Math.abs(h-yref)<3.5&&(best===null||Math.abs(h-yref)<Math.abs(best-yref))) best=h; if(best===null) return null;
+  const L=W.wallsNear&&W.wallsNear(x,z); if(L) for(const w of L){ if(w.y1<best+.45||w.y0>best+1.45) continue; const sx=w.x1-w.x0, sz=w.z1-w.z0, t=Math.max(0,Math.min(1,((x-w.x0)*sx+(z-w.z0)*sz)/(sx*sx+sz*sz||1))); if(Math.hypot(x-w.x0-sx*t,z-w.z0-sz*t)<1) return null; } return best; }
 function fdRacePath(R){ if(R.path){ if(!R.path.fit&&FD.W) fdRoadFit(R.path,FD.W,R); return R.path; } let P, loop=R.laps>0;
   if(loop&&!R.pts) P=FDC.DIST.ring;
   else { const C=R.pts||[[-330,2170],[0,2170],[0,1825],[560,1825],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,1650],[0,1650]]; P=loop?[]:[C[0]];
-    for(let i=loop?0:1;i<C.length-(loop?0:1);i++){ const c=C[i], nx=C[(i+1)%C.length], pv=C[(i+C.length-1)%C.length], to=o=>{ const l=Math.hypot(o[0]-c[0],o[1]-c[1]), r=Math.min(24,l/2); return [c[0]+(o[0]-c[0])*r/l,c[1]+(o[1]-c[1])*r/l]; }, a=to(pv), b=to(nx);
-      for(let j=0;j<=6;j++){ const t=j/6, f=k=>(1-t)*(1-t)*a[k]+2*(1-t)*t*c[k]+t*t*b[k]; P.push([f(0),f(1)]); } } if(!loop) P.push(C[C.length-1]); }
+    const W0=FD.W; let yref=0; if(W0){ const f0=W0.floorAt(C[0][0],C[0][1],8); yref=f0?f0.h:-1.8; }
+    const rounded=(c,pv,nx,rr)=>{ const to=o=>{ const l=Math.hypot(o[0]-c[0],o[1]-c[1]), r=Math.min(rr,l/2); return [c[0]+(o[0]-c[0])*r/l,c[1]+(o[1]-c[1])*r/l]; }, a=to(pv), b=to(nx), out=[]; for(let j=0;j<=6;j++){ const t=j/6, f=k=>(1-t)*(1-t)*a[k]+2*(1-t)*t*c[k]+t*t*b[k]; out.push([f(0),f(1)]); } return out; };
+    for(let i=loop?0:1;i<C.length-(loop?0:1);i++){ const c=C[i], nx=C[(i+1)%C.length], pv=C[(i+C.length-1)%C.length]; let sel=rounded(c,pv,nx,24);
+      if(W0){ let bestN=-1; for(const rr of [24,16,10,6,3,1.5]){ const q=rounded(c,pv,nx,rr); let ok=0; for(const pt of q) if(fdCornerClear(W0,pt[0],pt[1],yref)!==null) ok++; if(ok>bestN){ bestN=ok; sel=q; } if(ok===q.length) break; }
+        const lay=fdRoadLayers(W0,c[0],c[1]); if(lay.length){ const y0=yref; yref=lay.reduce((b,x)=>Math.abs(x-y0)<Math.abs(b-y0)?x:b,lay[0]); } }
+      for(const pt of sel) P.push(pt); } if(!loop) P.push(C[C.length-1]); }
   const X=[],Z=[],n=P.length; for(let i=0;i<(loop?n:n-1);i++){ const a=P[i], b=P[(i+1)%n], m=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4)||1; for(let j=0;j<m;j++){ X.push(a[0]+(b[0]-a[0])*j/m); Z.push(a[1]+(b[1]-a[1])*j/m); } }
   if(!loop){ X.push(P[n-1][0]); Z.push(P[n-1][1]); }
   const S=[0]; for(let i=1;i<X.length;i++) S.push(S[i-1]+Math.hypot(X[i]-X[i-1],Z[i]-Z[i-1]));
@@ -8847,13 +8855,13 @@ function* fdSimRace(R,mine){
   const limit=P.total/8+30, clock=R.showcase?fdShowClock(W,P,mine,base,R.slack).T:0;
   const newMe=()=>({spec:Object.assign({},mine),boss:true,react:.25,side:0,ph:0,rb:1,y:gy,done:0,pen:0});
   // ---- practice, alone, on two different racing lines
-  let best=null, k=0;
+  let best=null, k=0; const far={s:-1e9,x:0,z:0};
   for(const room of [4.5,3.2]){
     const line=fdRacingLine(W,P,room), n=Math.ceil(P.X.length/FD_SEG), m=new Array(n).fill(1), cap=new Array(n).fill(1.6);
     for(let run=0;run<FD_PRACTICE/2;run++){
       const race={R,P,base,count:0,time:0,line0:line}, me=newMe(), bad=new Set(); me.V=fdProProfile(P,line,me.spec,m,R.rain); fdAiPlace(W,P,me,grid,off); FD.c=me.c;
       let t=0, was=0, resets=0;
-      while(race.time<limit){ race.time+=FD_SIM_DT; const r=fdProStep(W,race,me,[],line); FD.c=me.c;
+      while(race.time<limit){ race.time+=FD_SIM_DT; const r=fdProStep(W,race,me,[],line); FD.c=me.c; if(me.s>far.s){ far.s=me.s; far.x=me.c.x; far.z=me.c.z; }
         const seg=(me.c&&me.i/FD_SEG)|0, v=Math.abs(me.c.u);
         if(r){ resets++; bad.add(seg); } else if(was-v>2.5||Math.abs(me.off-line.O[me.i])>2.8) bad.add(seg);   // hit something, or ran wide
         was=r?0:v; if(me.s-base>=P.total){ t=race.time+resets*2; break; }
@@ -8863,7 +8871,7 @@ function* fdSimRace(R,mine){
       for(let i=0;i<n;i++){ if(back.has(i)){ cap[i]=m[i]*.97; m[i]*=.9; } else m[i]=Math.min(cap[i],m[i]*1.08); }
     }
   }
-  if(!best) return {mine:Infinity,rival:Infinity,spare:-1};
+  if(!best) return {mine:Infinity,rival:Infinity,spare:-1,far};
   // ---- the race itself, against the real field
   const race={R,P,base,count:0,time:0};
   const T=R.showcase?{list:[],update(){},collide(){}}:fdRaceField(W,R,race,mine,R.boss?[fdLeadCar(R)]:fdRivalIds(R));
@@ -8906,7 +8914,7 @@ async function fdVerifyRaces(){
       try{ best=await fdSimSlices(R,mine);
         if(!best) break;
         const v=best.spare>=FD_MARGIN?'PASS ':best.spare>=0?'TIGHT':'FAIL ', t=x=>x===Infinity?'—':x.toFixed(1)+'s';
-        rows.push(v+'  '+R.name+' · you '+t(best.mine)+' vs '+t(best.rival)+(R.path&&R.path.fitInfo&&R.path.fitInfo.bad?' [route: '+R.path.fitInfo.bad+' off-road samples fixed'+(R.path.fitInfo.left?', '+R.path.fitInfo.left+' left':'')+']':'')+' ('+(best.mine===Infinity?'no finish':(best.spare>=.15?'15%+':(best.spare*100).toFixed(1)+'%'))+')');
+        rows.push(v+'  '+R.name+' · you '+t(best.mine)+' vs '+t(best.rival)+(R.path&&R.path.fitInfo&&R.path.fitInfo.bad?' [route: '+R.path.fitInfo.bad+' off-road samples fixed'+(R.path.fitInfo.left?', '+R.path.fitInfo.left+' left':'')+']':'')+(best.far?' [stalled near x '+Math.round(best.far.x)+', z '+Math.round(best.far.z)+' · '+Math.round(best.far.s-(R.path&&R.path.loop?0:96))+' m in]':best.solo?' [alone '+best.solo.toFixed(1)+'s]':'')+' ('+(best.mine===Infinity?'no finish':(best.spare>=.15?'15%+':(best.spare*100).toFixed(1)+'%'))+')');
       }catch(e){ console.error(e); rows.push('ERROR  '+R.name+' · '+e.message); } }
     const n=t=>rows.filter(r=>r.startsWith(t)).length;
     if(!FD.verifyStop) fdVerifyPanel(head()+n('PASS')+' pass · '+n('TIGHT')+' tight · '+n('FAIL')+' fail · '+n('ERROR')+' error · '+n('SKIP')+' skipped\n\n'+rows.join('\n'));
