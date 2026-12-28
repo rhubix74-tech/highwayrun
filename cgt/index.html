@@ -8486,7 +8486,8 @@ function fdSilIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); 
 /* ---------------- campaign part 6: the finale */
 const SIX='The Super Fast and Stuff Six (Working title)';
 const sixOpen=()=>[1,2,3,4,5].every(i=>JM.won.includes('f'+i));
-const SIX_BASE={crew:'six',boss:true,duel:true,fog:[300,1700],rain:false,lock:()=>!JM.won.includes('v6'),lockText:()=>'Beat Tyler and the Silver Bullets first'};
+const sixTylerDefeated=()=>Array.isArray(JM.won)&&JM.won.includes('v6');
+const SIX_BASE={crew:'six',boss:true,duel:true,fog:[300,1700],rain:false,lock:()=>!sixTylerDefeated(),lockText:()=>'Beat Tyler in the Silver Bullets finale first'};
 const rv=(L,i)=>L[i].pts.slice().reverse();
 const SIX_RACES=[
   {...SIX_BASE,id:'f1',mark:106,name:'Rematch: James',laps:0,tod:8,sky:'Clear morning',skill:1.42,pts:rv([FD_RACES.find(r=>r.id==='main')],0),talk:[['James','We stopped keeping score between crews. There are six of us now. Well, you’ve met five.']]},
@@ -8495,7 +8496,7 @@ const SIX_RACES=[
   {...SIX_BASE,id:'f4',mark:196,name:'Rematch: Amy',laps:0,tod:1,sky:'Neon night',skill:1.45,pts:rv(MAD_RACES,4),talk:[['Amy','Different wall, same paint. Try keeping up this time.']]},
   {...SIX_BASE,id:'f5',mark:106,name:'Rematch: Tyler',laps:0,tod:5.5,sky:'First light',skill:1.46,pts:rv(GRAF_RACES,1),talk:[['Tyler','I planned for you once. This time I had help. Beat me, and you meet him.']]},
   {...SIX_BASE,id:'f6',mark:70,name:'Darius',laps:3,tod:17.5,sky:'Italian evening',skill:1.5,monza:true,pts:FD_RACES.find(r=>r.id==='monza').pts,
-    hidden:()=>!sixOpen(),lock:()=>!sixOpen(),lockText:()=>'Beat all five leaders in rematches first',
+    hidden:()=>!sixTylerDefeated()||!sixOpen(),lock:()=>!sixTylerDefeated()||!sixOpen(),lockText:()=>!sixTylerDefeated()?'Beat Tyler in the Silver Bullets finale first':'Beat all five leaders in rematches first',
     talk:[['Darius','So you are the one they could not stop. How embarrassing for them.'],['Darius','I was drilled on this circuit every day since I could reach the pedals. You are a visitor.'],['Darius','Three laps. I will not be fair, and I will not need to apologise.']]}];
 const SIX_CARS={f1:'r34',f2:'raptor',f3:'ccx',f4:'z280',f5:'p72',f6:'f360'};
 const SIX_LIV=[0x5fc8ee,0x8b1e1e,0x4b1466,0xff007f,0x50545c,0x009246];
