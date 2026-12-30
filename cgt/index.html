@@ -8146,16 +8146,44 @@ const FD_RACES=[{id:'ring',name:'North Ring Circuit',laps:2,tod:21.5,fog:[300,17
   {id:'east',name:'Eastside Sprint',laps:0,skill:.86,tod:18.6,fog:[300,1700],rain:false,sky:'Orange dusk',pts:[[1224,120],[1223,135],[1204,161],[1188,197],[1185,209],[1184,219],[1177,237],[1176,247],[1169,265],[1168,275],[1160,293],[1159,303],[1153,326],[1152,344],[1148,361],[1149,406],[1153,420],[1165,444],[1171,452],[1172,459],[1171,448],[1157,428],[1149,407],[1148,365],[1152,333],[1150,313],[1146,307],[1136,306],[1056,304],[989,305],[959,308],[940,312],[933,315],[922,329],[919,348],[903,379],[878,406],[855,426],[848,429],[832,439],[822,440],[804,447],[769,449],[743,459],[724,460],[721,467],[711,473],[686,490],[658,518],[642,537],[613,551],[604,553],[593,559],[579,564],[569,565],[516,583],[506,584],[497,588],[485,589],[478,592],[463,592],[454,596],[419,600],[406,594],[397,582],[392,565],[391,553],[385,529],[383,495],[373,472],[371,460],[364,442],[363,432],[361,428],[356,401],[348,383],[345,369],[342,326],[330,307],[327,288],[324,279],[318,271],[299,251],[277,239],[250,233],[191,229],[182,226],[177,217],[177,194],[186,171],[189,146],[193,133],[208,116],[224,104],[240,88],[246,80],[250,71],[260,60]]},
   /* two laps of Monza's Grand Prix circuit (not part of the campaign): start straight, both chicanes, the Lesmos, Ascari, the Parabolica */
   {id:'monza',name:'Monza Grand Prix',laps:2,tod:15,fog:[600,2600],rain:false,sky:'Italian afternoon',monza:true,pts:[[171,-1983],[40,-1981],[-60,-1980],[-120,-1979],[-180,-1977],[-288,-1977],[-300,-1979],[-324,-1978],[-366,-1980],[-485,-1990],[-496,-1986],[-509,-1973],[-515,-1971],[-596,-1989],[-608,-1987],[-626,-1972],[-637,-1966],[-787,-1966],[-816,-1971],[-840,-1970],[-864,-1973],[-910,-1984],[-950,-1998],[-992,-2022],[-1021,-2043],[-1052,-2071],[-1086,-2112],[-1108,-2148],[-1130,-2198],[-1198,-2545],[-1214,-2651],[-1216,-2656],[-1220,-2661],[-1226,-2663],[-1249,-2667],[-1254,-2670],[-1262,-2679],[-1372,-2919],[-1377,-2948],[-1375,-2966],[-1368,-2989],[-1356,-3010],[-1338,-3026],[-1318,-3038],[-1295,-3044],[-1142,-3074],[-1106,-3075],[-1082,-3071],[-1065,-3065],[-1050,-3056],[-1027,-3036],[-983,-2972],[-873,-2822],[-823,-2755],[-786,-2715],[-358,-2330],[-331,-2307],[-321,-2301],[-309,-2300],[-256,-2310],[-238,-2310],[-220,-2307],[-203,-2301],[-183,-2288],[-174,-2280],[-155,-2257],[-150,-2253],[-132,-2251],[-7,-2250],[11,-2247],[71,-2250],[845,-2244],[863,-2242],[880,-2238],[900,-2225],[912,-2211],[918,-2201],[923,-2190],[926,-2172],[925,-2149],[919,-2125],[913,-2109],[900,-2088],[879,-2067],[836,-2035],[809,-2022],[757,-2008],[737,-1996],[725,-1993],[665,-1991],[635,-1991],[624,-1993],[613,-1989],[421,-1983]]}];
-function fdRacePath(R){ if(R.path) return R.path; let P, loop=R.laps>0;
+/* Route fit. The hand-placed waypoints plus corner rounding can cut across raised concrete, medians and bridge rails, which is where rivals (and the test driver)
+   crashed or fell off. Every 4 m route sample is checked against the real road surface and walls, and moved sideways onto clear road where it isn't. */
+function fdRoadFit(P,W,R){ if(P.fit||R.monza||!W||!W.floorAt) return P; P.fit=1;
+  const N=P.X.length, nx=new Float32Array(N), nz=new Float32Array(N), dev=new Float32Array(N), ys=new Float32Array(N); let bad=0, left=0, maxd=0;
+  for(let i=0;i<N;i++){ const a=(P.loop||i>0)?(i+N-1)%N:0, b=(P.loop||i<N-1)?(i+1)%N:N-1, tx=P.X[b]-P.X[a], tz=P.Z[b]-P.Z[a], l=Math.hypot(tx,tz)||1; nx[i]=-tz/l; nz[i]=tx/l; }
+  const clear=(x,z,y)=>{ const f=W.floorAt(x,z,y+1.2); if(!f||f.k!==0||f.h<=y-2.5) return null; const h=f.h, L=W.wallsNear&&W.wallsNear(x,z);
+    if(L) for(const w of L){ if(w.y1<h+.45||w.y0>h+1.45) continue; const sx=w.x1-w.x0, sz=w.z1-w.z0, t=Math.max(0,Math.min(1,((x-w.x0)*sx+(z-w.z0)*sz)/(sx*sx+sz*sz||1))); if(Math.hypot(x-w.x0-sx*t,z-w.z0-sz*t)<1) return null; } return h; };
+  const f0=W.floorAt(P.X[0],P.Z[0],8); let y=f0?f0.h:-1.8, side=1;
+  for(let i=0;i<N;i++){ let h=clear(P.X[i],P.Z[i],y); if(h!==null){ ys[i]=y=h; continue; } bad++; let ok=false;
+    for(let d=.8;d<=7&&!ok;d+=.8) for(const sd of [side,-side]){ h=clear(P.X[i]+nx[i]*d*sd,P.Z[i]+nz[i]*d*sd,y); if(h!==null){ dev[i]=d*sd; side=sd; ys[i]=y=h; ok=true; maxd=Math.max(maxd,d); break; } }
+    if(!ok){ left++; ys[i]=y; } }
+  P.fitInfo={bad,left,maxd:+maxd.toFixed(1)};
+  if(!bad||bad>N*.5) return P;   // already clear, or not a road route at all
+  // ease the sideways shifts in and out so the line stays smooth, keeping only smoothed values that are still clear road
+  for(let pass=0;pass<10;pass++){ const nd=Float32Array.from(dev); for(let i=0;i<N;i++){ let near=false; for(let k=-10;k<=10;k++){ let j=i+k; if(P.loop) j=(j+N)%N; else if(j<0||j>=N) continue; if(dev[j]!==0){ near=true; break; } } if(!near) continue;
+      const a=P.loop?(i+N-1)%N:Math.max(0,i-1), b=P.loop?(i+1)%N:Math.min(N-1,i+1), d2=(dev[a]+2*dev[i]+dev[b])/4; if(clear(P.X[i]+nx[i]*d2,P.Z[i]+nz[i]*d2,ys[i])!==null) nd[i]=d2; } dev.set(nd); }
+  for(let i=0;i<N;i++){ P.X[i]+=nx[i]*dev[i]; P.Z[i]+=nz[i]*dev[i]; }
+  for(let i=1;i<N;i++) P.S[i]=P.S[i-1]+Math.hypot(P.X[i]-P.X[i-1],P.Z[i]-P.Z[i-1]);
+  P.len=P.S[N-1]+(P.loop?Math.hypot(P.X[0]-P.X[N-1],P.Z[0]-P.Z[N-1]):0); P.total=P.loop?P.len*R.laps:P.len-96;
+  console.info('[free drive] route fit '+R.id+': '+bad+' off-road samples, '+left+' could not be fixed, max shift '+maxd.toFixed(1)+' m'); return P; }
+/* road layers (k=0 floors) stacked at a point, so overpasses and bridges can be told apart */
+function fdRoadLayers(W,x,z){ const out=[]; let maxY=1e9; for(let l=0;l<6;l++){ const f=W.floorAt(x,z,maxY); if(!f) break; if(f.k===0) out.push(f.h); maxY=f.h-2.5; } return out; }
+function fdCornerClear(W,x,z,yref){ let best=null; for(const h of fdRoadLayers(W,x,z)) if(Math.abs(h-yref)<3.5&&(best===null||Math.abs(h-yref)<Math.abs(best-yref))) best=h; if(best===null) return null;
+  const L=W.wallsNear&&W.wallsNear(x,z); if(L) for(const w of L){ if(w.y1<best+.45||w.y0>best+1.45) continue; const sx=w.x1-w.x0, sz=w.z1-w.z0, t=Math.max(0,Math.min(1,((x-w.x0)*sx+(z-w.z0)*sz)/(sx*sx+sz*sz||1))); if(Math.hypot(x-w.x0-sx*t,z-w.z0-sz*t)<1) return null; } return best; }
+function fdRacePath(R){ if(R.path){ if(!R.path.fit&&FD.W) fdRoadFit(R.path,FD.W,R); return R.path; } let P, loop=R.laps>0;
   if(loop&&!R.pts) P=FDC.DIST.ring;
   else { const C=R.pts||[[-330,2170],[0,2170],[0,1825],[560,1825],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,1650],[0,1650]]; P=loop?[]:[C[0]];
-    for(let i=loop?0:1;i<C.length-(loop?0:1);i++){ const c=C[i], nx=C[(i+1)%C.length], pv=C[(i+C.length-1)%C.length], to=o=>{ const l=Math.hypot(o[0]-c[0],o[1]-c[1]), r=Math.min(24,l/2); return [c[0]+(o[0]-c[0])*r/l,c[1]+(o[1]-c[1])*r/l]; }, a=to(pv), b=to(nx);
-      for(let j=0;j<=6;j++){ const t=j/6, f=k=>(1-t)*(1-t)*a[k]+2*(1-t)*t*c[k]+t*t*b[k]; P.push([f(0),f(1)]); } } if(!loop) P.push(C[C.length-1]); }
+    const W0=FD.W; let yref=0; if(W0){ const f0=W0.floorAt(C[0][0],C[0][1],8); yref=f0?f0.h:-1.8; }
+    const rounded=(c,pv,nx,rr)=>{ const to=o=>{ const l=Math.hypot(o[0]-c[0],o[1]-c[1]), r=Math.min(rr,l/2); return [c[0]+(o[0]-c[0])*r/l,c[1]+(o[1]-c[1])*r/l]; }, a=to(pv), b=to(nx), out=[]; for(let j=0;j<=6;j++){ const t=j/6, f=k=>(1-t)*(1-t)*a[k]+2*(1-t)*t*c[k]+t*t*b[k]; out.push([f(0),f(1)]); } return out; };
+    for(let i=loop?0:1;i<C.length-(loop?0:1);i++){ const c=C[i], nx=C[(i+1)%C.length], pv=C[(i+C.length-1)%C.length]; let sel=rounded(c,pv,nx,24);
+      if(W0){ let bestN=-1; for(const rr of [24,16,10,6,3,1.5]){ const q=rounded(c,pv,nx,rr); let ok=0; for(const pt of q) if(fdCornerClear(W0,pt[0],pt[1],yref)!==null) ok++; if(ok>bestN){ bestN=ok; sel=q; } if(ok===q.length) break; }
+        const lay=fdRoadLayers(W0,c[0],c[1]); if(lay.length){ const y0=yref; yref=lay.reduce((b,x)=>Math.abs(x-y0)<Math.abs(b-y0)?x:b,lay[0]); } }
+      for(const pt of sel) P.push(pt); } if(!loop) P.push(C[C.length-1]); }
   const X=[],Z=[],n=P.length; for(let i=0;i<(loop?n:n-1);i++){ const a=P[i], b=P[(i+1)%n], m=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4)||1; for(let j=0;j<m;j++){ X.push(a[0]+(b[0]-a[0])*j/m); Z.push(a[1]+(b[1]-a[1])*j/m); } }
   if(!loop){ X.push(P[n-1][0]); Z.push(P[n-1][1]); }
   const S=[0]; for(let i=1;i<X.length;i++) S.push(S[i-1]+Math.hypot(X[i]-X[i-1],Z[i]-Z[i-1]));
   const len=S[S.length-1]+(loop?Math.hypot(X[0]-X[X.length-1],Z[0]-Z[X.length-1]):0);
-  return R.path={X,Z,S,len,loop,total:loop?len*R.laps:len-96}; }
+  R.path={X,Z,S,len,loop,total:loop?len*R.laps:len-96}; if(FD.W) fdRoadFit(R.path,FD.W,R); return R.path; }
 function fdAt(P,s){ const N=P.X.length; let q=P.loop?((s%P.len)+P.len)%P.len:s, lo=0, hi=N-1; while(lo<hi){ const m=(lo+hi+1)>>1; if(P.S[m]<=q) lo=m; else hi=m-1; }
   if(!P.loop) lo=Math.min(lo,N-2); const j=(lo+1)%N, dx=P.X[j]-P.X[lo], dz=P.Z[j]-P.Z[lo], l=Math.hypot(dx,dz)||1, t=(q-P.S[lo])/l; return {i:lo,x:P.X[lo]+dx*t,z:P.Z[lo]+dz*t,tx:dx/l,tz:dz/l}; }
 const AERO_LIV=[0x7fe3ff,0xf4fbff,0x6fd86a,0x3fb8ee,0xb8f0c8,0x9ad8ff,0xe8fff4,0x5fd0c0,0xcfeeff,0x8fe08a,0x66c8ff,0xdff9ff];
@@ -8799,37 +8827,73 @@ function fdAdminPanel(on){ if(!ADMIN||!FD.on) on=false; let el=document.getEleme
   el.style.display=on?'block':'none'; FD.admOpen=!!on; if(on) fdAdminRender(); }
 /* ---------------- beatability test (admin): every race is driven with no rendering, using the game's own rival physics, rubber banding
    and contact, against a reference driver in the car you have selected. PASS = the reference wins with at least FD_MARGIN to spare */
-const FD_MARGIN=.04, FD_SIM_DT=1/120;
-const FD_REF=[{n:'strong',lat:1.6,brk:13},{n:'expert',lat:1.95,brk:16},{n:'careful',lat:1.3,brk:11}];   // cornering (x grip) and braking the reference asks for
-function* fdSimRace(R,mine,ref){
-  const W=FD.W, P=fdRacePath(R), base=P.loop?0:96, race={R,P,base,count:0,time:0};
+const FD_MARGIN=.04, FD_SIM_DT=1/120, FD_SEG=8, FD_PRACTICE=14;
+/* The reference driver never cheats: your car's unmodified figures, the game's physics, and only throttle, brake and steering.
+   All it has that a first-timer lacks is practice: it drives the route alone over and over, braking later wherever it got through
+   cleanly and earlier wherever it ran wide or hit something, then races with the best it learned. A reset costs it 2 seconds. */
+function fdProProfile(P,line,S,m,rain){
+  const V=fdSpeedProfile(P,line,S,S.mu*9.81*1.6*(rain?.78:1),14), N=V.length, decel=rain?11:14;
+  for(let i=0;i<N;i++) V[i]=Math.min(S.vcap,V[i]*m[(i/FD_SEG)|0]);
+  for(let k=0;k<2;k++) for(let i=N-1;i>=0;i--){ if(!P.loop&&i===N-1) continue; const j=(i+1)%N, d=Math.hypot(line.X[j]-line.X[i],line.Z[j]-line.Z[i]); V[i]=Math.min(V[i],Math.sqrt(V[j]*V[j]+2*decel*d)); }
+  return V;
+}
+function fdProDrive(W,race,me,others,dt){
+  const o=fdAiDrive(W,race,me,others,dt); if(race.time<me.react) return o;
+  if(others.some(q=>q!==me&&q.s-me.s>-4&&q.s-me.s<14&&Math.abs(q.off-me.off)<3.5)) return o;   // in traffic, drive it like a racer: overtake, lift, don't barge
+  const u=me.c.u, P=race.P; let vt=me.V[fdAt(P,me.s+Math.abs(u)*.12).i];
+  const err=vt-u; return {thr:u<-.5?1:err>-.3?FDC.clamp(.6+err,0,1):0, brk:u>-.5&&err<-.8?FDC.clamp(-err/2.5,0,1):0, steer:o.steer, hb:0};
+}
+/* one car and its line, one step: returns true when it had to be reset */
+function fdProStep(W,race,me,others,line){
+  const P=race.P, c=me.c; race.line0=line; FDC.stepCar(c,fdProDrive(W,race,me,others,FD_SIM_DT),FD_SIM_DT,W); fdAiTrack(P,me);
+  const f=W.floorAt(c.x,c.z,c.y+1.2); me.stuck=(race.time>3&&Math.abs(c.u)<2)||Math.abs(me.off)>16?me.stuck+FD_SIM_DT:0;
+  if(me.stuck>2.2||(f&&f.k===3&&!c.air)){ fdAiPlace(W,P,me,me.s,line.O[fdAt(P,me.s).i]); return true; }
+  return false;
+}
+function* fdSimRace(R,mine){
+  const W=FD.W, P=fdRacePath(R), base=P.loop?0:96, start={x:0}, a=fdAt(P,base), g=W.floorAt(a.x,a.z,8), gy=g?g.h:-1.8, grid=R.showcase?base:R.boss?base-8:base-56, off=R.boss?3.8:0;
+  const limit=P.total/8+30, clock=R.showcase?fdShowClock(W,P,mine,base,R.slack).T:0;
+  const newMe=()=>({spec:Object.assign({},mine),boss:true,react:.25,side:0,ph:0,rb:1,y:gy,done:0,pen:0});
+  // ---- practice, alone, on two different racing lines
+  let best=null, k=0; const far={s:-1e9,x:0,z:0};
+  for(const room of [4.5,3.2]){
+    const line=fdRacingLine(W,P,room), n=Math.ceil(P.X.length/FD_SEG), m=new Array(n).fill(1), cap=new Array(n).fill(1.6);
+    for(let run=0;run<FD_PRACTICE/2;run++){
+      const race={R,P,base,count:0,time:0,line0:line}, me=newMe(), bad=new Set(); me.V=fdProProfile(P,line,me.spec,m,R.rain); fdAiPlace(W,P,me,grid,off); FD.c=me.c;
+      let t=0, was=0, resets=0;
+      while(race.time<limit){ race.time+=FD_SIM_DT; const r=fdProStep(W,race,me,[],line); FD.c=me.c; if(me.s>far.s){ far.s=me.s; far.x=me.c.x; far.z=me.c.z; }
+        const seg=(me.c&&me.i/FD_SEG)|0, v=Math.abs(me.c.u);
+        if(r){ resets++; bad.add(seg); } else if(was-v>2.5||Math.abs(me.off-line.O[me.i])>2.8) bad.add(seg);   // hit something, or ran wide
+        was=r?0:v; if(me.s-base>=P.total){ t=race.time+resets*2; break; }
+        if(++k%240===0) yield me.c; }
+      if(t&&(!best||t<best.t)) best={t,line,V:me.V};
+      const back=new Set(); for(const q of bad) for(let d=0;d<3;d++) back.add((q-d+n)%n);
+      for(let i=0;i<n;i++){ if(back.has(i)){ cap[i]=m[i]*.97; m[i]*=.9; } else m[i]=Math.min(cap[i],m[i]*1.08); }
+    }
+  }
+  if(!best) return {mine:Infinity,rival:Infinity,spare:-1,far};
+  // ---- the race itself, against the real field
+  const race={R,P,base,count:0,time:0};
   const T=R.showcase?{list:[],update(){},collide(){}}:fdRaceField(W,R,race,mine,R.boss?[fdLeadCar(R)]:fdRivalIds(R));
-  if(R.showcase) race.line0=fdRacingLine(W,P,4.5);
-  const clock=R.showcase?fdShowClock(W,P,mine,base,R.slack).T:0;
-  const a=fdAt(P,base), g=W.floorAt(a.x,a.z,8), gy=g?g.h:-1.8, grid=R.showcase?base:R.boss?base-8:base-56, off=R.boss?3.8:0;
+  const rivalLine=race.line0||best.line;
   T.list.forEach((n,i)=>{ n.y=gy; fdAiPlace(W,P,n,base-8-((i/2)|0)*8,i%2?3.8:-3.8); });
-  const me={spec:Object.assign({},mine,{hover:0}),boss:true,react:.25,side:0,ph:0,rb:1,y:gy,done:0};
-  me.V=fdSpeedProfile(P,race.line0,me.spec,me.spec.mu*9.81*ref.lat*(R.rain?.78:1),ref.brk);
-  fdAiPlace(W,P,me,grid,off); race.prog=me.s; race.off=me.off;
-  let rival=Infinity, mineT=0, stuck=0, k=0;
-  const limit=P.total/8+30;   // nobody should need longer than this
+  const me=newMe(); me.V=best.V; fdAiPlace(W,P,me,grid,off); FD.c=me.c; race.prog=me.s; race.off=me.off;
+  let rival=Infinity, mineT=0;
   while(race.time<limit){
-    race.time+=FD_SIM_DT; T.update(FD_SIM_DT);
-    const c=me.c; FDC.stepCar(c,fdAiDrive(W,race,me,T.list.length?T.list:[],FD_SIM_DT),FD_SIM_DT,W); fdAiTrack(P,me); T.collide(c);
-    const f=W.floorAt(c.x,c.z,c.y+1.2); stuck=(race.time>3&&Math.abs(c.u)<2)||Math.abs(me.off)>16?stuck+FD_SIM_DT:0;
-    if(stuck>2.2||(f&&f.k===3&&!c.air)){ const at=me.s; fdAiPlace(W,P,me,at,race.line0.O[fdAt(P,at).i]); me.c.u=8; stuck=0; FD.c=me.c; }
-    race.prog=me.s; race.off=me.off;
+    race.time+=FD_SIM_DT; race.line0=rivalLine; T.update(FD_SIM_DT);
+    if(fdProStep(W,race,me,T.list,best.line)) me.pen+=2;
+    T.collide(me.c); FD.c=me.c; race.prog=me.s; race.off=me.off;
     for(const n of T.list) if(n.done&&n.done<rival) rival=n.done;
-    if(!mineT&&me.s-base>=P.total) mineT=race.time;
+    if(!mineT&&me.s-base>=P.total) mineT=race.time+me.pen;
     if(mineT&&(R.showcase||rival<Infinity||race.time>mineT*1.15)) break;
     if(!mineT&&rival<Infinity&&race.time>rival*1.25) break;
     if(++k%60===0) yield me.c;
   }
   if(R.showcase) rival=clock;
-  return {mine:mineT||Infinity,rival,spare:mineT?(Math.min(rival,mineT*1.15)-mineT)/mineT:-1};
+  return {mine:mineT||Infinity,rival,spare:mineT?(Math.min(rival,mineT*1.15)-mineT)/mineT:-1,solo:best.t};
 }
 /* runs one simulation in short slices so the page stays responsive; the player's car and the weather are put back after every slice */
-function fdSimSlices(R,mine,ref){ return new Promise((done,fail)=>{ const it=fdSimRace(R,mine,ref); let ghost=null;
+function fdSimSlices(R,mine){ return new Promise((done,fail)=>{ const it=fdSimRace(R,mine); let ghost=null;
   const slice=()=>{ if(!FD.on||FD.verifyStop) return done(null);
     const keep={c:FD.c,y:FD.W.refY,k:FD_WX.k,d:FD_WX.drop}; if(ghost) FD.c=ghost; FD_WX.k=FD_WX.drop=R.rain?.9:0;
     let q, err=null; try{ if(!ghost) FD.c=Object.assign({},keep.c,{u:0}); const t=performance.now(); do q=it.next(); while(!q.done&&(ghost=FD.c=q.value)&&performance.now()-t<24); }catch(e){ err=e; }
@@ -8847,10 +8911,10 @@ async function fdVerifyRaces(){
       fdVerifyPanel(head()+'Testing '+(i+1)+'/'+list.length+' · '+R.name+'\n\n'+rows.join('\n'));
       if(R.monza&&!MZ.root){ rows.push('SKIP   '+R.name+' (Monza not loaded)'); continue; }
       let best=null;
-      try{ for(const ref of FD_REF){ const r=await fdSimSlices(R,mine,ref); if(!r) break; if(!best||r.spare>best.spare) best=Object.assign(r,{ref:ref.n}); if(best.spare>=FD_MARGIN) break; }
+      try{ best=await fdSimSlices(R,mine);
         if(!best) break;
         const v=best.spare>=FD_MARGIN?'PASS ':best.spare>=0?'TIGHT':'FAIL ', t=x=>x===Infinity?'—':x.toFixed(1)+'s';
-        rows.push(v+'  '+R.name+' · you '+t(best.mine)+' vs '+t(best.rival)+' ('+(best.mine===Infinity?'no finish':(best.spare>=.15?'15%+':(best.spare*100).toFixed(1)+'%'))+', '+best.ref+')');
+        rows.push(v+'  '+R.name+' · you '+t(best.mine)+' vs '+t(best.rival)+(R.path&&R.path.fitInfo&&R.path.fitInfo.bad?' [route: '+R.path.fitInfo.bad+' off-road samples fixed'+(R.path.fitInfo.left?', '+R.path.fitInfo.left+' left':'')+']':'')+(best.far?' [stalled near x '+Math.round(best.far.x)+', z '+Math.round(best.far.z)+' · '+Math.round(best.far.s-(R.path&&R.path.loop?0:96))+' m in]':best.solo?' [alone '+best.solo.toFixed(1)+'s]':'')+' ('+(best.mine===Infinity?'no finish':(best.spare>=.15?'15%+':(best.spare*100).toFixed(1)+'%'))+')');
       }catch(e){ console.error(e); rows.push('ERROR  '+R.name+' · '+e.message); } }
     const n=t=>rows.filter(r=>r.startsWith(t)).length;
     if(!FD.verifyStop) fdVerifyPanel(head()+n('PASS')+' pass · '+n('TIGHT')+' tight · '+n('FAIL')+' fail · '+n('ERROR')+' error · '+n('SKIP')+' skipped\n\n'+rows.join('\n'));
