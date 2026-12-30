@@ -8339,7 +8339,8 @@ const COW_LIV=[0x8b1e1e,0x6b3a1f,0xb5651d,0xc8a165,0x3b2417,0xa0522d,0xd9c3a0,0x
 /* a part opens only when EVERY earlier boss is beaten, so one stray saved win (say from admin testing) can't skip ahead */
 const PART_BOSSES=[['a6','James'],['b6','Harvey'],['c6','Maddie'],['g6','Amy'],['v6','Tyler']];
 const partGap=n=>PART_BOSSES.slice(0,n).findIndex(b=>!JM.won.includes(b[0]));
-const partText=n=>{ const i=partGap(n); return i<0?'':'Finish Part '+(i+1)+' first: beat '+PART_BOSSES[i][1]; };
+/* the message always names the part just before: it isn't finished until its own earlier parts are too */
+const partText=n=>partGap(n)<0?'':'Finish Part '+n+' first: beat '+PART_BOSSES[n-1][1];
 const cowLock=()=>partGap(1)>=0, cowLockText=()=>partText(1);
 const fdCowOpen=()=>JM.won.filter(i=>/^b[1-5]$/.test(i)).length>=5;
 const COW_RACES=[
