@@ -7265,7 +7265,7 @@ function fdInjectUI(){
   #fdPick div{display:flex;gap:6px}
   `; document.head.appendChild(st);
   const d=document.createElement('div'); d.id='fdRoot'; d.innerHTML=`
-   <div id="fdTag">FREE DRIVE <span>· PROTOTYPE</span></div>
+   <div id="fdTag">FREE DRIVE</div>
    <div id="fdMapW"><canvas id="fdMap" width="352" height="352"></canvas></div>
    <button id="fdExit" type="button">EXIT · ESC</button>
    <button type="button" id="fdDist">VIEW</button>
@@ -7288,7 +7288,7 @@ function fdInjectUI(){
   fdMapWire();
   // secret admin button (nearly invisible until hovered)
   const sb=document.createElement('button'); sb.id='fdSecret'; sb.type='button'; sb.textContent='· · ·'; sb.title='';
-  sb.addEventListener('mouseenter',()=>{ if(!FD.status) sb.textContent='FREE DRIVE · PROTOTYPE'; }); sb.addEventListener('mouseleave',()=>{ if(!FD.status) sb.textContent='· · ·'; });
+  sb.addEventListener('mouseenter',()=>{ if(!FD.status) sb.textContent='FREE DRIVE'; }); sb.addEventListener('mouseleave',()=>{ if(!FD.status) sb.textContent='· · ·'; });
   sb.addEventListener('click',()=>{ FD.viaAdmin=true; fdEnter(); });
   const close=$('admClose'); close.parentNode.insertBefore(sb,close.nextSibling);
 }
@@ -8336,7 +8336,11 @@ function fdCargoIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10)
 /* ---------------- campaign part 2: the Red Cowboys. Western crew, North District streets, tougher than the Aeros and they rubber-band */
 const COW_CARS={b1:'charger',b2:'viper',b3:'xkr',b4:'daytona',b5:'c5',b6:'raptor'};   // each cowboy's "horse"
 const COW_LIV=[0x8b1e1e,0x6b3a1f,0xb5651d,0xc8a165,0x3b2417,0xa0522d,0xd9c3a0,0x7a1512,0x9c6b3c,0x5a2e18,0xc1440e,0x2b1b12];
-const cowLock=()=>!JM.won.includes('a6'), cowLockText=()=>'Finish Part 1 first: beat James';
+/* a part opens only when EVERY earlier boss is beaten, so one stray saved win (say from admin testing) can't skip ahead */
+const PART_BOSSES=[['a6','James'],['b6','Harvey'],['c6','Maddie'],['g6','Amy'],['v6','Tyler']];
+const partGap=n=>PART_BOSSES.slice(0,n).findIndex(b=>!JM.won.includes(b[0]));
+const partText=n=>{ const i=partGap(n); return i<0?'':'Finish Part '+(i+1)+' first: beat '+PART_BOSSES[i][1]; };
+const cowLock=()=>partGap(1)>=0, cowLockText=()=>partText(1);
 const fdCowOpen=()=>JM.won.filter(i=>/^b[1-5]$/.test(i)).length>=5;
 const COW_RACES=[
   {id:'b1',crew:'cow',name:'Dry Gulch Dash',laps:0,tod:12,fog:[300,1700],sky:'High noon',skill:.99,lock:cowLock,lockText:cowLockText,pts:[[245,-828],[240,-789],[232,-785],[218,-786],[198,-789],[180,-796],[145,-815],[111,-842],[81,-873],[58,-907],[50,-924],[44,-942],[41,-961],[40,-989],[46,-1060],[47,-1065],[54,-1070],[48,-1073],[59,-1177],[65,-1211],[72,-1237],[82,-1261],[96,-1283],[114,-1304],[134,-1324],[162,-1347],[196,-1372],[231,-1394],[261,-1411],[293,-1425],[325,-1437],[377,-1452],[419,-1461],[454,-1466],[481,-1466]],
@@ -8349,13 +8353,13 @@ const COW_RACES=[
     talk:[['Tex','I ain’t never been to Texas. Don’t tell nobody.'],['Tex','There’s gold at the finish line. Metaphorical. Mostly.']]},
   {id:'b5',crew:'cow',name:'Stampede',laps:2,tod:20,fog:[300,1700],sky:'Red moon evening',skill:1.05,lock:cowLock,lockText:cowLockText,pts:[[44,-1045],[58,-1170],[68,-1224],[77,-1249],[88,-1272],[104,-1294],[123,-1314],[156,-1343],[196,-1372],[237,-1398],[274,-1417],[312,-1433],[345,-1443],[405,-1459],[447,-1465],[474,-1467],[500,-1464],[519,-1459],[545,-1446],[574,-1420],[632,-1364],[712,-1302],[743,-1276],[826,-1184],[848,-1154],[860,-1130],[868,-1106],[869,-1087],[866,-1063],[857,-1036],[842,-1003],[824,-971],[808,-947],[803,-944],[792,-926],[770,-898],[749,-877],[746,-877],[744,-872],[716,-850],[688,-830],[659,-813],[608,-793],[537,-781],[496,-778],[476,-779],[389,-792],[354,-795],[261,-786],[247,-785],[243,-787],[240,-785],[225,-785],[198,-789],[168,-802],[133,-824],[100,-852],[72,-884],[55,-912],[46,-936],[41,-968],[41,-1003]],
     talk:[['Kate','Harv says I’m his fastest hand. Harv is right about two things a year.'],['Kate','Thirteen horses, one road. Don’t get trampled.']]},
-  {id:'b6',crew:'cow',mark:156,name:'High Noon Showdown',laps:0,tod:12,fog:[300,1700],sky:'High noon',skill:1.1,boss:true,duel:true,lock:()=>!JM.won.includes('a6')||!fdCowOpen(),
-    lockText:()=>!JM.won.includes('a6')?cowLockText():'Beat the other five Cowboys first ('+JM.won.filter(i=>/^b[1-5]$/.test(i)).length+'/5)',pts:[[244,-821],[240,-789],[232,-785],[205,-788],[186,-794],[157,-808],[127,-828],[100,-852],[68,-890],[55,-912],[48,-930],[41,-968],[42,-1024],[47,-1065],[54,-1070],[48,-1073],[58,-1170],[65,-1211],[79,-1255],[88,-1272],[104,-1294],[118,-1309],[127,-1311],[149,-1293],[169,-1280],[183,-1276],[195,-1276],[212,-1282],[247,-1306],[266,-1316],[273,-1319],[280,-1313],[286,-1321],[292,-1321],[326,-1318],[408,-1304],[459,-1290],[472,-1291],[492,-1297],[505,-1274],[505,-1260],[496,-1245],[466,-1212],[467,-1203],[486,-1195],[527,-1168],[539,-1162],[550,-1160],[552,-1152],[556,-1160],[575,-1163],[594,-1170],[612,-1181],[635,-1199],[665,-1233],[710,-1292],[718,-1298],[754,-1264],[807,-1207],[831,-1178],[848,-1154],[858,-1136],[865,-1118],[869,-1100]],
+  {id:'b6',crew:'cow',mark:156,name:'High Noon Showdown',laps:0,tod:12,fog:[300,1700],sky:'High noon',skill:1.1,boss:true,duel:true,lock:()=>cowLock()||!fdCowOpen(),
+    lockText:()=>cowLock()?cowLockText():'Beat the other five Cowboys first ('+JM.won.filter(i=>/^b[1-5]$/.test(i)).length+'/5)',pts:[[244,-821],[240,-789],[232,-785],[205,-788],[186,-794],[157,-808],[127,-828],[100,-852],[68,-890],[55,-912],[48,-930],[41,-968],[42,-1024],[47,-1065],[54,-1070],[48,-1073],[58,-1170],[65,-1211],[79,-1255],[88,-1272],[104,-1294],[118,-1309],[127,-1311],[149,-1293],[169,-1280],[183,-1276],[195,-1276],[212,-1282],[247,-1306],[266,-1316],[273,-1319],[280,-1313],[286,-1321],[292,-1321],[326,-1318],[408,-1304],[459,-1290],[472,-1291],[492,-1297],[505,-1274],[505,-1260],[496,-1245],[466,-1212],[467,-1203],[486,-1195],[527,-1168],[539,-1162],[550,-1160],[552,-1152],[556,-1160],[575,-1163],[594,-1170],[612,-1181],[635,-1199],[665,-1233],[710,-1292],[718,-1298],[754,-1264],[807,-1207],[831,-1178],[848,-1154],[858,-1136],[865,-1118],[869,-1100]],
     talk:[['Harvey','You roped five of my riders. That’s five more than I allow.'],['Harvey','This here is my horse. Black as a bad night, red where she’s drawn blood.'],['Harvey','One road. You and me. Beat me and you can keep her twin. Draw.']]}];
 /* ---------------- campaign part 3: the Mad Theatrics. A goth theatre troupe on the main district streets, quicker than the Cowboys and they rubber-band harder */
 const MAD_CARS={c1:'m3',c2:'xkr',c3:'f360',c4:'daytona',c5:'zonda',c6:'ccx'};
 const MAD_LIV=[0x5a0a1c,0x2a0a3a,0x0d0a10,0x7a1030,0x4b1a6e,0x1a1016,0x8a0f24,0x35104a,0xb9a6c9,0x3a0612,0x6a2a80,0x16060c];
-const madLock=()=>!JM.won.includes('b6'), madLockText=()=>'Finish Part 2 first: beat Harvey';
+const madLock=()=>partGap(2)>=0, madLockText=()=>partText(2);
 const fdMadOpen=()=>JM.won.filter(i=>/^c[1-5]$/.test(i)).length>=5;
 const MAD_RACES=[
   {id:'c1',crew:'mad',name:'Opening Night',laps:0,tod:19.5,fog:[300,1700],sky:'Curtain-up dusk',skill:1.07,lock:madLock,lockText:madLockText,pts:[[-390,1650],[0,1650],[0,2170],[430,2170],[560,2030],[560,1500]],
@@ -8368,8 +8372,8 @@ const MAD_RACES=[
     talk:[['Lysander','YOU believe you are the hero of this tale. How exquisite! How tragic! The entire audience knows otherwise.'],['Lysander','I would explain the irony, but then it would merely be... information. Drive, you poor doomed darling.']]},
   {id:'c5',crew:'mad',mark:90,name:'The Curtain Call',laps:2,tod:23,fog:[300,1700],sky:'Gaslit midnight',skill:1.16,lock:madLock,lockText:madLockText,pts:[[560,1825],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,1825]],
     talk:[['Desdemona','I have died on this stage four hundred and twelve times, and every single one was BREATHTAKING.'],['Desdemona','Tonight it is your turn. Fall gracefully, sweetling. Maddie cannot abide an ugly exit.']]},
-  {id:'c6',crew:'mad',name:'The Final Bow',laps:0,tod:0.2,fog:[300,1700],sky:'The witching hour',skill:1.18,boss:true,duel:true,lock:()=>!JM.won.includes('b6')||!fdMadOpen(),
-    lockText:()=>!JM.won.includes('b6')?madLockText():'Beat the other five players first ('+JM.won.filter(i=>/^c[1-5]$/.test(i)).length+'/5)',
+  {id:'c6',crew:'mad',name:'The Final Bow',laps:0,tod:0.2,fog:[300,1700],sky:'The witching hour',skill:1.18,boss:true,duel:true,lock:()=>madLock()||!fdMadOpen(),
+    lockText:()=>madLock()?madLockText():'Beat the other five players first ('+JM.won.filter(i=>/^c[1-5]$/.test(i)).length+'/5)',
     pts:[[-430,2170],[430,2170],[560,2030],[560,1370],[430,1230],[-430,1230],[-560,1370],[-560,1825],[0,1825],[0,1515],[290,1515],[290,1825],[560,1825]],
     talk:[['Maddie','At LAST. Five of my precious players, felled. Do you know how long it takes to teach a man to faint like that?'],['Maddie','Behold my leading lady: crimson as the final curtain, violet as the bruise upon my heart, and faster than applause.'],['Maddie','Should you best me, she is yours, and I shall be inconsolable for WEEKS. Should you fail... you will clap. Standing. Curtain up!']]}];
 const MAD_WIN={c1:'Ophelia: “Undone! Upon opening night! Fetch me my fainting couch.”',c2:'Mercutio: “So THAT was the twist. It was me. I was the one twisted.”',c3:'Vesper: “The night saw everything. The night and I are no longer speaking.”',c4:'Lysander: “Oh, the irony. It was my tragedy all along. I adore it. I loathe you.”',c5:'Desdemona: “Four hundred and thirteen. Darling... that one actually hurt.”',c6:'Maddie: “Bravo. BRAVO. I have never loathed an ovation so dearly. Take her, and love her loudly.”'};
@@ -8391,7 +8395,7 @@ const COW_BTN='margin:8px 6px 0 0;padding:8px 18px;border:2px solid #3b1608;bord
 const COW_WIN={b1:'Dusty: “Huh. My horse says you cheated. My horse lies.”',b2:'Jolene: “Caught and passed. Don’t let it go to your hat.”',b3:'Boone: “The tumbleweed warned me about you.”',b4:'Tex: “Take the gold. It was mostly metaphorical.”',b5:'Kate: “Harv’s gonna want to hear this from someone braver than me.”',b6:'Harvey: “...A cowboy keeps his word. She’s yours. Treat her rough, she likes it.”'};
 const GRAF_CARS={g1:'m3',g2:'nsx',g3:'f360',g4:'viper',g5:'enzo',g6:'z280'};
 const GRAF_LIV=[0x39ff14,0xff007f,0x00b7ff,0xfff200,0xff6a00,0xb400ff,0x00ffc8,0xff2bd6,0x7dff00,0x0066ff,0xff1744,0x18ffff];
-const grafLock=()=>!JM.won.includes('c6'), grafLockText=()=>'Finish Part 3 first: beat Maddie';
+const grafLock=()=>partGap(3)>=0, grafLockText=()=>partText(3);
 const fdGrafOpen=()=>JM.won.filter(i=>/^g[1-5]$/.test(i)).length>=5;
 const GRAF_RACES=[   // the centre-city island: routes traced along its real streets
   {id:'g1',crew:'graf',name:'Tag, You’re It',laps:0,tod:21,fog:[300,1700],sky:'Neon dusk',skill:1.2,lock:grafLock,lockText:grafLockText,pts:[[128,-290],[134,-282],[220,-254],[238,-242],[394,-238],[400,-244],[424,-238],[438,-224],[438,-190],[434,-172],[412,-150],[352,-148],[336,-142],[324,-136],[318,-136],[312,-130],[306,-130],[300,-121],[297,-124],[282,-124],[270,-118],[254,-112],[198,-113],[183,-113],[156,-128],[150,-128],[144,-134],[96,-134],[74,-123],[48,-116],[32,-132],[26,-270],[12,-284],[-6,-284],[-66,-262],[-102,-230]],
@@ -8404,15 +8408,15 @@ const GRAF_RACES=[   // the centre-city island: routes traced along its real str
     talk:[["Vandal","Three laps. By the second one your name’s already crossed out."],["Vandal","Nothing personal. It’s art."]]},
   {id:'g5',crew:'graf',name:'All City',laps:0,tod:20,fog:[300,1700],sky:'Electric evening',skill:1.25,lock:grafLock,lockText:grafLockText,pts:[[-118,418],[-46,352],[-16,340],[28,296],[28,272],[48,211],[54,187],[63,172],[63,163],[69,157],[79,134],[78,126],[88,92],[88,62],[68,42],[26,36],[8,20],[8,-2],[22,-32],[34,-100],[26,-270],[12,-284],[-6,-284],[-66,-262],[-102,-230],[-72,-256],[-56,-256],[-4,-276],[0,-290],[128,-290],[134,-282],[220,-254],[238,-242],[394,-238],[400,-244],[424,-238],[438,-224],[434,-172],[412,-150],[352,-148],[337,-142],[325,-136],[307,-136],[301,-139],[301,-130],[298,-127],[292,-127],[289,-124],[283,-124],[270,-118],[254,-112],[213,-112],[213,-94],[219,-88],[219,-67],[231,-55],[231,-40],[229,-39],[230,-26],[244,-10],[350,-18],[388,-8],[446,-6],[492,-16],[506,-2],[520,70],[520,188],[502,222],[502,236],[468,270],[468,280],[500,312],[500,340],[506,338],[506,318],[496,318],[476,298],[438,296],[408,302],[392,314],[344,330],[224,358],[168,360],[112,342],[88,342],[54,310],[24,310],[-12,346],[-26,352],[-64,318],[-62,294]],
     talk:[["Chroma","Run the whole island and people remember you. All City."],["Chroma","Amy only talks to people who get past me. She’s not gonna talk to you."]]},
-  {id:'g6',crew:'graf',name:'Masterpiece',laps:0,tod:0,fog:[300,1700],sky:'Neon midnight',skill:1.29,boss:true,duel:true,lock:()=>!JM.won.includes('c6')||!fdGrafOpen(),
-    lockText:()=>!JM.won.includes('c6')?grafLockText():'Beat the other five taggers first ('+JM.won.filter(i=>/^g[1-5]$/.test(i)).length+'/5)',pts:[[740,180],[718,182],[674,226],[664,238],[664,262],[648,292],[554,394],[538,394],[522,378],[514,352],[500,340],[500,316],[480,296],[408,302],[392,314],[344,330],[206,360],[154,358],[112,342],[88,342],[54,310],[16,310],[-12,338],[-42,340],[-64,318],[-62,294],[-92,266],[-98,220],[-150,160],[-298,146],[-383,114],[-386,111],[-398,111],[-431,81],[-431,54],[-428,51],[-428,42],[-425,39],[-421,20],[-408,-28],[-397,-40],[-394,-40],[-385,-49],[-385,-52],[-352,-91],[-352,-94],[-331,-112],[-301,-127],[-295,-133],[-280,-139],[-259,-154],[-244,-157],[-235,-163],[-229,-163],[-226,-166],[-211,-169],[-202,-175],[-196,-175],[-193,-178],[-178,-181],[-169,-187],[-163,-187],[-136,-208],[-115,-220],[-106,-229],[-85,-241],[-71,-257],[-6,-284],[12,-284],[26,-270],[32,-132],[48,-116],[73,-123],[94,-126],[106,-135],[151,-135],[178,-120],[184,-120],[194,-114],[212,-114],[230,-132],[234,-216],[250,-240],[394,-238],[400,-244],[232,-246],[134,-282],[128,-290]],
+  {id:'g6',crew:'graf',name:'Masterpiece',laps:0,tod:0,fog:[300,1700],sky:'Neon midnight',skill:1.29,boss:true,duel:true,lock:()=>grafLock()||!fdGrafOpen(),
+    lockText:()=>grafLock()?grafLockText():'Beat the other five taggers first ('+JM.won.filter(i=>/^g[1-5]$/.test(i)).length+'/5)',pts:[[740,180],[718,182],[674,226],[664,238],[664,262],[648,292],[554,394],[538,394],[522,378],[514,352],[500,340],[500,316],[480,296],[408,302],[392,314],[344,330],[206,360],[154,358],[112,342],[88,342],[54,310],[16,310],[-12,338],[-42,340],[-64,318],[-62,294],[-92,266],[-98,220],[-150,160],[-298,146],[-383,114],[-386,111],[-398,111],[-431,81],[-431,54],[-428,51],[-428,42],[-425,39],[-421,20],[-408,-28],[-397,-40],[-394,-40],[-385,-49],[-385,-52],[-352,-91],[-352,-94],[-331,-112],[-301,-127],[-295,-133],[-280,-139],[-259,-154],[-244,-157],[-235,-163],[-229,-163],[-226,-166],[-211,-169],[-202,-175],[-196,-175],[-193,-178],[-178,-181],[-169,-187],[-163,-187],[-136,-208],[-115,-220],[-106,-229],[-85,-241],[-71,-257],[-6,-284],[12,-284],[26,-270],[32,-132],[48,-116],[73,-123],[94,-126],[106,-135],[151,-135],[178,-120],[184,-120],[194,-114],[212,-114],[230,-132],[234,-216],[250,-240],[394,-238],[400,-244],[232,-246],[134,-282],[128,-290]],
     talk:[["Amy","So you’re what everyone’s been buzzing about. Took down my whole crew."],["Amy","This Z is two hundred miles an hour of fresh paint, and nobody touches it."],["Amy","Beat me and it’s yours. Lose, and I tag your car. Lime green. All of it."]]}];
 const GRAF_WIN={g1:'Dripz: “Whatever. My can was clogged.”',g2:'Stencil: “That line wasn’t on any of my templates.”',g3:'Fatcap: “Okay. That was clean. Don’t tell nobody.”',g4:'Vandal: “You crossed ME out. Respect.”',g5:'Chroma: “All City... you actually did it. Amy’s waiting.”',g6:'Amy: “Fine. A deal’s a deal. Scratch her and I’ll find you.”'};
 const GRAF_CSS='font:700 15px/1.45 "Trebuchet MS",system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 8% 12%,rgba(57,255,20,.55),transparent 28%),radial-gradient(circle at 94% 85%,rgba(0,183,255,.65),transparent 32%),radial-gradient(circle at 85% 8%,rgba(255,0,127,.8),transparent 34%),#14081c;border:3px solid #39ff14;border-radius:8px;box-shadow:0 0 30px #ff007f,inset 0 0 20px rgba(0,183,255,.35);text-shadow:0 1px 3px #000;pointer-events:auto';
 const GRAF_BTN='margin:8px 6px 0 0;padding:8px 18px;border:2px solid #fff;border-radius:4px;cursor:pointer;font:800 14px system-ui;color:#10040f;background:linear-gradient(90deg,#39ff14,#fff200);box-shadow:3px 3px 0 #ff007f';
 const SIL_CARS={v1:'xkr',v2:'f360',v3:'nsx',v4:'viper',v5:'chiron',v6:'p72'};
 const SIL_LIV=[0x4a4f57,0x2e3238,0x6b7079,0x3a3d42,0x565b63,0x23262b,0x7a8088,0x444950,0x34383f,0x60656d,0x1c1f23,0x50545c];
-const silLock=()=>!JM.won.includes('g6'), silLockText=()=>'Finish Part 4 first: beat Amy';
+const silLock=()=>partGap(4)>=0, silLockText=()=>partText(4);
 const fdSilOpen=()=>JM.won.filter(i=>/^v[1-5]$/.test(i)).length>=5;
 const rev=a=>a.slice(), sil={crew:'sil',fog:[260,1600],lock:silLock,lockText:silLockText};   // proven routes in their original direction: new or reversed ones must be checked against road heights first
 const SIL_RACES=[
@@ -8426,8 +8430,8 @@ const SIL_RACES=[
     talk:[['Ilsa','Tyler asked me what you were worth. I said I would measure it.'],['Ilsa','Don’t take it personally. It’s only arithmetic.']]},
   {...sil,id:'v5',mark:170,name:'Zero Margin',laps:0,tod:1.5,sky:'Dead of night',skill:1.37,pts:rev(GRAF_RACES[2].pts),
     talk:[['Knox','I am the last thing between you and him.'],['Knox','He has not had to race anyone in a year. I intend to keep it that way.']]},
-  {...sil,id:'v6',mark:230,name:'Last Round',laps:0,tod:5.4,sky:'First light',skill:1.4,boss:true,duel:true,lock:()=>!JM.won.includes('g6')||!fdSilOpen(),
-    lockText:()=>!JM.won.includes('g6')?silLockText():'Beat the other five Silver Bullets first ('+JM.won.filter(i=>/^v[1-5]$/.test(i)).length+'/5)',
+  {...sil,id:'v6',mark:230,name:'Last Round',laps:0,tod:5.4,sky:'First light',skill:1.4,boss:true,duel:true,lock:()=>silLock()||!fdSilOpen(),
+    lockText:()=>silLock()?silLockText():'Beat the other five Silver Bullets first ('+JM.won.filter(i=>/^v[1-5]$/.test(i)).length+'/5)',
     pts:FD_RACES.find(r=>r.id==='main').pts,
     talk:[['Tyler','Sit down. You’ve beaten five of mine, and none of them made excuses. I appreciate that.'],['Tyler','I don’t hate you, and I’m not going to mock you. I have simply planned for you.'],['Tyler','From the south district to the island. Win, and the car is yours. There is someone after me, and you will need it.']]}];
 const SIL_WIN={v1:'Sable: “Noted. I’ll revise the time.”',v2:'Mercer: “You changed the habit. Good.”',v3:'Vance: “I waited too long. That won’t happen twice.”',v4:'Ilsa: “More than I calculated. He should hear that.”',v5:'Knox: “Go. He’s expecting you.”',v6:'Tyler: “Clean. Take the car. Whatever comes next won’t be as polite as I was.”'};
@@ -8440,7 +8444,7 @@ function fdSilIcon(g,x,y,r,st){ g.save(); g.translate(x,y); g.scale(r/10,r/10); 
 /* ---------------- campaign part 6: the finale */
 const SIX='The Super Fast and Stuff Six (Working title)';
 const sixOpen=()=>[1,2,3,4,5].every(i=>JM.won.includes('f'+i));
-const SIX_BASE={crew:'six',boss:true,duel:true,fog:[300,1700],rain:false,lock:()=>!JM.won.includes('v6'),lockText:()=>'Beat Tyler and the Silver Bullets first'};
+const SIX_BASE={crew:'six',boss:true,duel:true,fog:[300,1700],rain:false,lock:()=>partGap(5)>=0,lockText:()=>partText(5)};
 const rv=(L,i)=>L[i].pts.slice().reverse();
 const SIX_RACES=[
   {...SIX_BASE,id:'f1',mark:106,name:'Rematch: James',laps:0,tod:8,sky:'Clear morning',skill:1.42,pts:rv([FD_RACES.find(r=>r.id==='main')],0),talk:[['James','We stopped keeping score between crews. There are six of us now. Well, you’ve met five.']]},
@@ -8449,7 +8453,7 @@ const SIX_RACES=[
   {...SIX_BASE,id:'f4',mark:196,name:'Rematch: Amy',laps:0,tod:1,sky:'Neon night',skill:1.45,pts:rv(MAD_RACES,4),talk:[['Amy','Different wall, same paint. Try keeping up this time.']]},
   {...SIX_BASE,id:'f5',mark:106,name:'Rematch: Tyler',laps:0,tod:5.5,sky:'First light',skill:1.46,pts:rv(GRAF_RACES,1),talk:[['Tyler','I planned for you once. This time I had help. Beat me, and you meet him.']]},
   {...SIX_BASE,id:'f6',mark:70,name:'Darius',laps:3,tod:17.5,sky:'Italian evening',skill:1.5,monza:true,pts:FD_RACES.find(r=>r.id==='monza').pts,
-    hidden:()=>!sixOpen(),lock:()=>!sixOpen(),lockText:()=>'Beat all five leaders in rematches first',
+    hidden:()=>!sixOpen(),lock:()=>partGap(5)>=0||!sixOpen(),lockText:()=>partText(5)||'Beat all five leaders in rematches first',
     talk:[['Darius','So you are the one they could not stop. How embarrassing for them.'],['Darius','I was drilled on this circuit every day since I could reach the pedals. You are a visitor.'],['Darius','Three laps. I will not be fair, and I will not need to apologise.']]}];
 const SIX_CARS={f1:'r34',f2:'raptor',f3:'ccx',f4:'z280',f5:'p72',f6:'f360'};
 const SIX_LIV=[0x5fc8ee,0x8b1e1e,0x4b1466,0xff007f,0x50545c,0x009246];
