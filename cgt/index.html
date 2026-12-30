@@ -334,6 +334,9 @@
   .tb::after{content:'';position:absolute;left:0;right:0;bottom:0;height:.2em;background:linear-gradient(90deg,#b30d0d,#ff2a2a 60%,#b30d0d)}
   .tb.alt{color:#2b2c2f;background:linear-gradient(180deg,#f3efe6,#cfcabf);box-shadow:0 6px 18px rgba(0,0,0,.25),inset 0 0 0 1px rgba(0,0,0,.25)}
   .tb:hover,.tb:focus-visible{transform:skewX(var(--sk)) translateX(10px);filter:brightness(1.12);outline:none}
+  /* ten menu entries: size them by height too, so the whole list fits (and scrolls if the window is tiny) */
+  #tmenu{max-height:96vh;overflow-y:auto;gap:clamp(4px,1vh,12px);margin-bottom:2vh;padding-right:14px;scrollbar-width:none}
+  #tmenu .tb{flex:none;font-size:clamp(12px,min(2.1vw,2.7vh),26px);padding-top:.65em;padding-bottom:.65em}
   .tb small{display:inline-block;margin-left:.8em;font-size:.6em;color:#ff4a4a;letter-spacing:.04em}
   .tb.alt small{color:#b30d0d}
   #cine{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55))}
@@ -1985,17 +1988,20 @@ const FUTURE_CAR_SPECS={
 };
 const isJet=()=>CS.sel==='jet'||CS.sel==='tjet';
 const isBetaCar=()=>CS.sel==='beta'||CS.sel==='jet'||CS.sel==='tjet';   // unranked specials: no points/cash/exit, immune to traffic (the Red Fighter Jet flies over it)
+const SK_PRICE=2000000; window.__useAnyCar=false; try{ window.__useAnyCar=localStorage.getItem('cgt_useanycar')==='1'; }catch(e){}
 function renderCarShop(){
   const catalog=[
     {id:'gt',name:'Porsche Carrera GT',detail:'5.7L naturally aspirated V10 · 612 hp · 205 mph · 0–60 in 3.9 s',owned:true},
     ...Object.entries(FUTURE_CAR_SPECS).map(([id,c])=>({id,name:c.name,price:c.price||0,detail:[c.year,c.engine,c.powerHp?c.powerHp+' hp':null,c.topSpeedMph+' mph','0–60 in '+c.zeroTo60+' s'].filter(Boolean).join(' · '),soon:!c.available}))
   ];
-  $('carShopRows').innerHTML=catalog.map(c=>{
+  const any=window.__useAnyCar, anyRow='<div class="carshop-row '+(any?'owned':'')+'"><div class="carshop-info"><strong>Use any car</strong><small>Sketchfab support (beta): search Sketchfab or open your own .glb, and drive it. Imported cars are unranked.</small></div><button type="button" data-buy-sk '+(any||wallet<SK_PRICE?'disabled':'')+'>'+(any?'Owned':wallet<SK_PRICE?'$20,000 · need '+money(SK_PRICE-wallet)+' more':'Buy $20,000')+'</button></div>';
+  $('carShopRows').innerHTML=anyRow+catalog.map(c=>{
     if(c.owned) return '<div class="carshop-row owned"><div class="carshop-info"><strong>'+c.name+'</strong><small>'+c.detail+'</small></div><button type="button" disabled>Owned</button></div>';
     if(!c.soon){const own=CS.owned.includes(c.id);return '<div class="carshop-row '+(own?'owned':'')+'"><div class="carshop-info"><strong>'+c.name+'</strong><small>'+c.detail+'</small></div><button type="button" data-buy-car="'+c.id+'" '+(own||wallet<c.price?'disabled':'')+'>'+(own?'Owned':wallet<c.price?'Need '+money(c.price-wallet)+' more':'Buy '+money(c.price))+'</button></div>';}
     return '<div class="carshop-row soon"><div class="carshop-info"><strong>'+c.name+'</strong><small>'+c.detail+'</small></div><button type="button" disabled>Coming Soon</button></div>';
   }).join('');
 }
+$('carShopRows').addEventListener('click',e=>{ if(!e.target.closest('[data-buy-sk]')||window.__useAnyCar) return; if(!spend(SK_PRICE)){popup('NOT ENOUGH CASH','bad');return;} window.__useAnyCar=true; store.set('cgt_useanycar','1'); renderCarShop(); popup('Use any car unlocked · open your garage','good'); });
 $('carShopRows').addEventListener('click',e=>{const b=e.target.closest('[data-buy-car]');if(!b)return;const id=b.dataset.buyCar,c=FUTURE_CAR_SPECS[id];if(!c||!c.available||CS.owned.includes(id))return;if(!spend(c.price)){popup('NOT ENOUGH CASH','bad');return;}CS.owned.push(id);saveCars();renderCarShop();renderWallet();popup(c.name+' added to your garage','good');});
 
 let JM={won:[],car:false,sel:false,harv:false,selH:false,madd:false,selM:false}; try{ Object.assign(JM,JSON.parse(localStorage.getItem('cgt_james'))||{}); }catch(e){} delete JM.booted;
@@ -3641,7 +3647,7 @@ function savePU(){try{store.set('cgt_powerups',JSON.stringify(PU));}catch(e){}}
 let priusFree='nitrous'; try{ if(localStorage.getItem('cgt_prius_free')==='insurance') priusFree='insurance'; }catch(e){}   // Prius bonus: which free power-up to take each run
 let powerView=false,loadoutOpen=false,runPU={insurance:false,nitrous:false,double:false,ghost:false,rocket:false},insuranceSpent=0,nitrousLeft=0,nitrousUsed=0,ghostLeft=0,ghostUsed=0,rocketCooldown=0,rocketMesh=null,rocketExplosion=null;
 function ghostVisual(active){
-  const root=CS.sel==='c5'?c5Root:CS.sel==='raptor'?raptorRoot:CS.sel==='ccx'?ccxRoot:CS.sel==='r34'?r34Root:CS.sel==='z280'?z280Root:CS.sel==='p72'?p72Root:CS.sel==='f360'?f360Root:CS.sel==='xkr'?xkrRoot:CS.sel==='m3'?m3Root:CS.sel==='chiron'?chironRoot:CS.sel==='dawn'?dawnRoot:CS.sel==='fulvia'?fulviaRoot:CS.sel==='l037'?l037Root:CS.sel==='prius'?priusRoot:CS.sel==='aero'?aeroRoot:CS.sel==='daytona'?daytonaRoot:CS.sel==='zonda'?zondaRoot:CS.sel==='beta'?betaRoot:CS.sel==='enzo'?enzoRoot:CS.sel==='viper'?viperRoot:CS.sel==='nsx'?nsxRoot:CS.sel==='charger'?chargerRoot:CS.sel==='fiesta'?fiestaRoot:CS.sel==='accord'?accordRoot:CS.sel==='ram'?ramRoot:CS.sel==='jet'?jetRoot:gtRoot;
+  const root=CS.sel==='c5'?c5Root:CS.sel==='raptor'?raptorRoot:CS.sel==='ccx'?ccxRoot:CS.sel==='r34'?r34Root:CS.sel==='z280'?z280Root:CS.sel==='p72'?p72Root:CS.sel==='custom'&&window.__skRoot?window.__skRoot:CS.sel==='f360'?f360Root:CS.sel==='xkr'?xkrRoot:CS.sel==='m3'?m3Root:CS.sel==='chiron'?chironRoot:CS.sel==='dawn'?dawnRoot:CS.sel==='fulvia'?fulviaRoot:CS.sel==='l037'?l037Root:CS.sel==='prius'?priusRoot:CS.sel==='aero'?aeroRoot:CS.sel==='daytona'?daytonaRoot:CS.sel==='zonda'?zondaRoot:CS.sel==='beta'?betaRoot:CS.sel==='enzo'?enzoRoot:CS.sel==='viper'?viperRoot:CS.sel==='nsx'?nsxRoot:CS.sel==='charger'?chargerRoot:CS.sel==='fiesta'?fiestaRoot:CS.sel==='accord'?accordRoot:CS.sel==='ram'?ramRoot:CS.sel==='jet'?jetRoot:gtRoot;
   root.traverse(o=>{ if(!o.isMesh)return;
     if(active){ if(!o.userData._ghostOriginal){ o.userData._ghostOriginal=o.material; const cloneMat=m=>{const c=m.clone();c.transparent=true;c.opacity=Math.min(c.opacity===undefined?1:c.opacity,.32);c.depthWrite=false;return c;}; o.material=Array.isArray(o.material)?o.material.map(cloneMat):cloneMat(o.material); } }
     else if(o.userData._ghostOriginal){ if(Array.isArray(o.material))o.material.forEach(m=>m.dispose&&m.dispose());else if(o.material.dispose)o.material.dispose();o.material=o.userData._ghostOriginal;delete o.userData._ghostOriginal; }
@@ -3900,7 +3906,7 @@ function endRun(why){
   if(why==='exit'){ if(isBetaCar()){ state='over'; showOver('Black Market run','<b>UNRANKED</b><div class="nb">'+(CS.sel==='tjet'?"Toucs' Ship":CS.sel==='jet'?"Scout's Ship":'Beta Car')+' · no cash or leaderboard records</div>',false); return; } state='over'; const sc=Math.floor(score); showOver('Cashed out!','<b>+'+money(exitCash)+'</b><div class="nb">'+sc.toLocaleString()+' pts banked · '+miles.toFixed(2)+' mi</div>',true); return; }
   if(why==='esc'){ state='over'; showOver('Run abandoned','<div class="nb">Quit early - nothing was recorded</div>',false); return; }   // quitting counts for nothing: no records, miles or leaderboard stats
   state='over'; const sc=Math.floor(score); let extra='';
-  if(!CAR_STATS[CS.sel].leaderboard){ showOver('Black Market run','<b>UNRANKED</b><div class="nb">'+(CS.sel==='tjet'?"Toucs' Ship":CS.sel==='jet'?"Scout's Ship":'Beta Car')+' · no points, cash, or leaderboard records</div><div class="nb">'+miles.toFixed(2)+' mi travelled</div>',false); return; }
+  if(!CAR_STATS[CS.sel].leaderboard){ showOver(CS.sel==='custom'?'Imported car run':'Black Market run','<b>UNRANKED</b><div class="nb">'+(CS.sel==='tjet'?"Toucs' Ship":CS.sel==='jet'?"Scout's Ship":'Beta Car')+' · no points, cash, or leaderboard records</div><div class="nb">'+miles.toFixed(2)+' mi travelled</div>',false); return; }
   if(CASH_ON_TIMEOUT&&sc>0) addCash(centsFor(sc));
   else if(sc>=1000) extra='<div class="nb" style="color:#ff9b8f">'+money(centsFor(sc))+' not cashed — take an exit to bank your points</div>';
   const nb=recordRun();
@@ -5252,6 +5258,8 @@ function showTitle(){          // back to the title screen from the results / sc
 function leaveTitle(){ try{ tcStop(); }catch(e){} titleOn=false; $('title').classList.add('hide'); stopTitle(); syncMenuMusic(); }
 $('tStart').addEventListener('click',()=>requestStartRun());
 $('tShop').addEventListener('click',()=>setShop(true));
+$('tStart').insertAdjacentHTML('afterend','<button class="tb alt" id="tFree"><span>Free Drive<small id="tFreeV"></small></span></button>');
+$('tFree').addEventListener('click',e=>{ e.currentTarget.blur(); FD.viaAdmin=false; fdEnter(); });
 $('tHelp').addEventListener('click',()=>{ $('title').classList.add('hide'); $('ovt').textContent='Carrera GT'; $('ovb').innerHTML=''; $('goBtn').textContent='Start run'; $('ov').classList.remove('hide'); });
 $('menuBtn').addEventListener('click',showTitle);
 if(!titleOn) setRadio(true);
@@ -5316,7 +5324,7 @@ function cvMake(id){
   const m=c.root.clone(true), rm=[]; m.visible=true;
   /* wheels: the car's spin/steer objects are tracked by reference in its wheel array, so find their counterparts in the clone (clone(true) copies the tree 1:1, same order) and drive those */
   const src=[], dst=[]; c.root.traverse(o=>src.push(o)); m.traverse(o=>dst.push(o));
-  const WL={gt:wheels,enzo:enzoWheels,viper:viperWheels,nsx:nsxWheels,charger:chargerWheels,zonda:zondaWheels,daytona:daytonaWheels,m3:m3Wheels,xkr:xkrWheels,f360:f360Wheels,ccx:ccxWheels,r34:r34Wheels,z280:z280Wheels,p72:p72Wheels,raptor:raptorWheels,chiron:chironWheels,aero:aeroWheels,prius:priusWheels,dawn:dawnWheels,fulvia:fulviaWheels,l037:l037Wheels,c5:c5Wheels}[id]||[], cw=[];
+  const WL={gt:wheels,enzo:enzoWheels,viper:viperWheels,nsx:nsxWheels,charger:chargerWheels,zonda:zondaWheels,daytona:daytonaWheels,m3:m3Wheels,xkr:xkrWheels,f360:f360Wheels,ccx:ccxWheels,r34:r34Wheels,z280:z280Wheels,p72:p72Wheels,raptor:raptorWheels,chiron:chironWheels,aero:aeroWheels,prius:priusWheels,dawn:dawnWheels,fulvia:fulviaWheels,l037:l037Wheels,c5:c5Wheels,custom:window.__skWheels}[id]||[], cw=[];
   const at=o=>{ const i=o&&src.length===dst.length?src.indexOf(o):-1; return i>=0?dst[i]:null; };
   for(const w of WL){ const sp=at(w.spin||w.pivot), st=at(w.steer||w.tp); if(!sp) continue; if(st) st.rotation.y=0; if(!w.spin) sp.rotation.y=0; cw.push({sp,r:w.r||.33,angle:0}); }   // convoy cars drive straight: drop the steering the original had when it was cloned
   m.traverse(o=>{ if(o.isLight||o.isSprite) rm.push(o); }); rm.forEach(o=>{ if(o.parent) o.parent.remove(o); });
@@ -7265,7 +7273,7 @@ function fdInjectUI(){
    <button type="button" id="fdWx">WEATHER</button>
    <div id="fdMsg"></div>
    <div id="fdSpd"><div><b id="fdMph">0</b><i>MPH</i></div><div id="fdGear">N</div><div id="fdRev"><div id="fdRevB"></div></div></div>
-   <div id="fdHelp"><kbd>W</kbd>/<kbd>S</kbd> gas / brake·reverse &nbsp; <kbd>A</kbd>/<kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake<br><kbd>C</kbd> camera &nbsp; <kbd>V</kbd> render distance &nbsp; <kbd>H</kbd> skip time &nbsp; <kbd>P</kbd> weather &nbsp; <kbd>B</kbd> look back &nbsp; drag to look around &nbsp; <kbd>R</kbd> reset to road &nbsp; <kbd>Esc</kbd> exit · gamepad works too<br><kbd>M</kbd> engine sound &nbsp; <kbd>T</kbd> radio &nbsp; <kbd>N</kbd> next song &nbsp; <kbd>1</kbd>/<kbd>2</kbd> radio station &nbsp; <kbd>E</kbd> map &amp; route<br><small>Map: “nfs undercover ds - metropolis” by amogusstrikesback2 (Sketchfab), CC BY 4.0, rescaled</small></div>
+   <div id="fdHelp"><kbd>W</kbd>/<kbd>S</kbd> gas / brake·reverse &nbsp; <kbd>A</kbd>/<kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake<br><kbd>C</kbd> camera &nbsp; <kbd>V</kbd> render distance &nbsp; <span class="fdAdmOnly"><kbd>H</kbd> skip time &nbsp; <kbd>P</kbd> weather &nbsp; </span><kbd>B</kbd> look back &nbsp; drag to look around &nbsp; <kbd>R</kbd> reset to road &nbsp; <kbd>Esc</kbd> exit · gamepad works too<br><kbd>M</kbd> engine sound &nbsp; <kbd>T</kbd> radio &nbsp; <kbd>N</kbd> next song &nbsp; <kbd>1</kbd>/<kbd>2</kbd> radio station &nbsp; <kbd>E</kbd> map &amp; route<br><small>Map: “nfs undercover ds - metropolis” by amogusstrikesback2 (Sketchfab), CC BY 4.0, rescaled</small></div>
     <div id="fdNav"><canvas id="fdNavArrow" width="96" height="96"></canvas><div><div id="fdNavDist"></div><div id="fdNavTxt"></div><div id="fdNavSub"></div></div></div>
     <div id="fdMapOv"><canvas id="fdBig"></canvas>
       <div id="fdMapHd">MAP · <span>DRAG</span> TO PAN · <span>SCROLL</span> TO ZOOM · <span>CLICK</span> A ROAD TO SET A ROUTE</div>
@@ -7281,7 +7289,7 @@ function fdInjectUI(){
   // secret admin button (nearly invisible until hovered)
   const sb=document.createElement('button'); sb.id='fdSecret'; sb.type='button'; sb.textContent='· · ·'; sb.title='';
   sb.addEventListener('mouseenter',()=>{ if(!FD.status) sb.textContent='FREE DRIVE · PROTOTYPE'; }); sb.addEventListener('mouseleave',()=>{ if(!FD.status) sb.textContent='· · ·'; });
-  sb.addEventListener('click',()=>fdEnter());
+  sb.addEventListener('click',()=>{ FD.viaAdmin=true; fdEnter(); });
   const close=$('admClose'); close.parentNode.insertBefore(sb,close.nextSibling);
 }
 
@@ -7289,7 +7297,7 @@ function fdInjectUI(){
 const FD_MAP={url:'metropolis.glb', scale:.6, cx:-436.97, cz:277.28};   // model units -> metres, and the model point that becomes the world origin
 const FD_KIND={'mat_4.030':0,'mat_4.030_2':0,'mat_4.030_23':0,'mat_4.030_28':0,'mat_4.030_32':0,'mat_4.030_37':0,'mat_4.030_48':0,'mat_4.030_1':5,'mat_4.030_15':5,'mat_4.030_0':1,'mat_4.030_38':1,'mat_4.030_41':2,'mat_4.030_35':3,'mat_4.030_3':4,'mat_4.030_10':4,'mat_4.030_25':4,'mat_4.030_39':4,'glitz_ad':4,'glitz_line':0};
 /* says what free drive is doing on the button itself: ordinary popups are hidden behind the admin panel */
-function fdStatus(text,bad){ const b=document.getElementById('fdSecret'); FD.status=text||''; if(b){ b.textContent=text||'· · ·'; b.style.cssText=text?'opacity:1;white-space:normal;max-width:100%;'+(bad?'color:#ff8a8a':''):''; } }
+function fdStatus(text,bad){ const b=document.getElementById('fdSecret'), t=document.getElementById('tFreeV'); FD.status=text||''; if(t) t.textContent=text||''; if(b){ b.textContent=text||'· · ·'; b.style.cssText=text?'opacity:1;white-space:normal;max-width:100%;'+(bad?'color:#ff8a8a':''):''; } }
 function fdFail(what,e){ console.error('[free drive] '+what,e); fdStatus('Free drive: '+what+(e&&e.message?' ('+e.message+')':'')+'. Click to try again.',true); }
 function fdLoadMap(then){
   if(FD.map) return then();
@@ -7606,7 +7614,7 @@ function fdClockTick(){
   if(FD.clock){ const g=FD.clock.cv.getContext('2d'); g.fillStyle='#0a0c10'; g.fillRect(0,0,512,256); g.strokeStyle='#f2c200'; g.lineWidth=14; g.strokeRect(7,7,498,242);
     g.fillStyle='#ffb52e'; g.textAlign='center'; g.textBaseline='middle'; g.font='900 130px Arial Black,Arial'; g.fillText(t.slice(0,-3),256,112,470); g.font='800 54px Arial'; g.fillText(t.slice(-2),256,206); FD.clock.tex.needsUpdate=true; }
 }
-function fdSkipTime(){ FD.tod=(FD.tod+3)%24; FD.todKey=null; fdMsg('TIME · '+todText(FD.tod),1.4); }
+function fdSkipTime(){ if(!FD.viaAdmin) return; FD.tod=(FD.tod+3)%24; FD.todKey=null; fdMsg('TIME · '+todText(FD.tod),1.4); }
 /* lights that follow the cars: the player's own lamps, the light on the road, and traffic lamps */
 function fdLightsTick(c,brake){
   const L=FD.lightK||0, S=c.S;
@@ -7626,7 +7634,7 @@ function fdLightsTick(c,brake){
 /* ---------- free drive weather: showers come and go (P: auto / rain / clear) ---------- */
 const FD_WX={mode:0,k:0,target:0,next:45+Math.random()*90,drop:0,audio:null};
 const FD_WX_NAMES=['AUTO','RAIN','CLEAR'];
-function fdCycleWeather(){ FD_WX.mode=(FD_WX.mode+1)%3; if(FD_WX.mode===0){ FD_WX.target=0; FD_WX.next=45+Math.random()*90; } fdRainSoundInit(); fdMsg('WEATHER · '+FD_WX_NAMES[FD_WX.mode],1.4); }
+function fdCycleWeather(){ if(!FD.viaAdmin) return; FD_WX.mode=(FD_WX.mode+1)%3; if(FD_WX.mode===0){ FD_WX.target=0; FD_WX.next=45+Math.random()*90; } fdRainSoundInit(); fdMsg('WEATHER · '+FD_WX_NAMES[FD_WX.mode],1.4); }
 /* rain sound is made here, no files: a soft wash, a low rumble and separate drops landing */
 function fdRainSoundInit(){
   const X=FD_WX; if(X.audio){ if(X.audio.ctx.state==='suspended') X.audio.ctx.resume(); return; }
@@ -7706,8 +7714,10 @@ function fdStart(){
   if(!FD.map){ fdLoadMap(()=>fdEnter()); return; }
   try{ if(!FD.built) fdBuildWorld(); }catch(e){ fdFail('the city failed to build',e); return; }
   fdStatus(''); setAdm(false); applyCar();
+  if(!FD.viaAdmin){ FD_ADMIN.unlockAll=false; FD_WX.mode=0; }   // ordinary free drive: no admin switches carried over
   FD.prev={state,titleOn,speed,steer,thrS,carVis:car.visible,parent:car.parent,tone:renderer.toneMappingExposure,px:car.position.clone(),rot:car.rotation.clone()};
-  fdInjectUI(); fdSetDist(fdDistLoad()); FD.clockKey=null; for(const m of GLOW_MATS){ m.uniforms.uOff.value.fill(0); m.uniforms.uOffY.value.fill(0); }
+  fdInjectUI(); fdSetDist(fdDistLoad());
+  document.querySelectorAll('.fdAdmOnly').forEach(el=>el.style.display=FD.viaAdmin?'':'none'); document.getElementById('fdWx').style.display=FD.viaAdmin?'':'none'; document.getElementById('fdClock').style.pointerEvents=FD.viaAdmin?'':'none'; FD.clockKey=null; for(const m of GLOW_MATS){ m.uniforms.uOff.value.fill(0); m.uniforms.uOffY.value.fill(0); }
   const dim=fdMeasureCar(); const S=FDC.makeSpec(CS.sel,CAR_STATS[CS.sel]||CAR_STATS.gt,dim.len,dim.wid); if(isJames()||isHarv()){ S.P*=1.35; S.mu*=1.1; S.Flaunch*=1.2; } if(isHarv()) S.vcap*=1.5; if(isMaddie()){ S.P*=1.35; S.mu*=1.12; S.Flaunch*=1.2; S.vcap*=1.15; } if(isAmy()){ S.P*=1.8; S.mu*=1.12; S.Flaunch*=1.3; S.vcap=89.4; } if(isTyler()){ S.P*=1.8; S.mu*=1.15; S.Flaunch*=1.35; S.vcap=105; } if(isDarius()){ S.P*=1.8; S.mu*=1.15; S.Flaunch*=1.35; S.vcap=107.3; } FD.S=S;
   if(!window.__fdBack) rollZ(); const sp=window.__fdBack||FD.W.spawn(); window.__fdBack=null; FD.c=FDC.newCar(S,sp.x,sp.z,sp.yaw); FD.W.refY=sp.y; FD.c.y=FD.c.yVis=FD.W.groundH(sp.x,sp.z)+S.hover; FD.safe=[]; FD.safeT=0; FD.camYInit=false;
   FD.camYaw=sp.yaw; FD.camY=1.4; FD.was=null; FD.drag=null; FD.onIsle=false; FD.helpT=12; FD.steerIn=0; FD.thr=0; FD.brk=0; FD.acc=0; FD.k={}; FD.view=0; FD.t=0; FD.msg=''; FD.fov=60;
@@ -7992,7 +8002,7 @@ function fdPlace(x,y,z,yaw){
 function fdGarageTick(){ const el=fdGarageUI(), near=fdNearGarage(); if(!near) FD.garMenu=false; el.style.display=near?'flex':'none'; if(!near) return;
   el.firstChild.textContent=FD.garMenu?'Summit garage':'Press 3 to enter the garage'; el.querySelectorAll('button').forEach(b=>b.style.display=FD.garMenu?'':'none'); }
 addEventListener('keydown',e=>{ if(!FD.on) return; 
-  if((e.code==='Digit3'||e.code==='Numpad3')&&!e.repeat&&fdNearGarage()){ FD.garMenu=!FD.garMenu; FD.k={}; e.preventDefault(); e.stopImmediatePropagation(); return; } if(e.ctrlKey||e.metaKey||e.altKey||/^F\d+$/.test(e.code)) return; e.stopImmediatePropagation(); if(FD_PREVENT[e.code]) e.preventDefault();
+  if((e.code==='Digit3'||e.code==='Numpad3')&&!e.repeat&&fdNearGarage()){ FD.garMenu=!FD.garMenu; FD.k={}; e.preventDefault(); e.stopImmediatePropagation(); return; } if(e.ctrlKey||e.metaKey||e.altKey||/^F\d+$/.test(e.code)||e.code==='Backquote') return; e.stopImmediatePropagation(); if(FD_PREVENT[e.code]) e.preventDefault();
   if(e.repeat) return; if(FD.mapOpen){ fdMapKey(e.code); return; } FD.k[e.code]=true; if(e.code==='KeyE'){ fdMapOpen(); return; } if(e.code==='Digit4'||e.code==='Numpad4'){ fdRaceKey(); return; }
   if(e.code==='Escape'||e.code==='Backspace') fdExit(); else if(e.code==='KeyC') FD.view=(FD.view+1)%3; else if(e.code==='KeyR') fdReset(); else if(e.code==='KeyM') toggleEngine(); else if(e.code==='KeyT') toggleRadio(); else if(e.code==='KeyN') skipTrack(); else if(/^(Digit|Numpad)[12]$/.test(e.code)) stepStation(/1$/.test(e.code)?-1:1); else if(e.code==='KeyV') fdCycleDist(); else if(e.code==='KeyH') fdSkipTime(); else if(e.code==='KeyP') fdCycleWeather(); },true);
 addEventListener('keyup',e=>{ if(!FD.on) return; FD.k[e.code]=false; e.stopImmediatePropagation(); },true);
@@ -8305,7 +8315,7 @@ function fdShowEnd(race){ const st=race.show; if(!st) return; st.dead=true; fdCa
 /* race prize money, paid on every qualifying finish: $25 for a podium (top 3; in a showcase you have to beat the clock), $100 for beating a boss.
    Black Market cars are unranked and earn nothing, as everywhere else */
 const FD_PRIZE={podium:2500,boss:10000};
-function fdPay(c){ if(!c||isBetaCar()) return ''; addCash(c); return '+'+money(c); }
+function fdPay(c){ if(!c||isBetaCar()||CS.sel==='custom') return ''; addCash(c); return '+'+money(c); }
 const fdPayLine=t=>t?'<p style="font-size:18px">💵 <b>'+t+'</b> added to your wallet</p>':'';
 function fdShowResult(R,time,T){ const won=time<T; if(won&&!JM.won.includes(R.id)){ JM.won.push(R.id); saveJames(); }
   const paid=fdPayLine(won?fdPay(FD_PRIZE.podium):'');
@@ -8786,7 +8796,7 @@ function fdAdminRender(){ const el=document.getElementById('fdAdm'); if(!el) ret
       return '<div style="font-size:12px;margin-top:5px">'+c.name+' · '+won+'/'+c.races.length+' won · '+st+(won?' '+admB('clear:'+c.id,'Clear wins'):'')+'</div>'; }).join('')
    +admB('unlock',FD_ADMIN.unlockAll?'Re-lock races':'Unlock all races'+(locked?' ('+locked+' locked)':''))+(all?'':'')+admB(FD.admReset?'reset!':'reset','Reset campaign progress'+(FD.admReset?' – click again':''))
    +'<div style="margin-top:12px;text-align:right">'+admB('close','Close')+'</div>'; }
-function fdAdminPanel(on){ if(!ADMIN||!FD.on) on=false; let el=document.getElementById('fdAdm');
+function fdAdminPanel(on){ if(!ADMIN||!FD.on||!FD.viaAdmin) on=false; let el=document.getElementById('fdAdm');
   if(!el){ if(!on) return; el=document.createElement('div'); el.id='fdAdm'; el.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);max-height:84vh;overflow:auto;padding:16px 18px;z-index:7;pointer-events:auto;color:#fff;background:rgba(9,14,24,.9);border:1px solid rgba(255,255,255,.22);border-radius:16px;backdrop-filter:blur(8px)';
     document.getElementById('fdRoot').appendChild(el);
     el.addEventListener('click',e=>{ const b=e.target.closest('[data-adm]'); if(!b) return; const [k,v]=b.dataset.adm.split(':'); b.blur();
@@ -8798,11 +8808,11 @@ const fdAdminClose=()=>fdAdminPanel(false);
 /* future-proof: works from the registry, so races added by later campaign parts are covered with no change here */
 function fdAdminUnlockAllRaces(on){ FD_ADMIN.unlockAll=on!==false; const n=fdAllRaces().filter(r=>typeof r.lock==='function').length; fdMsg(FD_ADMIN.unlockAll?'ALL RACES UNLOCKED · '+n+' LOCKABLE':'RACES LOCKED AGAIN',2.2); return n; }
 function fdAdminButton(){ let b=document.getElementById('fdAdmBtn'); if(!b){ b=document.createElement('button'); b.id='fdAdmBtn'; b.type='button'; b.textContent='ADMIN · `'; b.style.cssText='position:absolute;right:16px;top:130px;pointer-events:auto;background:rgba(0,0,0,.5);color:#ff9d6e;border:1px solid rgba(255,255,255,.35);border-radius:999px;font:700 11px system-ui;letter-spacing:.12em;padding:7px 14px;cursor:pointer'; b.onclick=()=>{ b.blur(); fdAdminPanel(!FD.admOpen); }; document.getElementById('fdRoot').appendChild(b); } b.style.display=ADMIN?'':'none'; }
-addEventListener('keydown',e=>{ if(!FD.on||!ADMIN) return; if(e.code==='Backquote'){ e.preventDefault(); e.stopImmediatePropagation(); fdAdminPanel(!FD.admOpen); } else if(e.code==='Escape'&&FD.admOpen){ e.preventDefault(); e.stopImmediatePropagation(); fdAdminPanel(false); } },true);
+addEventListener('keydown',e=>{ if(!FD.on||!ADMIN||!FD.viaAdmin) return; if(e.code==='Backquote'){ e.preventDefault(); e.stopImmediatePropagation(); fdAdminPanel(!FD.admOpen); } else if(e.code==='Escape'&&FD.admOpen){ e.preventDefault(); e.stopImmediatePropagation(); fdAdminPanel(false); } },true);
 function fdFrame(rawDt){
   if(FD.on&&FD.c) fdGarageTick();
   if(FD.mapOpen){ fdPausedFrame(rawDt); return; }
-  if(FD.on&&FD.c&&FD.traffic){ fdAdminButton(); if(FD.talking&&!FD.race){ FD.c.u*=.9; FD.c.v*=.9; } if(!FD.race){ fdDensityTick(rawDt); const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); fdRaceHud(m?'Press 4 to '+(m.R.talk?'talk · ':'race · ')+m.R.name:''); } fdRaceTick(Math.min(rawDt,.05)); fdTrapTick(Math.min(rawDt,.05)); fdDriftTick(Math.min(rawDt,.05)); fdSpeedTick(Math.min(rawDt,.05)); }
+  if(FD.on&&FD.c&&FD.traffic){ fdAdminButton(); document.getElementById('fdAdmBtn').style.display=FD.viaAdmin?'':'none'; if(FD.talking&&!FD.race){ FD.c.u*=.9; FD.c.v*=.9; } if(!FD.race){ fdDensityTick(rawDt); const m=fdRaceMarks().find(m=>Math.hypot(FD.c.x-m.x,FD.c.z-m.z)<30); fdRaceHud(m?'Press 4 to '+(m.R.talk?'talk · ':'race · ')+m.R.name:''); } fdRaceTick(Math.min(rawDt,.05)); fdTrapTick(Math.min(rawDt,.05)); fdDriftTick(Math.min(rawDt,.05)); fdSpeedTick(Math.min(rawDt,.05)); }
   const dt=Math.min(rawDt,.05), c=FD.c, W=FD.W, S=c.S, k=FD.k; FD.t+=dt;
   const pad=fdPad();
   // --- input shaping
@@ -9720,7 +9730,7 @@ function mpShow(stage){
 function mpOpenMenu(){
   if(!LB_URL){ alert('Multiplayer needs the online leaderboard server.'); return; }
   if(!prof){ lbShowName(true); return; }
-  mpSetPick(MP.pick); mpMsg(isBetaCar()?'Black Market cars (and Scout\'s Ship) are unranked and can\'t play multiplayer — pick a regular car in the garage.':''); mpShow('menu');
+  mpSetPick(MP.pick); mpMsg(isBetaCar()||CS.sel==='custom'?'Black Market cars (and Scout\'s Ship) are unranked and can\'t play multiplayer — pick a regular car in the garage.':''); mpShow('menu');
 }
 $('tMp').addEventListener('click',mpOpenMenu);
 $('mpClose').addEventListener('click',()=>mpShow('off'));
@@ -9730,7 +9740,7 @@ $('mpCode').addEventListener('input',e=>{ e.target.value=e.target.value.toUpperC
 addEventListener('keydown',e=>{ if(e.code==='Escape'&&MP.stage==='menu'){ mpShow('off'); e.stopImmediatePropagation(); } },true);
 /* ---- connection ---- */
 async function mpReady0(){
-  if(isBetaCar()){ mpMsg('Pick a regular (ranked) car first.'); return false; }
+  if(isBetaCar()||CS.sel==='custom'){ mpMsg('Pick a regular (ranked) car first.'); return false; }
   if(prof.pending){ const r=await lbApi('/register',{id:prof.id,name:prof.name,token:prof.token}); if(r&&r.ok){ prof.pending=false; saveProf(); } else { mpMsg('Could not register your name online: '+(r&&r.j&&r.j.error||'server unreachable')); return false; } }
   return true;
 }
@@ -9904,6 +9914,332 @@ window.__cgtDestroy=function(){
   try{ renderer.dispose(); }catch(e){}
 };
 window.__t={setNight:v=>{window.__nightLock=v},setTime:h=>{window.__todLock=h},setRain:v=>{window.__rainLock=v},get tod(){return tod},get rain(){return rainK},setSpeed:k=>{speedTarget=speed=k/3.6},cam:camera,ctl:controls,view:goView,get dist(){return dist},set dist(v){dist=v},wheels,eng,sound:setSound,rg:RG,radio,RADIO,get diff(){return DIFF},get assist(){return brkAssist},get state(){return state},get runDist(){return runDist},set runDist(v){runDist=v},get score(){return score},set score(v){score=v},get px(){return px},set px(v){px=v},get wallet(){return wallet},get biome(){return BW.dom},get inTunnel(){return tunnelActive},goBiome:b=>{ for(let k=1;k<40;k++) if(biomeOf(k)===b){ dist=biomeBase+k*BZ+BP*1.7; return k; } }};
+</script>
+<script>
+/* ================================================================================================
+   SKETCHFAB IMPORT (BETA): search Sketchfab (or open a .glb / .zip), rig the model as a car, give it
+   stats read from Wikipedia (or estimated), and drive it. Imported cars are always UNRANKED.
+   ================================================================================================ */
+(function(){
+'use strict';
+const API='https://api.sketchfab.com/v3', AK='hr_sk_active', TOKEN='ce86ff0f695c422290a87e69bd8dd664';
+const owned=()=>!!window.__useAnyCar;   // bought in the shop
+const root=new THREE.Group(); root.visible=false; car.add(root);
+const holder=new THREE.Group(); root.add(holder);
+const lampGrp=new THREE.Group(); root.add(lampGrp);
+const skWheels=[]; window.__skWheels=skWheels; window.__skRoot=root;
+addCarLights(lampGrp,{h:[[.66,.68,2.2,.95]],t:[[.66,.75,-2.22,.85,.95]],sp:[.66,.67,2.2],bm:[.66,.66,2.22],pl:[.7,.64,-3.0]});
+CARS.push({id:'custom',name:'Imported car',desc:'Imported model.',root});
+CAR_STATS.custom={topSpeedMph:150,zeroTo60:6,points:false,leaderboard:false};
+
+const ls={get(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } },set(k,v){ try{ v?localStorage.setItem(k,v):localStorage.removeItem(k); }catch(e){} }};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clampN=(v,a,b,d)=>{ v=+v; return Number.isFinite(v)&&v>0?Math.min(b,Math.max(a,v)):d; };
+
+/* ---------- library (IndexedDB; falls back to memory for this visit) ---------- */
+let lib=[], dbP=null;
+function db(){ return dbP||(dbP=new Promise((res,rej)=>{ const q=indexedDB.open('hr_sketchfab',1); q.onupgradeneeded=()=>q.result.createObjectStore('cars',{keyPath:'key'}); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); })); }
+async function dbDo(mode,fn){ const d=await db(); return new Promise((res,rej)=>{ const t=d.transaction('cars',mode), r=fn(t.objectStore('cars')); t.oncomplete=()=>res(r&&r.result); t.onerror=t.onabort=()=>rej(t.error); }); }
+async function dbLoad(){ try{ lib=(await dbDo('readonly',s=>s.getAll()))||[]; }catch(e){ console.warn('[import] no saved library',e); } }
+async function dbPut(rec){ const i=lib.findIndex(r=>r.key===rec.key); if(i<0) lib.push(rec); else lib[i]=rec; try{ await dbDo('readwrite',s=>s.put(rec)); return true; }catch(e){ console.warn('[import] could not save',e); return false; } }
+async function dbDel(key){ lib=lib.filter(r=>r.key!==key); try{ await dbDo('readwrite',s=>s.delete(key)); }catch(e){} }
+
+/* ---------- zip + glTF reading ---------- */
+async function unzip(buf){
+  const dv=new DataView(buf), u8=new Uint8Array(buf), td=new TextDecoder(); let e=buf.byteLength-22;
+  while(e>=0&&dv.getUint32(e,true)!==0x06054b50) e--;
+  if(e<0) throw new Error('That file is not a readable .zip');
+  const n=dv.getUint16(e+10,true), files={}; let p=dv.getUint32(e+16,true), total=0;
+  for(let i=0;i<n;i++){
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), usize=dv.getUint32(p+24,true), nl=dv.getUint16(p+28,true), xl=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), off=dv.getUint32(p+42,true);
+    const name=td.decode(u8.subarray(p+46,p+46+nl)); p+=46+nl+xl+cl;
+    if(name.endsWith('/')) continue;
+    total+=usize; if(total>400e6) throw new Error('Model is too large (over 400 MB unpacked)');
+    const start=off+30+dv.getUint16(off+26,true)+dv.getUint16(off+28,true), raw=u8.subarray(start,start+csize);
+    if(method===0) files[name]=raw;
+    else if(method===8){ if(!window.DecompressionStream) throw new Error('This browser cannot unpack .zip files. Use a .glb instead.'); files[name]=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); }
+    else throw new Error('Unsupported .zip compression');
+  }
+  return files;
+}
+function fixSpecGloss(j){   /* older Sketchfab uploads use a material extension this three.js version no longer reads */
+  let n=0; for(const m of j.materials||[]){ const x=m.extensions&&m.extensions.KHR_materials_pbrSpecularGlossiness; if(!x) continue; n++;
+    const p=m.pbrMetallicRoughness={metallicFactor:0,roughnessFactor:1-(x.glossinessFactor===undefined?.6:x.glossinessFactor*.8)};
+    if(x.diffuseFactor) p.baseColorFactor=x.diffuseFactor; if(x.diffuseTexture) p.baseColorTexture=x.diffuseTexture; delete m.extensions.KHR_materials_pbrSpecularGlossiness; }
+  if(n){ for(const k of ['extensionsUsed','extensionsRequired']) if(j[k]) j[k]=j[k].filter(e=>e!=='KHR_materials_pbrSpecularGlossiness'); }
+  return n;
+}
+function fixGlb(buf){
+  const dv=new DataView(buf); if(dv.getUint32(0,true)!==0x46546C67) return buf;
+  const jl=dv.getUint32(12,true), j=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))); if(!fixSpecGloss(j)) return buf;
+  let t=new TextEncoder().encode(JSON.stringify(j)); const pad=(4-t.length%4)%4, rest=new Uint8Array(buf,20+jl), out=new Uint8Array(20+t.length+pad+rest.length), o=new DataView(out.buffer);
+  out.set(new Uint8Array(buf,0,12)); o.setUint32(8,out.length,true); o.setUint32(12,t.length+pad,true); o.setUint32(16,0x4E4F534A,true); out.set(t,20); out.fill(32,20+t.length,20+t.length+pad); out.set(rest,20+t.length+pad); return out.buffer;
+}
+async function parseModel(buf){
+  const sig=new DataView(buf).getUint32(0,true), mgr=new THREE.LoadingManager(), urls=[]; let data;
+  if(sig===0x46546C67) data=fixGlb(buf);
+  else if(sig===0x04034b50){
+    const files=await unzip(buf), names=Object.keys(files), glb=names.find(n=>/\.glb$/i.test(n)), gltf=names.find(n=>/\.gltf$/i.test(n));
+    if(gltf){ const dir=gltf.slice(0,gltf.lastIndexOf('/')+1), j=JSON.parse(new TextDecoder().decode(files[gltf])); fixSpecGloss(j); data=JSON.stringify(j);
+      const map={}; mgr.setURLModifier(u=>{ if(/^(data|blob):/.test(u)) return u; let k=u.replace(/^(\.\/)+/,''); try{ k=decodeURIComponent(k); }catch(e){} const f=files[dir+k]||files[k]; if(!f) return u; if(!map[k]){ map[k]=URL.createObjectURL(new Blob([f])); urls.push(map[k]); } return map[k]; }); }
+    else if(glb) data=fixGlb(files[glb].slice().buffer);
+    else throw new Error('The .zip has no .gltf or .glb inside (other formats such as FBX or OBJ are not supported)');
+  } else throw new Error('Only .glb files and glTF .zip downloads are supported');
+  let texDone; const loaded=new Promise(r=>{ texDone=r; }); let busy=false; mgr.onStart=()=>{ busy=true; }; mgr.onLoad=()=>{ busy=false; texDone(); };
+  const gltf=await new Promise((res,rej)=>new THREE.GLTFLoader(mgr).parse(data,'',res,e=>rej(new Error(/draco|meshopt|ktx|basis/i.test(String(e&&e.message||e))?'This model uses a compression the game cannot read':'Could not read the model: '+((e&&e.message)||e)))));
+  if(busy) await Promise.race([loaded,new Promise(r=>setTimeout(r,8000))]);
+  setTimeout(()=>urls.forEach(u=>URL.revokeObjectURL(u)),15000);
+  return gltf;
+}
+
+/* ---------- auto-rig: face +Z, scale to length, sit on the ground, find the wheels ---------- */
+const WHEEL=/wheel|tyre|tire|(^|[^a-z])rim|llanta|rueda|felge|jante/i, NOTWHEEL=/steer|spare|arch|well|fender|mudguard|volant/i;
+const boxOf=o=>new THREE.Box3().setFromObject(o);
+const label=o=>{ let s=''; for(let q=o;q&&!q.userData.skTop;q=q.parent) s+=' '+q.name; if(o.material){ for(const m of [].concat(o.material)) s+=' '+m.name; } return s; };
+function rig(scene,len,turn){
+  const g=new THREE.Group(), pivot=new THREE.Group(); pivot.userData.skTop=1; g.add(pivot); pivot.add(scene);
+  let meshes=[]; const drop=[]; scene.traverse(o=>{ if(o.isLight||o.isCamera) drop.push(o); else if(o.isMesh) meshes.push(o); }); drop.forEach(o=>o.parent&&o.parent.remove(o));
+  if(!meshes.length) throw new Error('The model has no meshes');
+  g.updateMatrixWorld(true);
+  { const all=boxOf(pivot).getSize(new THREE.Vector3()), big=Math.max(all.x,all.z);   /* display floors and baked shadow planes would ruin the measurements */
+    meshes=meshes.filter(o=>{ const s=boxOf(o).getSize(new THREE.Vector3()); const flat=s.y<all.y*.02&&s.x*s.z>big*big*.25, named=/floor|ground|shadow|backdrop|studio|^plane([._ ]?\d+)?$/i.test(o.name)&&s.y<all.y*.08; if((flat||named)&&meshes.length>1){ o.parent.remove(o); return false; } return true; }); }
+  let b=boxOf(pivot), s=b.getSize(new THREE.Vector3());
+  let yaw=s.x>s.z*1.15?-Math.PI/2:0; pivot.rotation.y=yaw; g.updateMatrixWorld(true);
+  { let f=0,nf=0,r=0,nr=0; for(const o of meshes){ const t=label(o), z=boxOf(o).getCenter(new THREE.Vector3()).z; if(/head.?light|head.?lamp|front/i.test(t)){ f+=z; nf++; } if(/tail.?light|tail.?lamp|brake.?light|rear|exhaust/i.test(t)){ r+=z; nr++; } }
+    const c=boxOf(pivot).getCenter(new THREE.Vector3()).z; if((nf&&nr&&f/nf<r/nr)||(nf&&!nr&&f/nf<c)||(!nf&&nr&&r/nr>c)) yaw+=Math.PI; }
+  yaw+=(turn||0)*Math.PI/2; pivot.rotation.y=yaw; g.updateMatrixWorld(true);
+  s=boxOf(pivot).getSize(new THREE.Vector3()); const k=len/Math.max(s.x,s.z,1e-6); pivot.scale.setScalar(k); g.updateMatrixWorld(true);
+  b=boxOf(pivot); const c=b.getCenter(new THREE.Vector3()); pivot.position.set(-c.x,-b.min.y,-c.z); g.updateMatrixWorld(true);
+  s=boxOf(pivot).getSize(new THREE.Vector3()); const L=s.z, W=s.x, H=s.y;
+  /* wheels: first by name, then by shape */
+  const info=o=>{ const bb=boxOf(o); return {o,b:bb,c:bb.getCenter(new THREE.Vector3()),s:bb.getSize(new THREE.Vector3())}; };
+  let named=meshes.filter(o=>{ const t=label(o); return WHEEL.test(t)&&!NOTWHEEL.test(t); }).map(info);
+  const split=[]; for(const p of named){ if((p.s.x>W*.6||p.s.z>L*.5)&&!p.o.isSkinnedMesh&&!Array.isArray(p.o.material)&&!p.o.children.length&&typeof gcSplit==='function'){ try{ const parts=gcSplit(p.o,g), par=p.o.parent; parts.forEach(m=>par.add(m)); par.remove(p.o); meshes.splice(meshes.indexOf(p.o),1,...parts); g.updateMatrixWorld(true); parts.forEach(m=>split.push(info(m))); }catch(e){ console.warn('[import] wheel split',e); } } else split.push(p); }
+  const quad=p=>(p.c.x>0?1:0)+(p.c.z>0?2:0), round=p=>p.s.y>.34&&p.s.y<1.3&&Math.abs(p.s.z/p.s.y-1)<.28&&p.s.x<p.s.y*1.05;
+  function pick(list,needLow){ const out=[];
+    for(let q=0;q<4;q++){ const inQ=list.filter(p=>quad(p)===q&&Math.abs(p.c.x)>W*.2&&Math.abs(p.c.z)>L*.15&&p.s.z<L*.45&&p.s.x<W*.45);
+      const a=inQ.filter(p=>round(p)&&p.c.y<H*.55&&(!needLow||p.b.min.y<H*.08)).sort((x,y)=>y.s.y-x.s.y)[0]; if(!a) return null; out.push(a); }
+    const hs=out.map(a=>a.s.y); return Math.min(...hs)>Math.max(...hs)*.7?out:null; }
+  let anchors=pick(split,false), pool=split;
+  if(!anchors){ pool=meshes.map(info); anchors=pick(pool,true); }
+  const wheels=[];
+  if(anchors){ for(const a of anchors){
+      const R=a.s.y/2, mine=pool.filter(p=>Math.sign(p.c.x)===Math.sign(a.c.x)&&Math.hypot(p.c.y-a.c.y,p.c.z-a.c.z)<R*.35&&p.s.y<=a.s.y*1.06&&p.s.z<=a.s.z*1.06&&Math.abs(p.c.x-a.c.x)<R);
+      const steer=new THREE.Group(), spin=new THREE.Group(); steer.position.copy(a.c); steer.add(spin); g.add(steer); g.updateMatrixWorld(true);
+      for(const p of mine) spin.attach(p.o);
+      wheels.push({steer,spin,front:a.c.z>0,angle:0,r:R}); } }
+  g.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=false; o.frustumCulled=false; } });
+  let tris=0; g.traverse(o=>{ if(o.isMesh&&o.geometry) tris+=(o.geometry.index?o.geometry.index.count:(o.geometry.attributes.position||{count:0}).count)/3; });
+  return {g,wheels,len:L,wid:W,h:H,tris:Math.round(tris)};
+}
+
+/* ---------- stats -> the game's two physics models ---------- */
+function sim(fk,cdA,gk){   /* same drivetrain model as driveStep */
+  const tot=ECFG.gears.map(g=>g*gk*VEH.fd); let v=0,t=0,t60=99; const target=60/MPH;
+  for(let i=0;i<1600;i++){ let F=0; for(const q of tot){ const rpm=q*60/(2*Math.PI*VEH.R)*v; if(rpm>ECFG.redline-20) continue; const cut=Math.min(1,(ECFG.redline-rpm)/250); F=Math.max(F,Math.min(torque(Math.max(rpm,1800))*q*VEH.eta/VEH.R*fk,VEH0.grip*fk)*cut); }
+    v=Math.max(0,v+(F-(.5*1.2*cdA*v*v+VEH.roll))/VEH.m*.05); t+=.05; if(v>=target){ t60=t; break; } }
+  return t60;
+}
+const bis=(lo,hi,f)=>{ for(let i=0;i<18;i++){ const m=(lo+hi)/2; if(f(m)) lo=m; else hi=m; } return (lo+hi)/2; };
+function fitPhys(top,z60){
+  let best=null;
+  for(const gk of [.55,.7,.82,.95,1.1,1.3,1.5,1.75,2,2.3]){
+    let fk=1,cdA=.8;
+    for(let n=0;n<3;n++){ fk=bis(.3,2.6,m=>sim(m,cdA,gk)>z60); CAR_PHYS._fit={fk,cdA,gk}; cdA=bis(.15,4,m=>{ CAR_PHYS._fit={fk,cdA:m,gk}; return simTopMph('_fit')>top; }); }
+    CAR_PHYS._fit={fk,cdA,gk}; const err=Math.abs(simTopMph('_fit')-top)/top+Math.abs(sim(fk,cdA,gk)-z60)/z60;
+    if(!best||err<best.err) best={fk,cdA,gk,err};
+  }
+  delete CAR_PHYS._fit; return {fk:best.fk,cdA:best.cdA,gk:best.gk};
+}
+
+/* ---------- apply / select ---------- */
+let cur=null, curInfo=null, busyKey=null;
+function dispose(g){ g.traverse(o=>{ if(!o.isMesh) return; o.geometry.dispose(); for(const m of [].concat(o.material)){ for(const k in m){ const t=m[k]; if(t&&t.isTexture&&t!==scene.environment) t.dispose(); } m.dispose(); } }); }
+function statsLine(s){ return Math.round(s.top)+' MPH · ~'+(+s.z60).toFixed(1)+' s 0–60'+(s.hp?' · '+Math.round(s.hp)+' hp':'')+' · UNRANKED'; }
+function applyStats(rec){
+  const s=rec.stats, c=CARS.find(q=>q.id==='custom');
+  c.name=rec.name; c.desc='Imported model'+(rec.author?' by '+rec.author:'')+(rec.license?' · '+rec.license:'');
+  CAR_STATS.custom={topSpeedMph:s.top,zeroTo60:s.z60,points:false,leaderboard:false};
+  CAR_PHYS.custom=fitPhys(s.top,s.z60);
+  const g=clampN((11/s.z60)**.35*.92,.82,1.25,1);
+  CAR_HANDLING.custom={lat:g,brk:clampN(g*1.18,.9,1.35,1.15),wb:clampN((curInfo?curInfo.len:4.5)*.6,2.2,3.6,2.7),tau:clampN(Math.sqrt((s.kg||1450)/1450),.85,1.3,1),df:s.top>200?.12:0,ov:s.drive==='R'?.06:0,st:1};
+  if(window.FDC||typeof FDC!=='undefined') FDC.SPECS.custom={d:s.drive||'R',wf:s.drive==='F'?.6:s.drive==='A'?.5:.47,m:s.kg||1450,tall:curInfo&&curInfo.h>1.75?1:0};
+  physId=null;
+}
+async function activate(key){
+  const rec=lib.find(r=>r.key===key); if(!rec||busyKey) return false; busyKey=key;
+  try{
+    let info=curInfo;
+    if(cur!==key||!info){
+      info=rig((await parseModel(rec.buf)).scene,clampN(rec.stats.len,3,7,4.5),rec.turn);
+      if(curInfo){ holder.remove(curInfo.g); dispose(curInfo.g); }
+      skWheels.length=0; skWheels.push(...info.wheels); holder.add(info.g); curInfo=info; cur=key;
+      lampGrp.scale.set(info.wid/1.9,1,info.len/4.5);
+    }
+    applyStats(rec);
+    if(!CS.owned.includes('custom')) CS.owned.push('custom');
+    if(typeof JM!=='undefined'){ for(const q in JM) if(/^sel/.test(q)) JM[q]=false; JM.booted=true; } CS.sel='custom'; if(typeof saveJames==='function') saveJames(); saveCars(); applyCar(); renderGarage();
+    return true;
+  } finally{ busyKey=null; }
+}
+const _save=saveCars; saveCars=function(){ _save(); ls.set(AK,CS.sel==='custom'&&cur?cur:''); };
+function spinWheels(dt){ if(!root.visible) return; const sa=steer*.5/(1+speed/20); for(let i=0;i<skWheels.length;i++){ const w=skWheels[i]; w.angle+=speed/w.r*dt; w.spin.rotation.x=w.angle; if(w.front) w.steer.rotation.y=sa; } }
+if(typeof animWheels==='function'){ const _anim=animWheels; animWheels=function(dt){ _anim(dt); spinWheels(dt); }; } else window.__skAnim=spinWheels;
+const _cash=addCash; addCash=function(c){ if(CS.sel==='custom'&&c>0) return 0; return _cash(c); };
+const _rec=recordRun; recordRun=function(){ return CS.sel==='custom'?[]:_rec(); };
+
+/* ---------- garage list ---------- */
+const _rg=renderGarage; renderGarage=function(){
+  _rg();
+  const list=$('gList'), base=list.querySelector('.gcar[data-id="custom"]'); if(base) base.remove();
+  if(!owned()){ list.insertAdjacentHTML('beforeend','<button type="button" id="skLocked">\uD83D\uDD12 Use any car · $20,000 in the Shop</button>'); return; }
+  const n=list.querySelectorAll('.gcar').length+lib.length; $('gCount').textContent=n+(n===1?' car':' cars');
+  let h='';
+  for(const r of lib){ const on=CS.sel==='custom'&&cur===r.key;
+    h+='<button type="button" class="gcar'+(on?' eq':'')+'" data-id="sk:'+esc(r.key)+'"><span class="gn">'+esc(r.name)+'</span><span class="gd">Imported'+(r.author?' · model by '+esc(r.author):'')+(r.license?' · '+esc(r.license):'')+'<br><small>'+esc(statsLine(r.stats))+(on&&curInfo&&!curInfo.wheels.length?' · wheels not detected, so they won’t spin':'')+'</small></span><span class="gs">'+(on?'Selected':'Select')+'</span></button>';
+    if(on) h+='<div class="skTools"><button type="button" data-sk="turn" data-n="2">Turn 180°</button><button type="button" data-sk="turn" data-n="1">Turn 90°</button><button type="button" data-sk="edit">Edit stats</button><button type="button" data-sk="del">Remove</button></div>';
+  }
+  h+='<button type="button" id="skOpen">＋ Import a car from Sketchfab (beta)</button>';
+  list.insertAdjacentHTML('beforeend',h);
+};
+$('gList').addEventListener('click',async e=>{
+  if(e.target.closest('#skLocked')){ setGarage(false); setShop(true); setPowerView(false); setCarsView(true); return; }
+  if(e.target.closest('#skOpen')){ open(); return; }
+  const t=e.target.closest('[data-sk]'), card=e.target.closest('.gcar');
+  try{
+    if(t){ const rec=lib.find(r=>r.key===cur); if(!rec) return;
+      if(t.dataset.sk==='turn'){ rec.turn=((rec.turn||0)+ +t.dataset.n)%4; await dbPut(rec); const k=cur; cur=null; await activate(k); }
+      else if(t.dataset.sk==='edit'){ open(); review(rec,true); }
+      else if(confirm('Remove "'+rec.name+'" from your imports?')){ await dbDel(rec.key); holder.remove(curInfo.g); dispose(curInfo.g); curInfo=null; cur=null; skWheels.length=0; CS.owned=CS.owned.filter(x=>x!=='custom'); CS.sel='gt'; saveCars(); applyCar(); renderGarage(); }
+    } else if(card&&card.dataset.id.startsWith('sk:')) await activate(card.dataset.id.slice(3));
+  }catch(err){ console.error(err); alert(err.message||err); }
+});
+
+/* ---------- stats lookup (Wikipedia) ---------- */
+function cleanName(n){ return String(n).replace(/\.(glb|zip|gltf)$/i,'').replace(/[_]+/g,' ').replace(/\(.*?\)|\[.*?\]/g,' ').replace(/\b(low[ -]?poly|high[ -]?poly|free|3d|model|downloadable|game[ -]?ready|with interior|interior|by .*$|remastered|updated|pbr|rigged|hq|hd)\b/gi,' ').replace(/[^\w\s.\-&']/g,' ').replace(/\s+/g,' ').trim(); }
+function plainWiki(w){
+  w=w.replace(/<ref[^>]*\/>/g,'').replace(/<ref[\s\S]*?<\/ref>/g,'').replace(/<!--[\s\S]*?-->/g,'').replace(/&nbsp;|\{\{nbsp\}\}/g,' ').replace(/&ndash;|\{\{ndash\}\}|\{\{snd\}\}|–|—/g,'-');
+  w=w.replace(/\{\{\s*(?:convert|cvt)\s*\|([^{}]*)\}\}/gi,(m,a)=>{ const p=a.split('|').map(x=>x.trim()); let v=p[0],i=1; while(/^(-|to|and|or|x|to\(-\))$/i.test(p[i]||'')){ v+=(p[i]==='to'?' to ':'-')+p[i+1]; i+=2; } return v+' '+(p[i]||''); });
+  return w.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1').replace(/'''?/g,'');
+}
+function readStats(w){
+  w=plainWiki(w); const o={}, num=s=>+String(s).replace(/,/g,'');
+  const all=(re,fn)=>{ const out=[]; let m; while((m=re.exec(w))) { const v=fn(m); if(v) out.push(v); } return out; };
+  let m=/top speed[^\n.]{0,90}?(\d{2,3}(?:\.\d)?)\s*(mph|km\/h|kph)/i.exec(w)||/(\d{2,3}(?:\.\d)?)\s*(mph|km\/h|kph)[^\n.]{0,20}?top speed/i.exec(w);
+  if(m) o.top=/mph/i.test(m[2])?+m[1]:+m[1]*.621371;
+  m=/\b0\s*(?:-|to)\s*(?:60\s*(?:mph|\(|in)|62\s*mph|97\s*km|100\s*(?:km\/h|kph|\())[^\n]{0,80}?\b(\d{1,2}(?:\.\d{1,2})?)\s*(?:s\b|sec)/i.exec(w); if(m) o.z60=+m[1];
+  const hp=all(/([\d,]{2,5}(?:\.\d)?)\s*(hp|bhp|PS|kW)\b/g,x=>{ const v=num(x[1])*(x[2]==='kW'?1.341:x[2]==='PS'?.986:1); return v>30&&v<2100?v:0; }); if(hp.length){ hp.sort((a,b)=>a-b); o.hp=hp[Math.floor((hp.length-1)*.6)]; }
+  m=/(?:curb|kerb)?[ _]?weight\s*[=:]?[^\n\d]{0,30}([\d,]{3,6})\s*(kg|lb)/i.exec(w); if(m){ const v=num(m[1])*(m[2]==='lb'?.4536:1); if(v>500&&v<4500) o.kg=v; }
+  m=/\blength\s*=\s*(?:[^\n\d]{0,20})([\d,]{3,6}(?:\.\d+)?)\s*(mm|in\b)/i.exec(w); if(m){ const v=num(m[1])*(m[2]==='mm'?.001:.0254); if(v>2.5&&v<7) o.len=v; }
+  const lay=(/\blayout\s*=\s*([^\n]*)/i.exec(w)||[])[1]||''; if(/four|all[- ]wheel|AWD|4WD|F4/i.test(lay)) o.drive='A'; else if(/front[- ]wheel|FF\b/i.test(lay)) o.drive='F'; else if(/rear|RWD|FR\b|MR\b|RR\b/i.test(lay)) o.drive='R';
+  return o;
+}
+async function wiki(q){
+  const W='https://en.wikipedia.org/w/api.php?format=json&origin=*&action=query';
+  const r=await (await fetch(W+'&list=search&srlimit=3&srsearch='+encodeURIComponent(q))).json(); const hit=r.query&&r.query.search[0]; if(!hit) return null;
+  const p=await (await fetch(W+'&prop=revisions&rvprop=content&rvslots=main&redirects=1&titles='+encodeURIComponent(hit.title))).json(), pg=Object.values(p.query.pages)[0];
+  const text=pg.revisions[0].slots.main['*']; return {title:pg.title,found:readStats(text)};
+}
+function fill(found){   /* whatever Wikipedia did not give is estimated from what it did */
+  const s=Object.assign({},found), src={}; for(const k of ['top','z60','hp','kg','len','drive']) src[k]=s[k]!==undefined?'wiki':'est';
+  if(!s.hp) s.hp=250; if(!s.kg) s.kg=1450; if(!s.top) s.top=23*Math.cbrt(s.hp); if(!s.z60) s.z60=1.2+.9*s.kg/s.hp; if(!s.len) s.len=4.5; if(!s.drive) s.drive='R';
+  return {s:sane(s),src};
+}
+function sane(s){ return {top:Math.round(clampN(s.top,60,300,150)),z60:+clampN(s.z60,2.3,15,6).toFixed(1),hp:Math.round(clampN(s.hp,30,2000,250)),kg:Math.round(clampN(s.kg,500,4500,1450)),len:+clampN(s.len,3,7,4.5).toFixed(2),drive:/^[RFA]$/.test(s.drive)?s.drive:'R'}; }
+
+/* ---------- panel ---------- */
+const st=document.createElement('style'); st.textContent=
+'#skP{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(5,8,14,.72);font-family:inherit;color:#eef2fa}#skP.on{display:flex}'+
+'#skP .skC{width:min(760px,94vw);max-height:90vh;overflow:auto;background:#101623;border:1px solid #ffffff2a;border-radius:16px;padding:18px;box-sizing:border-box;font-size:13px;line-height:1.45}'+
+'#skP h2{margin:0;font-size:20px}#skP .row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;align-items:center}#skP input,#skP select{background:#0a0f19;color:#fff;border:1px solid #ffffff33;border-radius:8px;padding:8px;font:inherit;min-width:0}#skP .grow{flex:1}'+
+'#skP button,.skTools button,#skOpen,#skLocked{background:#26324a;color:#fff;border:1px solid #ffffff33;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}#skP button.go{background:#1c8a4a}#skOpen,#skLocked{flex:none;border-style:dashed}.skTools{display:flex;gap:6px;flex-wrap:wrap;flex:none}'+
+'#gList .gcar{flex:none}#skRes{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}#skRes button{display:flex;flex-direction:column;gap:4px;text-align:left;padding:6px}#skRes img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px}#skP .dim{opacity:.7}#skMsg{min-height:1.45em;color:#ffd27a}'+
+'#skP label{display:flex;flex-direction:column;gap:3px;flex:1 1 105px}#skP a{color:#8fd0ff}';
+document.head.appendChild(st);
+const P=document.createElement('div'); P.id='skP'; P.innerHTML=
+'<div class="skC" role="dialog" aria-label="Import a car"><div class="row" style="justify-content:space-between;margin-top:0"><h2>Import a car <span class="dim">beta</span></h2><button type="button" id="skX">Close</button></div>'+
+'<div id="skMsg" aria-live="polite"></div><div id="skMain">'+
+'<div class="row"><input id="skQ" class="grow" placeholder="Search Sketchfab, e.g. Mazda RX-7" aria-label="Search Sketchfab"><button type="button" class="go" id="skGo">Search</button></div>'+
+'<div class="row"><span>Or open a file you downloaded yourself (.glb, or the glTF .zip):</span><input id="skFile" type="file" accept=".glb,.zip"></div>'+
+'<div id="skRes"></div><div class="row" id="skMoreRow" hidden><button type="button" id="skMore">More results</button></div></div><div id="skRev" hidden></div></div>';
+document.body.appendChild(P);
+for(const ev of ['keydown','keyup','keypress']) P.addEventListener(ev,e=>{ e.stopPropagation(); if(ev==='keydown'&&e.key==='Escape') close(); });
+const msg=t=>{ $('skMsg').textContent=t||''; };
+let job=0, next=null, results=[], draft=null;
+function open(){ if(!owned()) return; P.classList.add('on'); back(); msg(''); $('skQ').focus(); }
+function close(){ P.classList.remove('on'); job++; draft=null; }
+function back(){ $('skMain').hidden=false; $('skRev').hidden=true; draft=null; }
+$('skX').addEventListener('click',close);
+function card(m,i){ const im=((m.thumbnails&&m.thumbnails.images)||[]).slice().sort((a,b)=>a.width-b.width).find(x=>x.width>=200), u=m.user||{};
+  return '<button type="button" data-i="'+i+'">'+(im?'<img src="'+esc(im.url)+'" alt="">':'')+'<b>'+esc(m.name)+'</b><span class="dim">'+esc(u.displayName||u.username||'')+(m.faceCount?' · '+Math.round(m.faceCount/1000)+'k faces':'')+(m.license&&m.license.label?' · '+esc(m.license.label):'')+'</span></button>'; }
+async function search(more){
+  const q=$('skQ').value.trim(); if(!more&&!q) return; const id=++job; msg('Searching…');
+  try{
+    let url=more?next:API+'/search?type=models&downloadable=true&count=24&categories=cars-vehicles&q='+encodeURIComponent(q);
+    let r=await fetch(url); if(!r.ok) throw new Error('Sketchfab search failed ('+r.status+')'); let j=await r.json();
+    if(!more&&!(j.results||[]).length){ r=await fetch(API+'/search?type=models&downloadable=true&count=24&q='+encodeURIComponent(q)); j=await r.json(); }
+    if(id!==job) return; if(!more){ results=[]; $('skRes').innerHTML=''; }
+    const at=results.length; results.push(...(j.results||[])); $('skRes').insertAdjacentHTML('beforeend',(j.results||[]).map((m,i)=>card(m,at+i)).join(''));
+    next=j.next||null; $('skMoreRow').hidden=!next; msg(results.length?'Pick a model. Under 200k faces runs best.':'No downloadable models found.');
+  }catch(e){ if(id===job) msg((e instanceof TypeError?'Could not reach Sketchfab. You can still open a downloaded file below.':e.message)); }
+}
+$('skGo').addEventListener('click',()=>search(false)); $('skQ').addEventListener('keydown',e=>{ if(e.key==='Enter') search(false); }); $('skMore').addEventListener('click',()=>search(true));
+async function download(m){
+  const tok=TOKEN;
+  const id=++job; msg('Asking Sketchfab for “'+m.name+'”…');
+  try{
+    const u=API+'/models/'+encodeURIComponent(m.uid)+'/download';
+    let r=await fetch(u,{headers:{Authorization:'Token '+tok}}); if(r.status===401) r=await fetch(u,{headers:{Authorization:'Bearer '+tok}});
+    if(!r.ok) throw new Error(r.status===401||r.status===403?'Sketchfab rejected the request: the model may not be downloadable, or the game\u2019s API key is no longer valid.':r.status===429?'Sketchfab is rate limiting you. Wait a minute and retry.':'Download request failed ('+r.status+')');
+    const j=await r.json(), f=j.glb||j.gltf; if(!f||!f.url) throw new Error('No glTF download for this model');
+    if(f.size>150e6) throw new Error('This model is '+Math.round(f.size/1e6)+' MB, too large for the game');
+    const d=await fetch(f.url); if(!d.ok) throw new Error('Download failed ('+d.status+')');
+    const total=f.size||+d.headers.get('content-length')||0; let buf;
+    if(d.body&&total){ const rd=d.body.getReader(), ch=[]; let got=0; for(;;){ const x=await rd.read(); if(x.done) break; if(id!==job){ rd.cancel(); return; } ch.push(x.value); got+=x.value.length; msg('Downloading… '+Math.min(99,Math.round(got/total*100))+'%'); } buf=await new Blob(ch).arrayBuffer(); }
+    else buf=await d.arrayBuffer();
+    if(id!==job) return;
+    let lic=m.license&&m.license.label; if(!lic){ try{ const x=await (await fetch(API+'/models/'+encodeURIComponent(m.uid))).json(); lic=x.license&&x.license.label; }catch(e){} }
+    await prepare({key:m.uid,name:m.name,author:(m.user&&(m.user.displayName||m.user.username))||'',license:lic||'',page:m.viewerUrl||'',buf});
+  }catch(e){ if(id===job) msg(e instanceof TypeError?'The download was blocked or the network failed. Download it on sketchfab.com and open the file here instead.':e.message); }
+}
+$('skRes').addEventListener('click',e=>{ const b=e.target.closest('button[data-i]'); if(b) download(results[+b.dataset.i]); });
+$('skFile').addEventListener('change',async()=>{ const f=$('skFile').files[0]; $('skFile').value=''; if(!f) return; job++;
+  if(f.size>150e6){ msg('That file is over 150 MB, too large for the game.'); return; }
+  msg('Reading '+f.name+'…'); try{ await prepare({key:'file:'+f.name+':'+f.size,name:cleanName(f.name)||f.name,author:'',license:'',page:'',buf:await f.arrayBuffer()}); }catch(e){ console.error(e); msg(e.message); } });
+async function prepare(rec){
+  msg('Checking the model…'); const probe=rig((await parseModel(rec.buf)).scene,4.5,0); rec.wheels=probe.wheels.length; rec.tris=probe.tris; dispose(probe.g);
+  rec.turn=0; rec.query=cleanName(rec.name); await lookup(rec,rec.query); review(rec,false);
+}
+async function lookup(rec,q){
+  msg('Looking up “'+q+'” on Wikipedia…'); let w=null; try{ w=await wiki(q); }catch(e){ console.warn('[import] wiki',e); }
+  const f=fill(w?w.found:{}); rec.query=q; rec.stats=f.s; rec.src=f.src; rec.wikiTitle=w?w.title:''; msg('');
+}
+function review(rec,editing){
+  draft={rec,editing}; const s=rec.stats, src=rec.src||{};
+  const F=(k,l,step)=>'<label>'+l+(src[k]==='est'?' <span class="dim">(estimate)</span>':'')+'<input data-f="'+k+'" type="number" step="'+step+'" value="'+s[k]+'"></label>';
+  $('skMain').hidden=true; const R=$('skRev'); R.hidden=false; R.innerHTML=
+   '<div class="row"><label>Car name<input id="skName" value="'+esc(rec.name)+'"></label></div>'+
+   '<div class="row"><input id="skWq" class="grow" value="'+esc(rec.query||rec.name)+'" aria-label="Wikipedia search"><button type="button" id="skLook">Look up stats</button></div>'+
+   '<div class="dim">'+(rec.wikiTitle?'Stats from the Wikipedia article “'+esc(rec.wikiTitle)+'”. Check it is the right car and version.':'No Wikipedia match, so these are estimates.')+'</div>'+
+   '<div class="row">'+F('top','Top speed (mph)',1)+F('z60','0–60 mph (s)',.1)+F('hp','Power (hp)',1)+F('kg','Weight (kg)',10)+F('len','Length (m)',.05)+
+   '<label>Drive<select data-f="drive"><option value="R">Rear</option><option value="F">Front</option><option value="A">All</option></select></label></div>'+
+   (rec.wheels!==undefined?'<div class="dim">'+(rec.wheels===4?'Found 4 wheels.':'Could not pick out separate wheels, so they will not spin.')+' '+Math.round(rec.tris/1000)+'k triangles'+(rec.tris>400000?' (heavy: expect a lower frame rate)':'')+'.</div>':'')+
+   '<div class="row"><button type="button" class="go" id="skAdd">'+(editing?'Save':'Add to garage and select')+'</button><button type="button" id="skBack">Back</button></div>';
+  R.querySelector('select').value=s.drive;
+  $('skBack').addEventListener('click',()=>{ back(); msg(''); });
+  const read=()=>{ const o={}; R.querySelectorAll('[data-f]').forEach(i=>o[i.dataset.f]=i.value); rec.stats=sane(o); rec.name=$('skName').value.trim().slice(0,60)||'Imported car'; };
+  $('skLook').addEventListener('click',async()=>{ read(); const id=job, b=$('skLook'); b.disabled=true; await lookup(rec,$('skWq').value.trim()||rec.name); if(id===job&&draft) review(rec,editing); });
+  $('skAdd').addEventListener('click',async()=>{ read(); $('skAdd').disabled=true; msg('Building the car…');
+    try{ const saved=await dbPut(rec); if(cur===rec.key) cur=null; await activate(rec.key); close(); if(!saved) alert('The car is ready, but this browser would not save it. It will be gone after a reload.'); }
+    catch(e){ console.error(e); msg(e.message); $('skAdd').disabled=false; } });
+}
+window.__sk={rig,readStats,fitPhys,sim,activate,get info(){ return curInfo; },get lib(){ return lib; }};
+(async()=>{ const want=ls.get(AK); await dbLoad(); let ok=false;
+  if(owned()&&want&&lib.some(r=>r.key===want)&&state!=='run'&&state!=='fd'){ try{ ok=await activate(want); }catch(e){ console.warn('[import] restore',e); } }
+  /* no imported model is loaded, so the empty slot must not be listed as a car */
+  if(!ok&&!cur){ CS.owned=CS.owned.filter(x=>x!=='custom'); if(CS.sel==='custom'){ CS.sel='gt'; applyCar(); } }
+  if(garageOpen) renderGarage(); })();
+})();
 </script>
 </body>
 </html>
